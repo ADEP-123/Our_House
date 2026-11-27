@@ -305,7 +305,8 @@ export const debtsService = {
    */
   async run(now = new Date()): Promise<{ debtReminders: number }> {
     const { rows } = await db().query<{ id: string }>(
-      `SELECT id FROM debts WHERE due_date BETWEEN (now() - interval '2 days')::date AND (now() + interval '62 days')::date`,
+      `SELECT id FROM debts WHERE due_date BETWEEN ($1::timestamptz - interval '2 days')::date AND ($1::timestamptz + interval '62 days')::date`,
+      [now],
     );
     let sent = 0;
     for (const { id } of rows) {
