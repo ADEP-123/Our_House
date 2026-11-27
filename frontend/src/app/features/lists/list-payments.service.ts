@@ -17,10 +17,18 @@ export interface ListPaymentSummary {
 
 /** Lo pendiente de registrar de una lista de compras y dónde se puede registrar */
 export interface ListPaymentsData {
+  listId: string;
+  listName: string;
   currency: string;
   canRegister: boolean;
   total: number;
   items: { id: string; text: string; amount: number }[];
+  /** Comprados sin precio: se pueden incluir con su precio o solo en el total */
+  unpriced: { id: string; text: string }[];
+  /** Por comprar: si se incluyen quedan comprados */
+  toBuy: { id: string; text: string; amount: number | null; unit: string | null; purchased: number | null }[];
+  /** Otras listas de compras de las que se pueden agregar artículos */
+  otherLists: { id: string; name: string; icon: string }[];
   /** Última cuenta usada en la lista (si la persona todavía puede registrar en ella) */
   accountId: string | null;
   categoryId: string | null;
@@ -36,6 +44,12 @@ export interface RegisterPaymentInput {
   accountId: string | null;
   categoryId?: string | null;
   date?: string;
+  /** Artículos elegidos (también de otras listas); price: para los que no tienen precio */
+  items?: { id: string; price?: number | null }[];
+  /** Impuestos, bolsas, propina… */
+  extras?: { label: string; amount: number }[];
+  /** Total del recibo (la diferencia queda como adicional) */
+  total?: number | null;
 }
 
 /**
@@ -67,6 +81,11 @@ export class ListPaymentsService {
     } catch {
       /* se reintenta en la próxima actualización */
     }
+  }
+
+  /** Lo de otra lista, para agregar sus artículos a este pago (no cambia la lista abierta) */
+  fetch(listId: string): Promise<ListPaymentsData> {
+    return firstValueFrom(this.http.get<ListPaymentsData>(`/api/lists/${listId}/payments`));
   }
 
   isPaid(itemId: string): boolean {
