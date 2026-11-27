@@ -7,6 +7,7 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -145,40 +146,51 @@ export class ItemEditorComponent {
     );
   });
 
+  /** Elemento con el que se llenó la ventana: la lista se recarga sola y no debe pisar lo que se escribe */
+  private filledFor: string | null | undefined = undefined;
+
   constructor() {
     effect(() => {
       const item = this.item();
-      const d = this.defaults();
-      this.form.reset({
-        text: item?.text ?? this.initialText(),
-        description: item?.description ?? '',
-        amount: item?.amount === null || item?.amount === undefined ? '' : String(item.amount),
-        unit: item?.unit ?? '',
-        category: item?.category ?? '',
-        assigneeId: item?.assigneeId ?? '',
-        dueDate: item?.dueDate ?? '',
-        dueTime: item?.dueTime ?? '',
-        reminderMode: item?.reminders?.off
-          ? 'off'
-          : item?.reminders?.startDays != null
-            ? 'custom'
-            : 'default',
-        reminderStart: item?.reminders?.startDays ?? d.startDays,
-        reminderEvery: item?.reminders?.everyDays ?? d.everyDays,
-        repeatFreq: item?.repeat?.freq ?? '',
-        repeatInterval: item?.repeat?.interval ?? 1,
-        repeatFrom: item?.repeat?.from ?? 'schedule',
-        repeatEnd: item?.repeat?.until ? 'until' : item?.repeat?.count ? 'count' : 'never',
-        repeatUntil: item?.repeat?.until ?? '',
-        repeatCount: item?.repeat?.count ?? 5,
-      });
-      this.repeatDays.set(new Set(item?.repeat?.weekdays ?? []));
-      this.rotation.set(item?.rotation ?? []);
-      if (this.has('due')) void this.calendar.load();
-      const el = this.dialog().nativeElement;
-      if (!el.open) el.showModal();
-      setTimeout(() => (el.querySelector('#item-text') as HTMLInputElement | null)?.focus());
+      const key = item?.id ?? null;
+      if (key === this.filledFor) return;
+      this.filledFor = key;
+      untracked(() => this.fill(item));
     });
+  }
+
+  /** Llena el formulario con el elemento (o vacío para uno nuevo) */
+  private fill(item: ListItem | null): void {
+    const d = this.defaults();
+    this.form.reset({
+      text: item?.text ?? this.initialText(),
+      description: item?.description ?? '',
+      amount: item?.amount === null || item?.amount === undefined ? '' : String(item.amount),
+      unit: item?.unit ?? '',
+      category: item?.category ?? '',
+      assigneeId: item?.assigneeId ?? '',
+      dueDate: item?.dueDate ?? '',
+      dueTime: item?.dueTime ?? '',
+      reminderMode: item?.reminders?.off
+        ? 'off'
+        : item?.reminders?.startDays != null
+          ? 'custom'
+          : 'default',
+      reminderStart: item?.reminders?.startDays ?? d.startDays,
+      reminderEvery: item?.reminders?.everyDays ?? d.everyDays,
+      repeatFreq: item?.repeat?.freq ?? '',
+      repeatInterval: item?.repeat?.interval ?? 1,
+      repeatFrom: item?.repeat?.from ?? 'schedule',
+      repeatEnd: item?.repeat?.until ? 'until' : item?.repeat?.count ? 'count' : 'never',
+      repeatUntil: item?.repeat?.until ?? '',
+      repeatCount: item?.repeat?.count ?? 5,
+    });
+    this.repeatDays.set(new Set(item?.repeat?.weekdays ?? []));
+    this.rotation.set(item?.rotation ?? []);
+    if (this.has('due')) void this.calendar.load();
+    const el = this.dialog().nativeElement;
+    if (!el.open) el.showModal();
+    setTimeout(() => (el.querySelector('#item-text') as HTMLInputElement | null)?.focus());
   }
 
   dismissCalendarPrompt(forever: boolean): void {

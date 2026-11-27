@@ -1,13 +1,17 @@
 .back {
   display: inline-block;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
   text-decoration: none;
   font-size: 0.9375rem;
 }
 
 .lead {
-  margin: 8px 0 24px;
+  margin: 8px 0 16px;
   color: var(--oh-text-muted);
+}
+
+.activity-top {
+  margin-bottom: 24px;
 }
 
 .filters {
@@ -15,7 +19,6 @@
   gap: 12px;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   align-items: end;
-  margin-bottom: 28px;
 
   .oh-input {
     min-height: 42px;
