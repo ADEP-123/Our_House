@@ -872,6 +872,7 @@ export const es = {
       confirmAmount: 'Registrar {amount}',
       nothingChosen: 'Marca al menos un artículo o agrega un adicional.',
       unpricedPending: '{n} comprado(s) sin precio por registrar',
+      cardBadge: 'Pagos por registrar',
       extraSuggest: { taxes: 'Impuestos', bags: 'Bolsas', tip: 'Propina', delivery: 'Domicilio', other: 'Otro' },
       pending: 'Por registrar: {amount}',
       register: 'Registrar pago',
