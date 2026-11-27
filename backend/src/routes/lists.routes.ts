@@ -170,6 +170,30 @@ list.post(
       accountId: z.uuid('PAYMENT_ACCOUNT_INVALID').nullable(),
       categoryId: z.uuid('CATEGORY_NOT_FOUND').nullable().optional(),
       date: z.iso.date('DATE_INVALID').optional(),
+      // Fase 10: artículos elegidos (también de otras listas), adicionales y total del recibo
+      items: z
+        .array(
+          z.strictObject({
+            id: z.uuid('PAYMENT_ITEM_NOT_FOUND'),
+            price: z.number('AMOUNT_INVALID').min(0, 'AMOUNT_INVALID').max(1_000_000, 'AMOUNT_INVALID').nullable().optional(),
+          }),
+        )
+        .max(300)
+        .optional(),
+      extras: z
+        .array(
+          z.strictObject({
+            label: z.string().trim().min(1, 'PAYMENT_EXTRA_INVALID').max(40, 'PAYMENT_EXTRA_INVALID'),
+            amount: z
+              .number('PAYMENT_EXTRA_INVALID')
+              .min(-1_000_000, 'PAYMENT_EXTRA_INVALID')
+              .max(1_000_000, 'PAYMENT_EXTRA_INVALID')
+              .refine((n) => n !== 0, 'PAYMENT_EXTRA_INVALID'),
+          }),
+        )
+        .max(10)
+        .optional(),
+      total: z.number('AMOUNT_INVALID').positive('AMOUNT_INVALID').max(10_000_000, 'AMOUNT_INVALID').nullable().optional(),
     }),
   ),
   itemsController.registerPayment,
