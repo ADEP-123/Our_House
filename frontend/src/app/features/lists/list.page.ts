@@ -15,6 +15,16 @@ import { colorOf, iconOf, LIST_TYPES } from './list-presets';
 import { ListDetail } from './lists.models';
 import { ListsStore } from './lists.store';
 
+/**
+ * Alguien está editando: una ventana abierta (elemento, compra, pago…) o el cursor en un campo.
+ * Mientras tanto la recarga automática espera, así no se pierde lo que se escribe.
+ */
+function isEditing(): boolean {
+  if (document.querySelector('dialog[open]')) return true;
+  const el = document.activeElement;
+  return !!el && el.matches('input, textarea, select, [contenteditable="true"]');
+}
+
 @Component({
   selector: 'oh-list-page',
   imports: [RouterLink, TPipe, ListItemsComponent, ListPaymentComponent, SecretListComponent],
@@ -48,7 +58,7 @@ export class ListPage implements OnInit {
     // Mientras la pantalla está abierta, trae los cambios de los demás cada 15 segundos
     // y al volver a la app. No pisa cambios propios que aún se están enviando.
     const refresh = () => {
-      const idle = this.store.pending() === 0 && this.sync.queued() === 0;
+      const idle = this.store.pending() === 0 && this.sync.queued() === 0 && !isEditing();
       if (document.visibilityState === 'visible' && idle) void this.reload(true);
     };
     // Al terminar de enviar los cambios hechos sin conexión, se trae la versión del servidor
