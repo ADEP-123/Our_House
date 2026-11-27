@@ -255,10 +255,11 @@ export class ListPaymentComponent {
     });
     effect(() => {
       const k = key();
-      if (!k) return;
+      const listId = this.list().id;
       untracked(() => {
-        this.payments.open(this.list().id);
-        void this.payments.refresh();
+        // Siempre se cambia a esta lista: así no queda la barra de la lista de compras anterior
+        this.payments.open(listId);
+        if (k) void this.payments.refresh();
       });
     });
   }
