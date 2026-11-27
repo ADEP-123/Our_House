@@ -13,6 +13,7 @@ import { secretItemsRepository } from '../repositories/secret-items.repository.j
 import { toSecretSummary } from './secret-view.js';
 import { reopenDueItems } from './repeat.service.js';
 import { requireMember } from './families.service.js';
+import { listPaymentsRepository } from '../repositories/list-payments.repository.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -139,9 +140,12 @@ export const listsService = {
     const lists = await listsRepository.listForFamily(familyId, userId, archived);
     const supervisedPrivate =
       role === 'leader' && !archived ? await listsRepository.supervisedPrivate(familyId, userId) : [];
+    // 🧾 en la tarjeta: listas de compras con algo por registrar, solo para quien puede registrarlo
+    const payable = lists.filter((l) => l.features.includes('purchases') && cardAccess(l, role, userId).canCheck).map((l) => l.id);
+    const pending = await listPaymentsRepository.listsWithPending(payable);
     return {
       retentionDays: env.listArchiveRetentionDays,
-      lists: lists.map((l) => toListView(l, cardAccess(l, role, userId))),
+      lists: lists.map((l) => ({ ...toListView(l, cardAccess(l, role, userId)), paymentPending: pending.has(l.id) })),
       // Solo el dueño: el nombre y el contenido se revelan después del aviso de privacidad
       supervisedPrivate: supervisedPrivate.map((l) => ({ id: l.id, ownerNickname: l.owner_nickname })),
     };
