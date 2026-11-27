@@ -257,6 +257,13 @@ Cómo funciona: cada tarea con fecha aparece en el calendario "Our House" de su 
 - El service worker lo guarda con el resto de la app, así que funciona sin conexión.
 - Al agregar textos, ponlos en `es.ts` y `en.ts`: una prueba verifica que los dos tengan las mismas claves.
 
+## 15. Pagos de listas (fase 10)
+
+- **Migración:** `030_pagos_varios` (los artículos de un pago pueden entrar con 0 y el pago guarda sus adicionales en `list_payments.extras`). La aplica el workflow **Migraciones** al llegar a `main`. Sin variables nuevas. Lleva el número 030 porque la 029 es `029_deudas` de la fase 9.
+- **Registrar pago:** se marcan los artículos que se pagaron (empiezan sin marcar). Pueden entrar artículos comprados sin precio (con su precio o solo en el total), artículos por comprar (quedan comprados) y artículos de otras listas de compras del grupo. Se agregan adicionales (Impuestos, Bolsas, Propina, Domicilio u otro) y se puede escribir el total del recibo: la diferencia no se reparte entre los artículos, queda como adicional. En finanzas sigue siendo un solo gasto, por ejemplo "Súper + Farmacia · 6 artículos + Impuestos".
+- **Compatibilidad:** una versión anterior de la app que todavía no se actualizó envía el pago sin elegir artículos y se registra como antes (todo lo pendiente de la lista).
+- **Aviso en la lista de listas:** 🧾 en las listas de compras con algo por registrar (con precio o comprado sin precio), solo para quien puede registrarlo.
+
 ## Desarrollo local
 
 ```bash

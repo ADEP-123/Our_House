@@ -6,6 +6,11 @@ import { ListPaymentsData, ListPaymentsService } from './list-payments.service';
 const tick = () => new Promise((resolve) => setTimeout(resolve));
 
 const data = (over: Partial<ListPaymentsData> = {}): ListPaymentsData => ({
+  listId: 'l1',
+  listName: 'Súper',
+  unpriced: [],
+  toBuy: [],
+  otherLists: [],
   currency: 'USD',
   canRegister: true,
   total: 4.75,

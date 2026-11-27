@@ -7,6 +7,41 @@ export interface PendingItemRow {
   amount: number;
 }
 
+/** Artículo comprado sin precio que todavía no entró en un pago */
+export interface UnpricedItemRow {
+  id: string;
+  text: string;
+}
+
+/** Artículo por comprar (se puede pagar y queda comprado) */
+export interface ToBuyItemRow {
+  id: string;
+  text: string;
+  amount: number | null;
+  unit: string | null;
+  purchased: number | null;
+}
+
+/** Un artículo elegido para el pago, con lo que hace falta para decidir cómo entra */
+export interface PaymentItemRow {
+  id: string;
+  list_id: string;
+  text: string;
+  parent_id: string | null;
+  completed_at: Date | null;
+  /** Lo pagado con precio que todavía no entra en un pago */
+  pending: number;
+  /** Ya entró en un pago después de comprarse (sin precio) */
+  linked: boolean;
+}
+
+export interface PaymentExtra {
+  label: string | null;
+  amount: number;
+  /** Diferencia entre el total escrito y lo sumado */
+  difference?: boolean;
+}
+
 export interface PaymentRow {
   id: string;
   list_id: string;
@@ -39,6 +74,11 @@ export interface PaidLinkRow {
 export const PENDING_AMOUNT = `round(COALESCE(i.spent, 0) + COALESCE(i.unpaid, 0)
   - COALESCE((SELECT sum(x.amount) FROM list_payment_items x WHERE x.item_id = i.id), 0), 2)`;
 
+/** Comprado sin precio y sin pago desde que se compró (un artículo que se repite vuelve a contar en cada vuelta) */
+const UNPRICED_WHERE = `i.completed_at IS NOT NULL AND i.spent IS NULL AND i.unpaid IS NULL AND i.parent_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM list_payment_items x JOIN list_payments p ON p.id = x.payment_id
+                   WHERE x.item_id = i.id AND p.created_at >= i.completed_at)`;
+
 const PENDING = `
   SELECT * FROM (
     SELECT i.id, i.text, ${PENDING_AMOUNT} AS amount, i.position, i.created_at
@@ -52,8 +92,62 @@ export const listPaymentsRepository = {
     return (await conn.query<PendingItemRow>(PENDING, [listId])).rows;
   },
 
+  async unpricedItems(listId: string): Promise<UnpricedItemRow[]> {
+    const { rows } = await db().query<UnpricedItemRow>(
+      `SELECT i.id, i.text FROM list_items i WHERE i.list_id = $1 AND ${UNPRICED_WHERE} ORDER BY i.position, i.created_at`,
+      [listId],
+    );
+    return rows;
+  },
+
+  async toBuyItems(listId: string): Promise<ToBuyItemRow[]> {
+    const { rows } = await db().query<ToBuyItemRow>(
+      `SELECT i.id, i.text, i.amount::float AS amount, i.unit, i.purchased::float AS purchased
+         FROM list_items i
+        WHERE i.list_id = $1 AND i.completed_at IS NULL AND i.parent_id IS NULL
+        ORDER BY i.position, i.created_at`,
+      [listId],
+    );
+    return rows;
+  },
+
+  /** De estas listas, las que tienen algo por registrar (con precio o comprado sin precio) */
+  async listsWithPending(listIds: string[]): Promise<Set<string>> {
+    if (!listIds.length) return new Set();
+    const { rows } = await db().query<{ list_id: string }>(
+      `SELECT DISTINCT i.list_id FROM list_items i
+        WHERE i.list_id = ANY($1::uuid[])
+          AND ((i.spent IS NOT NULL OR i.unpaid IS NOT NULL) AND ${PENDING_AMOUNT} > 0 OR ${UNPRICED_WHERE})`,
+      [listIds],
+    );
+    return new Set(rows.map((r) => r.list_id));
+  },
+
+  /** Los artículos elegidos para un pago (en el orden de cada lista) */
+  async paymentItems(itemIds: string[], conn: Db = db()): Promise<PaymentItemRow[]> {
+    const { rows } = await conn.query<PaymentItemRow>(
+      `SELECT i.id, i.list_id, i.text, i.parent_id, i.completed_at,
+              CASE WHEN i.spent IS NULL AND i.unpaid IS NULL THEN 0 ELSE GREATEST(${PENDING_AMOUNT}, 0) END::float AS pending,
+              EXISTS (SELECT 1 FROM list_payment_items x JOIN list_payments p ON p.id = x.payment_id
+                       WHERE x.item_id = i.id AND i.completed_at IS NOT NULL AND p.created_at >= i.completed_at) AS linked
+         FROM list_items i
+        WHERE i.id = ANY($1::uuid[])
+        ORDER BY i.position, i.created_at`,
+      [itemIds],
+    );
+    return rows;
+  },
+
+  /** Precio de un artículo ya comprado sin precio */
+  addSpent: (itemId: string, amount: number, conn: Db = db()) =>
+    conn.query('UPDATE list_items SET spent = COALESCE(spent, 0) + $2, updated_at = now() WHERE id = $1', [itemId, amount]),
+
   /** Bloquea la lista mientras se registra un pago (dos personas a la vez no pagan lo mismo dos veces) */
   lockList: (listId: string, conn: Db) => conn.query('SELECT id FROM lists WHERE id = $1 FOR UPDATE', [listId]),
+
+  /** Varias listas, siempre en el mismo orden (así dos pagos a la vez no se bloquean entre sí) */
+  lockLists: (listIds: string[], conn: Db) =>
+    conn.query('SELECT id FROM lists WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE', [listIds]),
 
   async recent(listId: string, limit = 5): Promise<PaymentRow[]> {
     const { rows } = await db().query<PaymentRow>(
@@ -64,6 +158,7 @@ export const listPaymentsRepository = {
          LEFT JOIN accounts a ON a.id = p.account_id
          LEFT JOIN account_movements m ON m.id = p.movement_id
         WHERE p.list_id = $1
+           OR EXISTS (SELECT 1 FROM list_payment_items x JOIN list_items i ON i.id = x.item_id WHERE x.payment_id = p.id AND i.list_id = $1)
         ORDER BY p.created_at DESC LIMIT $2`,
       [listId, limit],
     );
@@ -75,14 +170,23 @@ export const listPaymentsRepository = {
   },
 
   async create(
-    p: { id: string; listId: string; movementId: string | null; accountId: string | null; amount: number; registered: boolean; userId: string },
-    items: PendingItemRow[],
+    p: {
+      id: string;
+      listId: string;
+      movementId: string | null;
+      accountId: string | null;
+      amount: number;
+      registered: boolean;
+      userId: string;
+      extras?: PaymentExtra[];
+    },
+    items: { id: string; amount: number }[],
     conn: Db,
   ): Promise<void> {
     await conn.query(
-      `INSERT INTO list_payments (id, list_id, movement_id, account_id, amount, items_count, registered, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [p.id, p.listId, p.movementId, p.accountId, p.amount, items.length, p.registered, p.userId],
+      `INSERT INTO list_payments (id, list_id, movement_id, account_id, amount, items_count, registered, created_by, extras)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [p.id, p.listId, p.movementId, p.accountId, p.amount, items.length, p.registered, p.userId, JSON.stringify(p.extras ?? [])],
     );
     await conn.query(
       `INSERT INTO list_payment_items (payment_id, item_id, amount)
@@ -113,8 +217,9 @@ export const listPaymentsRepository = {
               m.amount AS movement_amount, m.deleted_at IS NOT NULL AS movement_deleted
          FROM list_payment_items x
          JOIN list_payments p ON p.id = x.payment_id
+         JOIN list_items i ON i.id = x.item_id
          LEFT JOIN account_movements m ON m.id = p.movement_id
-        WHERE p.list_id = $1 AND ($2::uuid[] IS NULL OR x.item_id = ANY($2::uuid[]))`,
+        WHERE i.list_id = $1 AND ($2::uuid[] IS NULL OR x.item_id = ANY($2::uuid[]))`,
       [listId, itemIds],
     );
     return rows;
