@@ -855,6 +855,7 @@ export const en: Dictionary = {
       confirmAmount: 'Record {amount}',
       nothingChosen: 'Check at least one item or add an extra.',
       unpricedPending: '{n} bought without a price to record',
+      cardBadge: 'Payments to record',
       extraSuggest: { taxes: 'Taxes', bags: 'Bags', tip: 'Tip', delivery: 'Delivery', other: 'Other' },
       pending: 'To record: {amount}',
       register: 'Record payment',

@@ -27,6 +27,8 @@ export interface ListSummary {
   currency: string;
   permissions: ListPermissions;
   updatedAt: string;
+  /** Lista de compras con algo por registrar en finanzas (solo para quien puede registrarlo) */
+  paymentPending?: boolean;
 }
 
 export type RepeatFreq = 'daily' | 'weekly' | 'monthly' | 'yearly';

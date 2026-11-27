@@ -25,6 +25,9 @@ import { ListSummary } from './lists.models';
           </p>
         </div>
         <span class="badges">
+          @if (l.paymentPending) {
+            <span class="badge" [title]="'lists.payment.cardBadge' | t">🧾<span class="oh-sr-only">{{ 'lists.payment.cardBadge' | t }}</span></span>
+          }
           @if (l.pinned) {
             <span class="badge" [title]="'lists.pinned' | t">📌<span class="oh-sr-only">{{ 'lists.pinned' | t }}</span></span>
           }
