@@ -12,7 +12,7 @@ import {
   Summary,
   SummaryFreq,
 } from './finance.models';
-import { parseAmount } from './movement-logic';
+import { parseAmount, parseRate } from './movement-logic';
 import { periodLabel } from './summary-logic';
 
 /**
@@ -69,6 +69,9 @@ export const HEADERS = {
       'Tipo',
       'Monto',
       'Cuenta destino',
+      'Moneda',
+      'Tasa',
+      'Monto en moneda del grupo',
     ],
     accounts: [
       'Cuenta',
@@ -77,6 +80,7 @@ export const HEADERS = {
       'Descripción',
       'Cupo (solo crédito)',
       'Saldo actual (calculado, no se importa)',
+      'Moneda',
     ],
     categories: ['Categoría', 'Ícono', 'Color', 'Activa'],
   },
@@ -90,6 +94,9 @@ export const HEADERS = {
       'Type',
       'Amount',
       'Destination account',
+      'Currency',
+      'Rate',
+      'Amount in group currency',
     ],
     accounts: [
       'Account',
@@ -98,6 +105,7 @@ export const HEADERS = {
       'Description',
       'Credit limit (credit only)',
       'Current balance (calculated, not imported)',
+      'Currency',
     ],
     categories: ['Category', 'Icon', 'Color', 'Active'],
   },
@@ -113,6 +121,8 @@ const COLUMN_ALIASES = {
     kind: ['tipo', 'type'],
     amount: ['monto', 'amount', 'valor', 'value'],
     destination: ['cuenta destino', 'destination account', 'destination', 'to account'],
+    // Moneda y equivalente son informativos (manda la moneda de la cuenta); la tasa sí se importa
+    rate: ['tasa', 'rate', 'tasa de cambio', 'exchange rate'],
   },
   accounts: {
     name: ['cuenta', 'account', 'nombre', 'name'],
@@ -120,6 +130,7 @@ const COLUMN_ALIASES = {
     kind: ['tipo de cuenta', 'account type', 'tipo', 'type'],
     description: ['descripcion', 'description'],
     creditLimit: ['cupo', 'credit limit'],
+    currency: ['moneda', 'currency'],
   },
   categories: {
     name: ['categoria', 'category', 'nombre', 'name'],
@@ -415,6 +426,9 @@ export function parseWorkbook(sheets: RawSheet[], locale = 'es'): ParsedFile {
         if (!accountKind)
           return fail('IMPORT_ACCOUNT_KIND_INVALID', { value: text(get(r, 'kind')) });
         const limit = parseNumber(get(r, 'creditLimit'), locale);
+        const currency = text(get(r, 'currency')).toUpperCase();
+        if (currency && !/^[A-Z]{3}$/.test(currency))
+          return fail('CURRENCY_INVALID', { value: currency });
         payload.accounts.push({
           row,
           name,
@@ -422,6 +436,7 @@ export function parseWorkbook(sheets: RawSheet[], locale = 'es'): ParsedFile {
           kind: accountKind,
           description: text(get(r, 'description')).slice(0, 280) || null,
           creditLimit: limit === null ? null : Math.abs(limit),
+          ...(currency ? { currency } : {}),
         });
         return;
       }
@@ -458,6 +473,16 @@ export function parseWorkbook(sheets: RawSheet[], locale = 'es'): ParsedFile {
       if (amount === null) return fail('IMPORT_AMOUNT_INVALID', { value: text(get(r, 'amount')) });
       if (!description) return fail('MOVEMENT_DESCRIPTION_REQUIRED');
       if (description.length > 200) return fail('MOVEMENT_DESCRIPTION_TOO_LONG');
+      const rateCell = get(r, 'rate');
+      const rate =
+        rateCell === null || rateCell === undefined || text(rateCell) === ''
+          ? null
+          : typeof rateCell === 'number'
+            ? rateCell > 0
+              ? Math.round(rateCell * 1e10) / 1e10
+              : NaN
+            : (parseRate(text(rateCell), locale) ?? NaN);
+      if (Number.isNaN(rate)) return fail('IMPORT_RATE_INVALID', { value: text(rateCell) });
       payload.movements.push({
         row,
         code: text(get(r, 'code')).toUpperCase() || null,
@@ -469,6 +494,7 @@ export function parseWorkbook(sheets: RawSheet[], locale = 'es'): ParsedFile {
         // Entradas, salidas y transferencias van en positivo aunque el archivo traiga signo
         amount: movementKind === 'opening' || movementKind === 'adjust' ? amount : Math.abs(amount),
         destination: text(get(r, 'destination')) || null,
+        ...(rate !== null ? { rate } : {}),
       });
     });
   }
@@ -518,6 +544,7 @@ const HEADER_STYLE = {
 const header = (labels: readonly string[]): Row =>
   labels.map((value) => ({ value, ...HEADER_STYLE }));
 const MONEY = '#,##0.00';
+const RATE = '#,##0.##########';
 
 function instructions(l: Locale): SheetData {
   const lines =
@@ -525,7 +552,9 @@ function instructions(l: Locale): SheetData {
       ? [
           'Our House · Finanzas · formato de importación/exportación v1',
           '',
-          'Movimientos: una fila por movimiento. Columnas: ID, Cuenta, Fecha, Descripción, Categoría, Tipo, Monto, Cuenta destino.',
+          'Movimientos: una fila por movimiento. Columnas: ID, Cuenta, Fecha, Descripción, Categoría, Tipo, Monto, Cuenta destino, Moneda, Tasa, Monto en moneda del grupo.',
+          'Moneda por cuenta: el Monto va en la moneda de la cuenta. Tasa (opcional): cuánto vale 1 unidad de esa moneda en la del grupo; vacía, se usa la del día. Moneda y Monto en moneda del grupo son informativos.',
+          'Una transferencia entre cuentas de monedas distintas lleva dos montos: regístrala en la app.',
           'Tipo: Entrada, Salida, Transferencia, Saldo inicial o Ajuste.',
           '· Entrada y Salida: monto positivo y categoría obligatoria.',
           '· Saldo inicial y Ajuste: monto con signo (negativo si baja el saldo; en tarjetas la deuda va en negativo), sin categoría.',
@@ -535,6 +564,7 @@ function instructions(l: Locale): SheetData {
           '',
           'Cuentas: se crean las que no existen (tú quedas como dueño); las que ya existen no se cambian. El saldo actual es solo informativo.',
           'Tipo de cuenta: Banco, Efectivo, Tarjeta de crédito o Ahorro. Las tarjetas necesitan el cupo.',
+          'Moneda (opcional, código como USD o EUR): la de la cuenta nueva; vacía, la del grupo.',
           '',
           'Categorías: solo se aplican si importa un líder del grupo (crea las nuevas y cambia ícono, color o si está activa).',
           `Colores: ${Object.values(COLOR_LABELS.es).join(', ')}.`,
@@ -544,7 +574,9 @@ function instructions(l: Locale): SheetData {
       : [
           'Our House · Finances · import/export format v1',
           '',
-          'Movements: one row per movement. Columns: ID, Account, Date, Description, Category, Type, Amount, Destination account.',
+          'Movements: one row per movement. Columns: ID, Account, Date, Description, Category, Type, Amount, Destination account, Currency, Rate, Amount in group currency.',
+          'Currency per account: Amount is in the account currency. Rate (optional): how much 1 unit of that currency is worth in the group currency; empty, the day rate is used. Currency and Amount in group currency are for reference only.',
+          'A transfer between accounts in different currencies has two amounts: record it in the app.',
           'Type: Money in, Money out, Transfer, Opening balance or Adjustment.',
           '· Money in and Money out: positive amount and a category.',
           '· Opening balance and Adjustment: signed amount (negative lowers the balance; card debt is negative), no category.',
@@ -554,6 +586,7 @@ function instructions(l: Locale): SheetData {
           '',
           'Accounts: missing ones are created (you become the owner); existing ones are not changed. The current balance is for reference only.',
           'Account type: Bank, Cash, Credit card or Savings. Credit cards need the credit limit.',
+          'Currency (optional, a code like USD or EUR): the new account currency; empty, the group currency.',
           '',
           'Categories: only applied when a group leader imports (creates new ones and changes icon, color or active).',
           `Colors: ${Object.values(COLOR_LABELS.en).join(', ')}.`,
@@ -679,6 +712,9 @@ export function buildWorkbook(data: ExportData, locale = 'es', summary?: Summary
       KIND_LABELS[l][m.kind],
       { value: m.amount, type: Number, format: MONEY },
       m.destination ?? null,
+      m.currency ?? data.currency,
+      m.rate ? { value: m.rate, type: Number, format: RATE } : null,
+      { value: m.groupAmount ?? m.amount, type: Number, format: MONEY },
     ]),
   ];
   const accounts: SheetData = [
@@ -696,6 +732,7 @@ export function buildWorkbook(data: ExportData, locale = 'es', summary?: Summary
         fontStyle: 'italic' as const,
         textColor: '#666666',
       },
+      a.currency ?? data.currency,
     ]),
   ];
   const yes = l === 'es' ? 'Sí' : 'Yes';
@@ -734,6 +771,9 @@ export function buildWorkbook(data: ExportData, locale = 'es', summary?: Summary
         { width: 16 },
         { width: 14 },
         { width: 18 },
+        { width: 9 },
+        { width: 12 },
+        { width: 16 },
       ],
     },
     {
@@ -747,6 +787,7 @@ export function buildWorkbook(data: ExportData, locale = 'es', summary?: Summary
         { width: 40 },
         { width: 18 },
         { width: 22 },
+        { width: 9 },
       ],
     },
     {
@@ -778,6 +819,9 @@ export function buildCsv(data: ExportData, locale = 'es'): string {
         KIND_LABELS[l][m.kind],
         amount(m.amount),
         m.destination ?? '',
+        m.currency ?? data.currency,
+        m.rate ? (l === 'es' ? String(m.rate).replace('.', ',') : String(m.rate)) : '',
+        amount(m.groupAmount ?? m.amount),
       ]
         .map((v) => quote(String(v)))
         .join(sep),
