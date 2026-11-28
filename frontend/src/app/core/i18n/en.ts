@@ -1460,6 +1460,7 @@ export const en: Dictionary = {
       xlsxSummaryHint: 'Summary sheet and the movements of the period',
       csvHint: 'Movements only',
       scopeTitle: 'Which accounts?',
+      scopeSummary: 'What the summary shows ({from} to {to})',
       scopeThis: 'This account ({name})',
       scopeAll: 'All accounts',
       scopePick: 'Choose accounts',
