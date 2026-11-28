@@ -338,6 +338,11 @@
   (closed)="request.set(null)"
 />
 
-<oh-adjust-dialog #adjust [account]="account()" (saved)="refresh()" />
-<oh-cash-count-dialog #cash [account]="account()" [canAdjust]="canEdit()" (saved)="refresh()" />
+<oh-adjust-dialog #adjust [account]="account()" [categories]="categories()" (saved)="refresh()" />
+<oh-cash-count-dialog
+  #cash
+  [account]="account()"
+  [canAdjust]="canEdit()"
+  (adjustTo)="adjust.open({ balance: $event, fallback: cashFallback() })"
+/>
 <oh-transfer-dialog #transfer [accounts]="accounts()" (saved)="refresh()" />
