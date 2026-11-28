@@ -31,6 +31,7 @@ const importBody = z.strictObject({
         kind: z.enum(['bank', 'cash', 'credit', 'savings'], 'ACCOUNT_KIND_INVALID'),
         description: optionalText(280, 'ACCOUNT_DESCRIPTION_TOO_LONG'),
         creditLimit: z.number('CREDIT_LIMIT_INVALID').min(0).max(MAX_MONEY).nullable().optional(),
+        currency: optionalText(3, 'CURRENCY_INVALID'),
       }),
     )
     .default([]),
@@ -62,6 +63,10 @@ const importBody = z.strictObject({
         kind: z.enum(['in', 'out', 'transfer', 'opening', 'adjust'], 'IMPORT_KIND_INVALID'),
         amount: z.number('MOVEMENT_AMOUNT_INVALID').min(-MAX_MONEY).max(MAX_MONEY),
         destination: optionalText(60, 'IMPORT_ACCOUNT_REQUIRED'),
+        rate: z.number('IMPORT_RATE_INVALID').positive('IMPORT_RATE_INVALID').max(1e9).nullable().optional(),
+        // Columnas informativas del archivo: manda la moneda de la cuenta y el equivalente se calcula
+        currency: z.string().max(3).nullable().optional(),
+        groupAmount: z.number().nullable().optional(),
       }),
     )
     .default([]),
