@@ -8,17 +8,13 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toApiError } from '../../core/api/api-error';
 import { I18n } from '../../core/i18n/i18n.service';
 import { TPipe } from '../../core/i18n/t.pipe';
 import { openModal } from '../../shared/modal';
-import { ToastService } from '../../shared/toast.service';
 import { formatMoney } from '../lists/item-logic';
 import { AmountInputDirective } from './amount-input.directive';
 import { cashRows, cashTotal, denominationLabel, pressKey } from './cash-logic';
-import { localToday } from './finance-logic';
 import { Account } from './finance.models';
-import { FinanceStore } from './finance.store';
 import { amountForInput, parseAmount } from './movement-logic';
 
 /**
@@ -36,11 +32,10 @@ export class CashCountDialogComponent {
   readonly account = input.required<Account>();
   /** Quien puede editar la cuenta puede ajustar el saldo; los demás solo cuentan */
   readonly canAdjust = input(false);
-  readonly saved = output<void>();
+  /** Total contado para ajustar el saldo */
+  readonly adjustTo = output<number>();
 
-  private readonly store = inject(FinanceStore);
   private readonly i18n = inject(I18n);
-  private readonly toast = inject(ToastService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   protected readonly tab = signal<'count' | 'calc'>('count');
@@ -163,25 +158,11 @@ export class CashCountDialogComponent {
     this.error.set(null);
   }
 
-  protected async adjust(): Promise<void> {
+  /** "Ajustar saldo a este total": abre Ajustar saldo con el total ya escrito (para la descripción y la categoría) */
+  protected adjust(): void {
     const total = this.total();
-    if (total === null || !this.diff() || this.busy()) return;
-    this.busy.set(true);
-    this.error.set(null);
-    try {
-      await this.store.adjust(this.account(), {
-        id: crypto.randomUUID(),
-        balance: total,
-        date: localToday(),
-        description: this.i18n.t('finance.cash.adjustDescription'),
-      });
-      this.toast.show(this.i18n.t('finance.cash.adjusted', { amount: this.money(total) }));
-      this.close();
-      this.saved.emit();
-    } catch (err) {
-      this.error.set(this.i18n.error(toApiError(err).code));
-    } finally {
-      this.busy.set(false);
-    }
+    if (total === null || !this.diff()) return;
+    this.close();
+    this.adjustTo.emit(total);
   }
 }

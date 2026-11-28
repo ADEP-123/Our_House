@@ -178,6 +178,11 @@ export class MovementsComponent {
 
   // ---------- Formato ----------
 
+  /** Descripción del ajuste que viene de Contar efectivo si no se escribe otra */
+  protected cashFallback(): string {
+    return this.i18n.t('finance.cash.adjustDescription');
+  }
+
   protected money(n: number): string {
     return formatMoney(n, this.account().currency, this.i18n.locale());
   }

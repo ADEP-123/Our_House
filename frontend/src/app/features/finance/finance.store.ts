@@ -439,13 +439,21 @@ export class FinanceStore {
    */
   adjust(
     account: Account,
-    input: { id: string; balance: number; date: string; description: string },
+    input: {
+      id: string;
+      balance: number;
+      date: string;
+      description: string;
+      /** Con categoría, la diferencia queda como gasto o ingreso de esa categoría */
+      category?: Pick<Category, 'id' | 'name' | 'icon' | 'color'> | null;
+    },
   ): Promise<void> {
+    const { category, ...rest } = input;
     return this.queue.mutate(
       {
         method: 'POST',
         url: `/api/accounts/${account.id}/adjust`,
-        body: input,
+        body: { ...rest, categoryId: category?.id ?? null },
         accountIds: [account.id],
       },
       () =>
@@ -457,12 +465,14 @@ export class FinanceStore {
             id: input.id,
             code: '',
             number: 0,
-            kind: 'adjust',
-            amount: diff,
+            kind: category ? (diff < 0 ? 'out' : 'in') : 'adjust',
+            amount: category ? Math.abs(diff) : diff,
             signedAmount: diff,
             date: input.date,
             description: input.description,
-            category: null,
+            category: category
+              ? { id: category.id, name: category.name, icon: category.icon, color: category.color }
+              : null,
             createdBy: this.me(),
             edited: false,
             balance: 0,

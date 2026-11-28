@@ -181,6 +181,41 @@ describe('FinanceStore sin conexión', () => {
     await flushed;
   });
 
+  it('ajuste con categoría sin conexión: queda como gasto de esa categoría y al servidor va su id', async () => {
+    const category = { id: 'c1', name: 'Mercado', icon: 'cart', color: 'green' };
+    const adjusted = store.adjust(ACCOUNT, {
+      id: 'j2',
+      balance: 80,
+      date: '2026-11-09',
+      description: 'Gastos varios',
+      category,
+    });
+    await tick();
+    offline('/api/accounts/a1/adjust', 'POST');
+    await adjusted;
+    const last = (await store.movements('a1')).movements.at(-1)!;
+    expect([last.kind, last.amount, last.signedAmount, last.balance, last.category?.name]).toEqual([
+      'out',
+      20,
+      -20,
+      80,
+      'Mercado',
+    ]);
+
+    const flushed = store.flush();
+    await tick();
+    const req = http.expectOne({ url: '/api/accounts/a1/adjust', method: 'POST' });
+    expect(req.request.body).toEqual({
+      id: 'j2',
+      balance: 80,
+      date: '2026-11-09',
+      description: 'Gastos varios',
+      categoryId: 'c1',
+    });
+    req.flush({ id: 'j2' });
+    await flushed;
+  });
+
   it('transferir sin conexión: sale de una cuenta y entra en la otra; borrar y deshacer mueven las dos', async () => {
     const card = { ...ACCOUNT, id: 'a2', name: 'Visa', prefix: 'V', balance: -300 } as Account;
     // La tarjeta también se abrió antes: sus movimientos quedan en el dispositivo
