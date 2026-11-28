@@ -14,6 +14,7 @@ import { familyScheduledRoutes, scheduledRoutes } from './scheduled.routes.js';
 import { categoryBudgetRoute, familyBudgetsRoutes, familySavingsRoutes, savingsRoutes } from './savings.routes.js';
 import { familyMovementsRoutes, movementsRoutes, transfersRoutes } from './movements.routes.js';
 import { debtsRoutes, familyDebtsRoutes } from './debts.routes.js';
+import { ratesRoutes } from './rates.routes.js';
 
 /** Punto único donde se registran las rutas de cada módulo (tareas, calendario, finanzas...). */
 export const apiRouter = Router();
@@ -40,6 +41,7 @@ apiRouter.use('/categories', categoriesRoutes);
 apiRouter.use('/savings', savingsRoutes);
 apiRouter.use('/scheduled', scheduledRoutes);
 apiRouter.use('/debts', debtsRoutes);
+apiRouter.use('/rates', ratesRoutes);
 apiRouter.use('/movements', movementsRoutes);
 apiRouter.use('/transfers', transfersRoutes);
 apiRouter.use('/invitations', invitationsRoutes);

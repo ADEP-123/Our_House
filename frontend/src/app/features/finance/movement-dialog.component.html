@@ -136,10 +136,45 @@
             type="date"
             [readOnly]="readOnly()"
             [value]="date()"
-            (input)="date.set($any($event.target).value)"
+            (input)="onDate($any($event.target).value)"
           />
         </div>
       </div>
+
+      <!-- Cuenta en otra moneda: tasa a la del grupo y el equivalente -->
+      @if (showRate()) {
+        <div class="oh-field rate">
+          <label for="movement-rate">{{
+            'finance.currency.rateLabel'
+              | t: { from: account().currency, to: account().groupCurrency }
+          }}</label>
+          <div class="rate-row">
+            <input
+              id="movement-rate"
+              class="oh-input"
+              inputmode="decimal"
+              autocomplete="off"
+              [readOnly]="readOnly()"
+              [value]="rateText()"
+              (input)="onRate($any($event.target).value)"
+              aria-describedby="movement-rate-note"
+            />
+            @if (equivalent(); as eq) {
+              <span class="rate-equivalent">≈ {{ eq }}</span>
+            }
+          </div>
+          <p
+            id="movement-rate-note"
+            class="oh-hint"
+            [class.rate-pending]="rateSource()?.status === 'pending'"
+          >
+            {{ rateLoading() ? ('finance.currency.rateLoading' | t) : rateNote() }}
+          </p>
+          @if (rateText().trim() && rate() === null) {
+            <p class="oh-error">{{ 'errors.RATE_INVALID' | t }}</p>
+          }
+        </div>
+      }
 
       <!-- Pagar con el ahorro de un proyecto (solo salidas en cuentas con ahorro) -->
       @if (showSavings()) {

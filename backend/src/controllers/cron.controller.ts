@@ -6,6 +6,7 @@ import { HttpError } from '../lib/http-error.js';
 import { calendarService } from '../services/calendar.service.js';
 import { cardPaymentsService } from '../services/card-payments.service.js';
 import { debtsService } from '../services/debts.service.js';
+import { ratesService } from '../services/rates.service.js';
 import { reopenDueItems } from '../services/repeat.service.js';
 import { remindersService } from '../services/reminders.service.js';
 
@@ -28,6 +29,8 @@ export const cronController = {
       console.error('[programados] proceso', err);
       return { scheduled: 0 };
     });
+    // Moneda por cuenta: tasas que quedaron pendientes (hechas sin conexión o sin respuesta del servicio)
+    await ratesService.ensure().catch((err) => console.error('[tasas] repaso', err));
     // Tarjetas de crédito con pago pendiente
     const cards = await cardPaymentsService.run().catch((err) => {
       console.error('[pago tarjeta] proceso', err);

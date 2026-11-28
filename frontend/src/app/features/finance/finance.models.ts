@@ -11,7 +11,16 @@ export interface Account {
   description: string | null;
   kind: AccountKind;
   prefix: string;
+  /** Moneda de la cuenta (la del grupo si no tiene propia) */
   currency: string;
+  /** Moneda del grupo */
+  groupCurrency: string;
+  /** Moneda propia elegida al crearla; null = la del grupo */
+  ownCurrency: string | null;
+  /** Ya tiene movimientos (aparte del saldo inicial): la moneda no se puede cambiar */
+  currencyLocked: boolean;
+  /** Tasa de hoy a la moneda del grupo (1 en la del grupo; null si no hay servicio) */
+  rateToday: number | null;
   balance: number;
   /** Solo tarjetas de crédito */
   credit: {
@@ -60,6 +69,8 @@ export interface AccountInput {
   kind: AccountKind;
   prefix: string;
   creditLimit: number | null;
+  /** Moneda propia (null = la del grupo); solo se cambia mientras no tenga movimientos */
+  currency?: string | null;
   paymentDay?: number | null;
   cutDay?: number | null;
   opening: { amount: number; date: string } | null;
@@ -144,6 +155,20 @@ export interface Movement {
   scheduled?: boolean;
   /** Creado con "Registrar pago" de una lista de compras */
   purchase?: boolean;
+  /** Cuenta en otra moneda: tasa a la del grupo y cómo se obtuvo (pending = sin confirmar) */
+  rate?: number | null;
+  rateStatus?: RateStatus | null;
+  /** Equivalente con signo en la moneda del grupo (null mientras no tenga tasa) */
+  groupAmount?: number | null;
+}
+
+export type RateStatus = 'auto' | 'manual' | 'pending';
+
+/** Tasa del movimiento: escrita a mano o la última guardada sin conexión (pending, con su fecha y hora) */
+export interface RateFields {
+  rate?: number | null;
+  rateStatus?: RateStatus;
+  rateAt?: string | null;
 }
 
 /** Transferencia entre dos cuentas; los ids los genera el dispositivo (funciona sin conexión) */
@@ -154,6 +179,8 @@ export interface TransferInput {
   fromAccountId: string;
   toAccountId: string;
   amount: number;
+  /** Entre monedas distintas: lo que llega a la cuenta destino */
+  toAmount?: number;
   date: string;
   description: string;
 }
@@ -174,6 +201,9 @@ export interface MovementInput {
   savingsProjectId?: string | null;
 }
 
+/** Al crear o editar un movimiento de una cuenta en otra moneda */
+export type MovementWithRate = MovementInput & RateFields;
+
 export interface MovementSuggestion {
   description: string;
   kind: MovementKind;
@@ -184,7 +214,7 @@ export interface MovementHistoryEntry {
   id: string;
   action: 'created' | 'updated' | 'deleted' | 'restored';
   changes: Partial<
-    Record<'kind' | 'amount' | 'date' | 'description' | 'category', [unknown, unknown]>
+    Record<'kind' | 'amount' | 'date' | 'description' | 'category' | 'rate', [unknown, unknown]>
   > | null;
   actor: { id: string; nickname: string | null } | null;
   at: string;
@@ -271,6 +301,8 @@ export interface ExportData {
     kind: AccountKind;
     description: string | null;
     creditLimit: number | null;
+    /** Moneda de la cuenta */
+    currency?: string;
     balance: number;
     archived: boolean;
   }[];
@@ -285,6 +317,10 @@ export interface ExportData {
     kind: IoKind;
     amount: number;
     destination: string | null;
+    /** Moneda de la cuenta, tasa a la del grupo (null en la misma moneda) y el equivalente */
+    currency?: string;
+    rate?: number | null;
+    groupAmount?: number;
   }[];
 }
 
@@ -295,6 +331,8 @@ export interface ImportAccountRow {
   kind: AccountKind;
   description: string | null;
   creditLimit: number | null;
+  /** Moneda de la cuenta nueva; null = la del grupo */
+  currency?: string | null;
 }
 
 export interface ImportCategoryRow {
@@ -315,6 +353,8 @@ export interface ImportMovementRow {
   kind: IoKind;
   amount: number;
   destination: string | null;
+  /** Tasa escrita en el archivo (cuentas en otra moneda); null = la del día */
+  rate?: number | null;
 }
 
 export interface ImportPayload {
@@ -529,6 +569,11 @@ export interface Debt {
 export interface DebtCard {
   id: string;
   name: string;
+  /** Moneda de la tarjeta: su deuda, cupo y meses van en ella */
+  currency: string;
+  /** Tasa de hoy a la moneda del grupo y la deuda convertida (la que suma en los totales) */
+  rate: number;
+  groupDebt: number;
   debt: number;
   limit: number;
   paymentDay: number | null;

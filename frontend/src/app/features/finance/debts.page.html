@@ -113,8 +113,12 @@
                 <h3>💳 {{ c.name }}</h3>
                 <p class="oh-muted">
                   {{
-                    'finance.debts.cardDebt' | t: { amount: money(c.debt), limit: money(c.limit) }
+                    'finance.debts.cardDebt'
+                      | t: { amount: money(c.debt, c.currency), limit: money(c.limit, c.currency) }
                   }}
+                  @if (c.currency && c.currency !== data()?.currency) {
+                    · {{ 'finance.currency.approx' | t: { amount: money(c.groupDebt) } }}
+                  }
                   @if (c.paymentDay) {
                     · {{ 'finance.debts.cardPayDay' | t: { day: c.paymentDay } }}
                   }
@@ -142,9 +146,9 @@
                   @for (m of c.months.slice().reverse(); track m.month) {
                     <tr>
                       <th scope="row">{{ monthLabel(m.month) }}</th>
-                      <td class="num">{{ m.purchases ? money(m.purchases) : '—' }}</td>
-                      <td class="num">{{ m.payments ? money(m.payments) : '—' }}</td>
-                      <td class="num strong">{{ money(m.debt) }}</td>
+                      <td class="num">{{ m.purchases ? money(m.purchases, c.currency) : '—' }}</td>
+                      <td class="num">{{ m.payments ? money(m.payments, c.currency) : '—' }}</td>
+                      <td class="num strong">{{ money(m.debt, c.currency) }}</td>
                     </tr>
                   }
                 </tbody>

@@ -5,6 +5,7 @@ import { categoriesRepository } from '../repositories/categories.repository.js';
 import { familiesRepository } from '../repositories/families.repository.js';
 import { summaryRepository } from '../repositories/summary.repository.js';
 import { visibleAccountIds } from './accounts.service.js';
+import { ratesService } from './rates.service.js';
 import { requireMember } from './families.service.js';
 
 export interface SummaryQuery {
@@ -34,11 +35,19 @@ export const summaryService = {
       categoriesRepository.listForFamily(familyId),
       familiesRepository.findById(familyId),
     ]);
+    // Moneda por cuenta: todo a la moneda del grupo (flujos con la tasa de cada movimiento, saldos con la de hoy)
+    const today = new Map<string, number>();
+    for (const a of accounts) today.set(a.id, a.currency === a.group_currency ? 1 : ((await ratesService.rate(a.currency, a.group_currency)) ?? 1));
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const converted = movements.map((m) => {
+      const rateToday = today.get(m.account_id) ?? 1;
+      return { ...m, group_amount: r2(m.amount * (m.rate ?? rateToday)), balance_amount: r2(m.amount * rateToday) };
+    });
     return {
       currency: family?.currency ?? 'USD',
       // Todas las cuentas que se pueden elegir (para los filtros)
       available: all.map((a) => ({ id: a.id, name: a.name, kind: a.kind, archived: !!a.archived_at })),
-      ...buildSummary({ ...q, accounts, categories, movements }),
+      ...buildSummary({ ...q, accounts: accounts.map((a) => ({ ...a, rate: today.get(a.id) ?? 1 })), categories, movements: converted }),
     };
   },
 

@@ -266,6 +266,16 @@
                     [class.positive]="m.signedAmount > 0"
                   >
                     {{ m.signedAmount > 0 ? '+' : '' }}{{ money(m.signedAmount) }}
+                    @if (foreign()) {
+                      <span
+                        class="group-amount"
+                        [class.rate-pending]="m.rateStatus === 'pending' || m.groupAmount == null"
+                        [attr.title]="rateTitle(m)"
+                        >≈ {{ m.groupAmount == null ? '—' : groupMoney(m.groupAmount) }}{{
+                          m.rateStatus === 'pending' || m.groupAmount == null ? ' ⏳' : ''
+                        }}</span
+                      >
+                    }
                   </td>
                 }
                 @if (show('balance')) {

@@ -70,6 +70,27 @@
         </div>
       </fieldset>
 
+      <div class="oh-field currency">
+        <label for="account-currency">{{ 'finance.form.currency' | t }}</label>
+        <select id="account-currency" class="oh-input" formControlName="currency" aria-describedby="currency-hint">
+          @for (c of currencies(); track c.code) {
+            <option [value]="c.code">{{ c.code }} · {{ c.name }}</option>
+          }
+        </select>
+        <p id="currency-hint" class="oh-hint">
+          @if (form.controls.currency.disabled) {
+            {{ 'finance.form.currencyLocked' | t }}
+          } @else if (otherCurrency()) {
+            {{ 'finance.form.currencyOther' | t: { group: groupCurrency() ?? '' } }}
+          } @else {
+            {{ 'finance.form.currencyHint' | t }}
+          }
+        </p>
+        @if (fieldError('currency'); as e) {
+          <p class="oh-error">{{ e }}</p>
+        }
+      </div>
+
       <div class="row">
         <div class="oh-field prefix">
           <label for="account-prefix">{{ 'finance.form.prefix' | t }}</label>

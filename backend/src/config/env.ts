@@ -29,6 +29,18 @@ export const env = {
   cronSecret: optional('CRON_SECRET'),
   /** Clave maestra de las listas secretas: 32 bytes en base64 (openssl rand -base64 32). Si se pierde, no se pueden leer. */
   secretsKey: optional('SECRETS_KEY'),
+  /**
+   * Servicio de tasas de cambio (moneda por cuenta). Direcciones separadas por coma, con {date}
+   * (AAAA-MM-DD o latest) y {base} (código en minúscula); se prueba la siguiente si una falla.
+   * Por defecto el currency-api gratis de fawazahmed0 (jsDelivr y su espejo en Cloudflare Pages).
+   */
+  ratesUrls: (
+    optional('RATES_URLS') ??
+    'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@{date}/v1/currencies/{base}.json,https://{date}.currency-api.pages.dev/v1/currencies/{base}.json'
+  )
+    .split(',')
+    .map((u) => u.trim())
+    .filter(Boolean),
   /** Google Calendar (OAuth). Sin estas variables la opción de conectar el calendario no aparece. */
   google: {
     clientId: optional('GOOGLE_CLIENT_ID'),

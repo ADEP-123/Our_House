@@ -155,7 +155,7 @@ export const savingsRepository = {
     const { rows } = await conn.query<BudgetRow>(
       `SELECT c.id AS category_id, c.name, c.icon, c.color, c.disabled_at IS NOT NULL AS disabled, b.amount,
               COALESCE((
-                SELECT sum(m.amount) FROM account_movements m JOIN accounts a ON a.id = m.account_id
+                SELECT sum(COALESCE(m.group_amount, m.amount)) FROM account_movements m JOIN accounts a ON a.id = m.account_id
                  WHERE m.category_id = c.id AND m.kind = 'out' AND m.deleted_at IS NULL AND a.view_mode <> 'private'
                    AND m.date >= ($2 || '-01')::date AND m.date < ($2 || '-01')::date + interval '1 month'
               ), 0) AS spent
@@ -197,8 +197,10 @@ export const savingsRepository = {
       threshold: number;
       notified: boolean;
       balance: number;
+      currency: string;
     }>(
       `SELECT a.id, a.family_id, a.name, a.owner_id, a.low_balance_threshold AS threshold, a.low_balance_notified_at IS NOT NULL AS notified,
+              COALESCE(a.currency, (SELECT f.currency FROM families f WHERE f.id = a.family_id)) AS currency,
               COALESCE((SELECT sum(CASE WHEN m.kind IN ('out', 'transfer_out') THEN -m.amount ELSE m.amount END)
                           FROM account_movements m WHERE m.account_id = a.id AND m.deleted_at IS NULL), 0) AS balance
          FROM accounts a

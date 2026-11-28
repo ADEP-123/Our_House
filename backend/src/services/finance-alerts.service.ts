@@ -63,9 +63,10 @@ async function checkLowBalance(accountIds: string[], actorId: string): Promise<v
           r.email,
           emailTemplates.lowBalance(r.locale, {
             account: a.name,
-            available: money(available, family.currency, r.locale),
-            threshold: money(a.threshold, family.currency, r.locale),
-            saved: saved > 0 ? money(saved, family.currency, r.locale) : null,
+            // En la moneda de la cuenta
+            available: money(available, a.currency, r.locale),
+            threshold: money(a.threshold, a.currency, r.locale),
+            saved: saved > 0 ? money(saved, a.currency, r.locale) : null,
             url: `${env.appUrl}/finanzas?cuenta=${a.id}`,
             settingsUrl: settingsUrl(),
           }),

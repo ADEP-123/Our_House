@@ -23,6 +23,8 @@ export interface ImportAccountRow {
   kind: AccountKind;
   description?: string | null;
   creditLimit?: number | null;
+  /** Moneda de la cuenta nueva (código ISO); vacío = la del grupo */
+  currency?: string | null;
 }
 
 export interface ImportCategoryRow {
@@ -43,6 +45,8 @@ export interface ImportMovementRow {
   kind: ImportKind;
   amount: number;
   destination?: string | null;
+  /** Tasa a la moneda del grupo (cuentas en otra moneda); vacío = la del día */
+  rate?: number | null;
 }
 
 export interface ImportInput {
@@ -61,6 +65,8 @@ export interface StateAccount {
   canEdit: boolean;
   canAdmin: boolean;
   archived: boolean;
+  /** Moneda de la cuenta (la del grupo si no tiene propia) */
+  currency: string;
 }
 
 export interface StateCategory {
@@ -82,10 +88,14 @@ export interface StateMovement {
   categoryId: string | null;
   transferId: string | null;
   deleted: boolean;
+  rate: number | null;
+  rateStatus: string | null;
 }
 
 export interface ImportState {
   isLeader: boolean;
+  /** Moneda del grupo */
+  currency: string;
   accounts: StateAccount[];
   categories: StateCategory[];
   movements: StateMovement[];
@@ -115,6 +125,8 @@ export interface NewMovement {
   description: string;
   categoryId: string | null;
   transferId: string | null;
+  /** Tasa escrita en el archivo (manual); sin tasa se trae la del día al guardar */
+  rate?: number | null;
 }
 
 export interface MovementUpdate {
@@ -124,6 +136,8 @@ export interface MovementUpdate {
   date: string;
   description: string;
   categoryId: string | null;
+  /** undefined = no cambia; número = manual */
+  rate?: number;
   changes: Record<string, [unknown, unknown]>;
 }
 
@@ -131,7 +145,16 @@ export interface ImportPlan {
   accounts: RowResult[];
   categories: RowResult[];
   movements: RowResult[];
-  newAccounts: { id: string; name: string; prefix: string; kind: AccountKind; description: string | null; creditLimit: number | null }[];
+  newAccounts: {
+    id: string;
+    name: string;
+    prefix: string;
+    kind: AccountKind;
+    description: string | null;
+    creditLimit: number | null;
+    /** null = la del grupo */
+    currency: string | null;
+  }[];
   newCategories: { id: string; name: string; icon: string; color: string; disabled: boolean }[];
   categoryUpdates: { id: string; icon?: string; color?: string; disabled?: boolean }[];
   newMovements: NewMovement[];
@@ -173,6 +196,7 @@ interface PlanAccount {
   archived: boolean;
   lastNumber: number;
   isNew: boolean;
+  currency: string;
 }
 
 export function planImport(input: ImportInput, state: ImportState, newId: () => string): ImportPlan {
@@ -214,6 +238,11 @@ export function planImport(input: ImportInput, state: ImportState, newId: () => 
       plan.accounts.push({ row: r.row, status: 'error', code: 'ACCOUNT_PREFIX_TAKEN', params: { prefix } });
       continue;
     }
+    const currency = r.currency?.trim().toUpperCase() || state.currency;
+    if (!/^[A-Z]{3}$/.test(currency)) {
+      plan.accounts.push({ row: r.row, status: 'error', code: 'CURRENCY_INVALID', params: { value: r.currency ?? '' } });
+      continue;
+    }
     prefixes.add(prefix);
     const id = newId();
     plan.newAccounts.push({
@@ -223,8 +252,9 @@ export function planImport(input: ImportInput, state: ImportState, newId: () => 
       kind: r.kind,
       description: r.description?.trim() || null,
       creditLimit: r.kind === 'credit' ? r.creditLimit! : null,
+      currency: currency === state.currency ? null : currency,
     });
-    accountsByName.set(key(r.name), { id, name: r.name.trim(), prefix, canEdit: true, canAdmin: true, archived: false, lastNumber: 0, isNew: true });
+    accountsByName.set(key(r.name), { id, name: r.name.trim(), prefix, canEdit: true, canAdmin: true, archived: false, lastNumber: 0, isNew: true, currency });
     plan.accounts.push({ row: r.row, status: 'create', ref: prefix });
   }
 
@@ -338,6 +368,15 @@ export function planImport(input: ImportInput, state: ImportState, newId: () => 
         continue;
       }
     }
+    // Moneda por cuenta: la tasa solo aplica en cuentas de otra moneda
+    const foreign = account.currency !== state.currency;
+    if (r.rate != null && (!(r.rate > 0) || !Number.isFinite(r.rate))) {
+      fail(r.row, 'IMPORT_RATE_INVALID');
+      continue;
+    }
+    const rate = foreign && r.rate != null ? Number(r.rate) : null;
+    // Una transferencia entre monedas distintas lleva dos montos: se registra en la app, no en el archivo
+    const crossCurrency = !!destination && destination.currency !== account.currency;
     if (r.kind === 'opening' && !account.canAdmin) {
       fail(r.row, 'ACCOUNT_ADMIN_ONLY', { name: account.name });
       continue;
@@ -402,9 +441,15 @@ export function planImport(input: ImportInput, state: ImportState, newId: () => 
       if (next.description !== existing.description) changes.description = [existing.description, next.description];
       if (next.categoryId !== existing.categoryId)
         changes.category = [existing.categoryId ? (categoryNames.get(existing.categoryId) ?? null) : null, categoryNames.get(next.categoryId!) ?? null];
+      if (rate !== null && rate !== existing.rate) changes.rate = [existing.rate, rate];
+      if (crossCurrency && changes.amount) {
+        fail(r.row, 'IMPORT_TRANSFER_CURRENCY');
+        continue;
+      }
 
       const ref = codeOf(account.prefix, number!);
-      let updates: MovementUpdate[] = [{ id: existing.id, ...next, changes }];
+      const withRate = rate !== null && changes.rate ? { rate } : {};
+      let updates: MovementUpdate[] = [{ id: existing.id, ...next, ...withRate, changes }];
       let resultRef = ref;
       if (r.kind === 'transfer') {
         const partner = (pairs.get(existing.transferId!) ?? []).find((m) => m.id !== existing.id);
@@ -414,9 +459,19 @@ export function planImport(input: ImportInput, state: ImportState, newId: () => 
         }
         const partnerChanges = { ...changes };
         delete partnerChanges.kind;
+        delete partnerChanges.rate;
         updates = [
-          { id: existing.id, ...next, changes: partnerChanges },
-          { id: partner.id, kind: 'transfer_in', amount, date: r.date, description: next.description, categoryId: null, changes: partnerChanges },
+          { id: existing.id, ...next, ...withRate, changes: partnerChanges },
+          // Entre monedas distintas la otra mitad conserva su monto (el archivo trae solo el de origen)
+          {
+            id: partner.id,
+            kind: 'transfer_in',
+            amount: crossCurrency ? r2(partner.amount) : amount,
+            date: r.date,
+            description: next.description,
+            categoryId: null,
+            changes: partnerChanges,
+          },
         ];
         touched.add(partner.id);
         resultRef = `${ref} → ${codeOf(destination!.prefix, partner.number)}`;
@@ -433,6 +488,10 @@ export function planImport(input: ImportInput, state: ImportState, newId: () => 
     }
 
     // Nuevo
+    if (crossCurrency) {
+      fail(r.row, 'IMPORT_TRANSFER_CURRENCY');
+      continue;
+    }
     const transferId = r.kind === 'transfer' ? newId() : null;
     const movement: NewMovement = {
       id: newId(),
@@ -444,13 +503,14 @@ export function planImport(input: ImportInput, state: ImportState, newId: () => 
       description: r.description.trim(),
       categoryId,
       transferId,
+      rate,
     };
     const result: RowResult = { row: r.row, status: 'create' };
     plan.movements.push(result);
     if (number !== null) reserve(account.id, number);
     const partner = destination
       ? {
-          movement: { ...movement, id: newId(), accountId: destination.id, number: 0, kind: 'transfer_in' as const },
+          movement: { ...movement, id: newId(), accountId: destination.id, number: 0, kind: 'transfer_in' as const, rate: null },
           account: destination,
         }
       : undefined;

@@ -349,7 +349,12 @@ export class FinancePractice implements PracticeHandler {
       description: a.description,
       kind: a.kind,
       prefix: a.prefix,
+      // En la práctica todas las cuentas van en la moneda del grupo
       currency: this.user.currency,
+      groupCurrency: this.user.currency,
+      ownCurrency: null,
+      currencyLocked: false,
+      rateToday: 1,
       balance,
       credit:
         a.kind === 'credit'

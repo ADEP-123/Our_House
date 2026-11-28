@@ -8,6 +8,7 @@ import { familiesRepository, type FamilyRole } from '../repositories/families.re
 import { financeIoRepository } from '../repositories/finance-io.repository.js';
 import { computeAccess } from './accounts.service.js';
 import { financeAlerts } from './finance-alerts.service.js';
+import { ratesService } from './rates.service.js';
 import { requireMember } from './families.service.js';
 
 const code = (prefix: string, n: number) => `${prefix}${String(n).padStart(4, '0')}`;
@@ -21,13 +22,15 @@ async function familyAccounts(familyId: string, userId: string, conn: Db = db())
 
 /** Lo que hay hoy en el grupo, visto por quien importa */
 async function loadState(familyId: string, userId: string, role: FamilyRole, conn: Db): Promise<ImportState> {
-  const [accounts, categories, movements] = [
+  const [accounts, categories, movements, family] = [
     await familyAccounts(familyId, userId, conn),
     await categoriesRepository.listForFamily(familyId, conn),
     await financeIoRepository.familyMovements(familyId, conn),
+    await familiesRepository.findById(familyId, conn),
   ];
   return {
     isLeader: role === 'leader',
+    currency: family?.currency ?? 'USD',
     accounts: accounts.map((a) => {
       const access = computeAccess(a, role, userId);
       return {
@@ -40,6 +43,7 @@ async function loadState(familyId: string, userId: string, role: FamilyRole, con
         canEdit: access.canEdit,
         canAdmin: access.canAdmin,
         archived: !!a.archived_at,
+        currency: a.currency,
       };
     }),
     categories: categories.map((c) => ({ id: c.id, name: c.name, icon: c.icon, color: c.color, disabled: !!c.disabled_at })),
@@ -59,6 +63,7 @@ async function apply(familyId: string, userId: string, plan: ImportPlan, conn: D
         kind: a.kind,
         prefix: a.prefix,
         creditLimit: a.creditLimit,
+        currency: a.currency,
         paymentDay: null,
         cutDay: null,
         viewMode: 'family',
@@ -131,7 +136,10 @@ export const financeIoService = {
       const plan = planImport(input, await loadState(familyId, userId, role, conn), randomUUID);
       await apply(familyId, userId, plan, conn);
       return plan;
-    }).then((plan) => {
+    }).then(async (plan) => {
+      // Moneda por cuenta: la tasa del día de lo que llegó sin tasa (pendiente si el servicio no responde)
+      const ids = [...plan.newMovements.map((m) => m.id), ...plan.movementUpdates.map((u) => u.id)];
+      if (ids.length) await ratesService.ensure({ movementIds: ids }).catch(() => undefined);
       // Después de guardar: disponible bajo y presupuesto del mes
       const touched = new Set([...plan.newMovements.map((m) => m.accountId)]);
       financeAlerts.afterChange(familyId, [...touched], userId);
@@ -171,8 +179,12 @@ export const financeIoService = {
           description: m.description,
           category: null,
           kind: 'transfer' as const,
-          amount: m.amount,
+          // Desde la cuenta de origen: su monto, moneda y tasa (si no se ve, los de esta)
+          amount: other ? (m.other_amount ?? m.amount) : m.amount,
           destination: own.name,
+          currency: other?.currency ?? own.currency,
+          rate: other ? m.other_rate : m.rate,
+          groupAmount: other ? (m.other_group_amount ?? m.other_amount ?? m.amount) : (m.group_amount ?? m.amount),
         });
         continue;
       }
@@ -185,6 +197,9 @@ export const financeIoService = {
         kind: m.kind === 'transfer_out' ? ('transfer' as const) : m.kind,
         amount: m.amount,
         destination: m.kind === 'transfer_out' ? (other?.name ?? null) : null,
+        currency: own.currency,
+        rate: m.rate,
+        groupAmount: m.group_amount ?? m.amount,
       });
     }
 
@@ -198,6 +213,7 @@ export const financeIoService = {
         kind: a.kind,
         description: a.description,
         creditLimit: a.credit_limit,
+        currency: a.currency,
         balance: Math.round(a.balance * 100) / 100,
         archived: !!a.archived_at,
       })),

@@ -52,7 +52,12 @@ const PAGE = 150;
   ],
   templateUrl: './movements.component.html',
   // El desplazamiento va aparte para que cada hoja de estilos quede bajo el límite de tamaño
-  styleUrls: ['./movements.component.scss', './movements-scroll.scss', './card-payment.scss'],
+  styleUrls: [
+    './movements.component.scss',
+    './movements-scroll.scss',
+    './card-payment.scss',
+    './movement-rate.scss',
+  ],
   // Alto de la barra con los filtros (fija al desplazar): los títulos de las columnas van debajo
   host: { '[style.--mov-top-h.px]': 'topHeight()' },
 })
@@ -185,6 +190,20 @@ export class MovementsComponent {
 
   protected money(n: number): string {
     return formatMoney(n, this.account().currency, this.i18n.locale());
+  }
+
+  /** Cuenta en otra moneda: cada monto muestra su equivalente en la del grupo */
+  protected readonly foreign = computed(
+    () => this.account().currency !== this.account().groupCurrency,
+  );
+
+  protected groupMoney(n: number): string {
+    return formatMoney(n, this.account().groupCurrency, this.i18n.locale());
+  }
+
+  protected rateTitle(m: Movement): string {
+    if (m.rateStatus === 'pending' || m.groupAmount == null) return this.i18n.t('finance.currency.unconfirmed');
+    return `1 ${this.account().currency} = ${m.rate} ${this.account().groupCurrency}`;
   }
 
   protected paymentWhen(p: CardPayment): string {

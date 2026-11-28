@@ -66,7 +66,8 @@ export const listPaymentsService = {
       accountsRepository.listForFamily(familyId, userId, false),
       categoriesRepository.listForFamily(familyId),
     ]);
-    const editable = accounts.filter((a) => computeAccess(a, access.role, userId).canEdit);
+    // Los precios de las listas están en la moneda del grupo: se registra en cuentas de esa moneda
+    const editable = accounts.filter((a) => computeAccess(a, access.role, userId).canEdit && a.currency === a.group_currency);
     const visible = new Set(accounts.filter((a) => computeAccess(a, access.role, userId).canView).map((a) => a.id));
     const [links, unpriced, toBuy, otherLists] = await Promise.all([
       listPaymentsRepository.links(listId, null),
@@ -119,6 +120,7 @@ export const listPaymentsService = {
       account = await getAccountAccess(input.accountId, userId);
       if (account.account.family_id !== access.list.family_id) throw badRequest('PAYMENT_ACCOUNT_INVALID');
       if (!account.canEdit) throw forbidden(account.account.archived_at ? 'ACCOUNT_ARCHIVED' : 'ACCOUNT_READ_ONLY');
+      if (account.account.currency !== account.account.group_currency) throw badRequest('ACCOUNT_OTHER_CURRENCY');
       categoryId = input.categoryId ?? (await listPaymentsRepository.settings(listId)).payment_category_id;
       if (!categoryId) throw badRequest('CATEGORY_REQUIRED');
       const category = await categoriesRepository.find(categoryId);
