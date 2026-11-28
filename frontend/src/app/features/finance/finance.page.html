@@ -112,9 +112,12 @@
                 <span class="tab-name"
                   ><span aria-hidden="true">{{ kindIcon(a.kind) }}</span> {{ a.name }}</span
                 >
-                <span class="tab-balance" [class.negative]="a.balance < 0">{{
-                  money(a.balance, a)
-                }}</span>
+                <span class="tab-balance" [class.negative]="a.balance < 0"
+                  >{{ money(a.balance, a) }}
+                  @if (!money(a.balance, a).includes(a.currency)) {
+                    <span class="tab-code">{{ a.currency }}</span>
+                  }</span
+                >
               </button>
             }
             @if (!archived()) {
@@ -164,6 +167,9 @@
                 <div class="figure credit">
                   <p class="figure-label">{{ 'finance.credit.debt' | t }}</p>
                   <p class="figure-value">{{ money(c.debt, a) }}</p>
+                  @if (inGroup(c.debt, a); as g) {
+                    <p class="figure-group">{{ 'finance.currency.approx' | t: { amount: g } }}</p>
+                  }
                   <div
                     class="meter"
                     [class.over]="c.overLimit"
@@ -197,6 +203,9 @@
                   <p class="figure-value" [class.negative]="a.balance < 0">
                     {{ money(a.balance, a) }}
                   </p>
+                  @if (inGroup(a.balance, a); as g) {
+                    <p class="figure-group">{{ 'finance.currency.approx' | t: { amount: g } }}</p>
+                  }
                   <!-- Saldo · Ahorro · Disponible -->
                   @if (a.savings.total > 0) {
                     <dl class="savings-facts">

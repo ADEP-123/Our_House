@@ -53,7 +53,7 @@ const SUMMARY_TAB = 'resumen';
   ],
   templateUrl: './finance.page.html',
   // El desplazamiento va aparte para que cada hoja de estilos quede bajo el límite de tamaño
-  styleUrls: ['./finance.page.scss', './finance-scroll.scss'],
+  styleUrls: ['./finance.page.scss', './finance-scroll.scss', './finance-currency.scss'],
   // Alturas de lo que queda fijo arriba, para poner debajo lo que también queda fijo
   host: {
     '[style.--finance-head-h.px]': 'headHeight()',
@@ -199,6 +199,12 @@ export class FinancePage implements OnInit {
 
   protected money(n: number, account: Account | null = this.selected()): string {
     return formatMoney(n, account?.currency ?? this.data()?.currency ?? 'USD', this.i18n.locale());
+  }
+
+  /** Cuenta en otra moneda: el monto en la del grupo con la tasa de hoy (null en la misma moneda o sin tasa) */
+  protected inGroup(n: number, account: Account): string | null {
+    if (account.currency === account.groupCurrency || !account.rateToday) return null;
+    return formatMoney(Math.round(n * account.rateToday * 100) / 100, account.groupCurrency, this.i18n.locale());
   }
 
   /** "3 programados · próximo: Netflix el 5 dic" (null si la cuenta no tiene) */
