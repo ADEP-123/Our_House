@@ -201,6 +201,25 @@ describe('movimientos: ajustar saldo, sugerencias y columnas', () => {
   beforeEach(resetDb);
   afterEach(() => vi.restoreAllMocks());
 
+  it('ajustar con categoría registra la diferencia como gasto o ingreso de esa categoría', async () => {
+    const { users, account, cats, familyId } = await setup();
+    const adjust = (body: Record<string, unknown>) => users.ana!.agent.post(`/api/accounts/${account.id}/adjust`).send({ date: '2026-11-09', ...body });
+    // Faltan 30: gasto de Alimentación con la descripción escrita
+    await adjust({ balance: 70, description: 'Gastos varios', categoryId: cats['Alimentación'] }).expect(201);
+    // Sobran 5: ingreso de esa categoría
+    await adjust({ balance: 75, description: 'Redondeo', categoryId: cats['Alimentación'] }).expect(201);
+    await adjust({ balance: 1, description: 'X', categoryId: '00000000-0000-4000-8000-000000000000' }).expect(400, { error: 'CATEGORY_NOT_FOUND' });
+    const { movements } = await list(users.ana!, account.id);
+    expect(movements.slice(-2).map((m: { kind: string; amount: number; description: string; category: { name: string } }) => `${m.kind} ${m.amount} ${m.description} ${m.category.name}`)).toEqual([
+      'out 30 Gastos varios Alimentación',
+      'in 5 Redondeo Alimentación',
+    ]);
+    expect(movements.at(-1).balance).toBe(75);
+    // Cuenta en el resumen como gasto, no como ajuste
+    const summary = (await users.ana!.agent.get(`/api/families/${familyId}/summary?from=2026-11-01&to=2026-11-30`).expect(200)).body;
+    expect(summary.combined).toMatchObject({ expense: 30, income: 5, adjustments: 0 });
+  });
+
   it('ajustar saldo crea un movimiento por la diferencia', async () => {
     const { users, account, cats } = await setup();
     await add(users.ana!, account.id, { amount: 10, description: 'Pan', categoryId: cats['Alimentación'] });

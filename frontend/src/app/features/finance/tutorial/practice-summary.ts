@@ -14,6 +14,10 @@ export interface SummaryMovement {
   amount: number;
   date: string;
   category_id: string | null;
+  /** Equivalente en la moneda del grupo con la tasa del movimiento (para ingresos y gastos) */
+  group_amount?: number;
+  /** Equivalente con la tasa de hoy (para los saldos) */
+  balance_amount?: number;
 }
 
 export interface SummaryAccount {
@@ -21,6 +25,8 @@ export interface SummaryAccount {
   name: string;
   kind: 'bank' | 'cash' | 'credit' | 'savings';
   credit_limit: number | null;
+  /** Tasa de hoy a la moneda del grupo (para el cupo de una tarjeta en otra moneda); 1 por defecto */
+  rate?: number;
 }
 
 export interface SummaryCategory {
@@ -120,8 +126,13 @@ export function previousRange(from: string, to: string): { from: string; to: str
 
 // ---------- Totales ----------
 
-const signed = (m: SummaryMovement) =>
-  m.kind === 'out' || m.kind === 'transfer_out' ? -m.amount : m.amount;
+/** Monto con signo para los saldos (con la tasa de hoy si la cuenta es de otra moneda) */
+const signed = (m: SummaryMovement) => {
+  const amount = m.balance_amount ?? m.amount;
+  return m.kind === 'out' || m.kind === 'transfer_out' ? -amount : amount;
+};
+/** Monto para ingresos, gastos, ajustes y transferencias (con la tasa del movimiento) */
+const flowAmount = (m: SummaryMovement) => m.group_amount ?? m.amount;
 
 interface Flow {
   income: number;
@@ -139,11 +150,12 @@ const emptyFlow = (): Flow => ({
 });
 
 function addFlow(flow: Flow, m: SummaryMovement): void {
-  if (m.kind === 'in') flow.income += m.amount;
-  else if (m.kind === 'out') flow.expense += m.amount;
-  else if (m.kind === 'adjust') flow.adjustments += m.amount;
-  else if (m.kind === 'transfer_in') flow.transfersIn += m.amount;
-  else if (m.kind === 'transfer_out') flow.transfersOut += m.amount;
+  const amount = flowAmount(m);
+  if (m.kind === 'in') flow.income += amount;
+  else if (m.kind === 'out') flow.expense += amount;
+  else if (m.kind === 'adjust') flow.adjustments += amount;
+  else if (m.kind === 'transfer_in') flow.transfersIn += amount;
+  else if (m.kind === 'transfer_out') flow.transfersOut += amount;
 }
 
 const roundFlow = (f: Flow) => ({
@@ -184,8 +196,8 @@ function block(
     if ((m.kind === 'in' || m.kind === 'out') && m.category_id) {
       for (const map of [byCategory, byPeriod[i]!.categories]) {
         const c = map.get(m.category_id) ?? { income: 0, expense: 0 };
-        if (m.kind === 'in') c.income += m.amount;
-        else c.expense += m.amount;
+        if (m.kind === 'in') c.income += flowAmount(m);
+        else c.expense += flowAmount(m);
         map.set(m.category_id, c);
       }
     }
@@ -249,7 +261,7 @@ function balances(accounts: SummaryAccount[], movements: SummaryMovement[], to: 
     if (a.kind === 'credit') {
       const owed = Math.max(0, -balance);
       debt += owed;
-      available += (a.credit_limit ?? 0) - owed;
+      available += (a.credit_limit ?? 0) * (a.rate ?? 1) - owed;
     } else {
       real += balance;
     }

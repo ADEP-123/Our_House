@@ -5,6 +5,8 @@ import {
   hasFilters,
   isExpression,
   parseAmount,
+  parseRate,
+  rateForInput,
   recomputeBalances,
   signOf,
   TRANSFERS_FILTER,
@@ -204,5 +206,24 @@ describe('finanzas: transferencias', () => {
         (m) => m.code,
       ),
     ).toEqual(['T0003']);
+  });
+});
+
+describe('tasa de cambio', () => {
+  it('lee la tasa con hasta 10 decimales y las mismas reglas de separadores', () => {
+    expect(parseRate('4200', 'es')).toBe(4200);
+    expect(parseRate('4.200', 'es')).toBe(4200);
+    expect(parseRate('4.200,55', 'es')).toBe(4200.55);
+    expect(parseRate('0,000238', 'es')).toBe(0.000238);
+    expect(parseRate('0.000238', 'en')).toBe(0.000238);
+    expect(parseRate('0', 'es')).toBeNull();
+    expect(parseRate('4200*2', 'es')).toBeNull();
+    expect(parseRate('', 'es')).toBeNull();
+  });
+
+  it('la muestra sin miles y con la coma decimal en español', () => {
+    expect(rateForInput(4012.5, 'es')).toBe('4012,5');
+    expect(rateForInput(0.000238, 'en')).toBe('0.000238');
+    expect(parseRate(rateForInput(4012.123456, 'es'), 'es')).toBe(4012.123456);
   });
 });

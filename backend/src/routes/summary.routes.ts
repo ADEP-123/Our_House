@@ -16,6 +16,8 @@ const config = z.strictObject({
   freq: z.enum(SUMMARY_FREQS),
   accounts: z.array(z.uuid()).max(100).default([]),
   view: z.enum(['combined', 'separate', 'both']),
+  /** Vista "Por cuenta": las cuentas que se muestran (vacío o sin dato: la primera) */
+  shown: z.array(z.uuid()).max(100).optional(),
 });
 
 /** /api/families/:familyId/summary */

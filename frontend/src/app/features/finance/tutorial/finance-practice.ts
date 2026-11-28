@@ -349,7 +349,12 @@ export class FinancePractice implements PracticeHandler {
       description: a.description,
       kind: a.kind,
       prefix: a.prefix,
+      // En la práctica todas las cuentas van en la moneda del grupo
       currency: this.user.currency,
+      groupCurrency: this.user.currency,
+      ownCurrency: null,
+      currencyLocked: false,
+      rateToday: 1,
       balance,
       credit:
         a.kind === 'credit'
@@ -763,10 +768,13 @@ export class FinancePractice implements PracticeHandler {
     if (!a) return fail(404, 'ACCOUNT_NOT_FOUND');
     const diff = r2(Number(body['balance']) - this.balance(accountId));
     if (!diff) return fail(400, 'NOTHING_TO_ADJUST');
+    // Con categoría, la diferencia queda como gasto o ingreso de esa categoría
+    const categoryId = (body['categoryId'] as string | null | undefined) ?? null;
     const m = this.addMovement(a, {
       id: String(body['id'] ?? this.newId()),
-      kind: 'adjust',
-      amount: diff,
+      kind: categoryId ? (diff < 0 ? 'out' : 'in') : 'adjust',
+      amount: categoryId ? Math.abs(diff) : diff,
+      categoryId,
       date: String(body['date'] ?? this.today),
       description: String(body['description'] ?? ''),
     });

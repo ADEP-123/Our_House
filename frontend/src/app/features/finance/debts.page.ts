@@ -147,7 +147,10 @@ export class DebtsPage implements OnInit {
       (detail?.members ?? []).map((m) => ({ userId: m.userId, nickname: m.nickname })),
     );
     this.accounts.set(
-      (accounts?.accounts ?? []).filter((a) => a.permissions.canEdit && !a.archivedAt),
+      // Los abonos van en la moneda del grupo: solo cuentas de esa moneda
+      (accounts?.accounts ?? []).filter(
+        (a) => a.permissions.canEdit && !a.archivedAt && a.currency === a.groupCurrency,
+      ),
     );
     // Una categoría de deudas o préstamos primero, si existe
     const usable = (categories?.categories ?? []).filter((c) => !c.disabled);
@@ -157,8 +160,9 @@ export class DebtsPage implements OnInit {
     );
   }
 
-  protected money(n: number): string {
-    return formatMoney(n, this.data()?.currency ?? 'USD', this.i18n.locale());
+  /** @param currency la de una tarjeta en otra moneda; si no, la del grupo */
+  protected money(n: number, currency?: string): string {
+    return formatMoney(n, currency ?? this.data()?.currency ?? 'USD', this.i18n.locale());
   }
 
   protected progress(d: Debt): number {

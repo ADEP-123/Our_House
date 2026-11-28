@@ -102,19 +102,6 @@
       </button>
     </div>
 
-    @if (data(); as d) {
-      @if (d.accounts.length) {
-        <oh-export-menu
-          class="export"
-          [familyId]="familyId()"
-          [accounts]="accountIds()"
-          [from]="d.from"
-          [to]="d.to"
-          [subject]="exportSubject()"
-          [summary]="d"
-        />
-      }
-    }
   </div>
 
   @if (error()) {
@@ -226,7 +213,29 @@
       }
 
       @if (showSeparate()) {
-        @for (b of d.byAccount; track b.accountId) {
+        @if (d.byAccount.length > 1) {
+          <div class="shown" role="group" [attr.aria-label]="'finance.summary.shownLabel' | t">
+            <span class="shown-label">{{ 'finance.summary.shownLabel' | t }}</span>
+            <div class="shown-chips">
+              @for (b of d.byAccount; track b.accountId) {
+                <button
+                  type="button"
+                  class="chip"
+                  [attr.aria-pressed]="shownIds().includes(b.accountId)"
+                  (click)="toggleShown(b.accountId)"
+                >
+                  {{ kindIcon(accountName(b.accountId)!.kind) }} {{ accountName(b.accountId)!.name }}
+                </button>
+              }
+              @if (shownIds().length < d.byAccount.length) {
+                <button type="button" class="chip all" (click)="showAll()">
+                  {{ 'finance.summary.shownAll' | t }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+        @for (b of shownBlocks(); track b.accountId) {
           <section class="block account">
             <h3>
               {{ kindIcon(accountName(b.accountId)!.kind) }} {{ accountName(b.accountId)!.name }}

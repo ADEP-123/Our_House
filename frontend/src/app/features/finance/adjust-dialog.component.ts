@@ -9,17 +9,29 @@ import {
   viewChild,
 } from '@angular/core';
 import { toApiError } from '../../core/api/api-error';
-import { I18n } from '../../core/i18n/i18n.service';
+import { I18n, TranslationKey } from '../../core/i18n/i18n.service';
 import { TPipe } from '../../core/i18n/t.pipe';
+import { openModal } from '../../shared/modal';
 import { formatMoney } from '../lists/item-logic';
+import { AmountInputDirective } from './amount-input.directive';
 import { localToday } from './finance-logic';
-import { Account } from './finance.models';
+import { Account, Category } from './finance.models';
 import { FinanceStore } from './finance.store';
 import { amountForInput, parseAmount } from './movement-logic';
-import { openModal } from '../../shared/modal';
-import { AmountInputDirective } from './amount-input.directive';
 
-/** Ajustar saldo: se escribe el saldo real y se crea un movimiento por la diferencia. */
+/** Botones rápidos de "¿En qué se fue?" */
+const QUICK: TranslationKey[] = [
+  'finance.movements.adjustQuickMisc',
+  'finance.movements.adjustQuickFees',
+  'finance.movements.adjustQuickInterest',
+  'finance.movements.adjustQuickRounding',
+];
+
+/**
+ * Ajustar saldo: se escribe el saldo real y se crea un movimiento por la diferencia, con una
+ * descripción ("¿En qué se fue?") y, si se elige, una categoría: entonces la diferencia queda como
+ * gasto o ingreso de esa categoría en lugar de "ajuste". También lo abre Contar efectivo con el total.
+ */
 @Component({
   selector: 'oh-adjust-dialog',
   imports: [TPipe, AmountInputDirective],
@@ -30,32 +42,86 @@ import { AmountInputDirective } from './amount-input.directive';
         <p class="oh-hint">
           {{ 'finance.movements.adjustHint' | t: { balance: money(account().balance) } }}
         </p>
-        <div class="oh-field">
-          <label for="adjust-real">{{ 'finance.movements.adjustReal' | t }}</label>
-          <input
-            #realInput
-            id="adjust-real"
-            class="oh-input big"
-            ohAmount
-            inputmode="decimal"
-            autocomplete="off"
-            [value]="text()"
-            (input)="text.set($any($event.target).value)"
-          />
+        <div class="row">
+          <div class="oh-field">
+            <label for="adjust-real">{{ 'finance.movements.adjustReal' | t }}</label>
+            <input
+              #realInput
+              id="adjust-real"
+              class="oh-input big"
+              ohAmount
+              inputmode="decimal"
+              autocomplete="off"
+              [value]="text()"
+              (input)="text.set($any($event.target).value)"
+            />
+          </div>
+          <div class="oh-field">
+            <label for="adjust-date">{{ 'finance.movements.date' | t }}</label>
+            <input
+              id="adjust-date"
+              class="oh-input"
+              type="date"
+              [value]="date()"
+              (input)="date.set($any($event.target).value)"
+            />
+          </div>
         </div>
+
         <div class="oh-field">
-          <label for="adjust-date">{{ 'finance.movements.date' | t }}</label>
+          <label for="adjust-what">{{ 'finance.movements.adjustWhat' | t }}</label>
           <input
-            id="adjust-date"
+            id="adjust-what"
             class="oh-input"
-            type="date"
-            [value]="date()"
-            (input)="date.set($any($event.target).value)"
+            maxlength="200"
+            autocomplete="off"
+            [placeholder]="fallback()"
+            [value]="description()"
+            (input)="description.set($any($event.target).value)"
           />
+          <div class="quick">
+            @for (q of quick; track q) {
+              <button
+                type="button"
+                class="chip"
+                [attr.aria-pressed]="description() === (q | t)"
+                (click)="pick(q)"
+              >
+                {{ q | t }}
+              </button>
+            }
+          </div>
         </div>
+
+        <div class="oh-field">
+          <label for="adjust-category">{{ 'finance.movements.adjustCategory' | t }}</label>
+          <select
+            id="adjust-category"
+            class="oh-input"
+            aria-describedby="adjust-category-hint"
+            [value]="categoryId()"
+            (change)="categoryId.set($any($event.target).value)"
+          >
+            <option value="">{{ 'finance.movements.adjustNoCategory' | t }}</option>
+            @for (c of usable(); track c.id) {
+              <option [value]="c.id">{{ c.name }}</option>
+            }
+          </select>
+          <p id="adjust-category-hint" class="oh-hint">
+            {{ 'finance.movements.adjustCategoryHint' | t }}
+          </p>
+        </div>
+
         @if (diff(); as d) {
           <p class="diff" [class.negative]="d < 0">
-            {{ 'finance.movements.adjustDiff' | t: { amount: (d > 0 ? '+' : '') + money(d) } }}
+            @if (category(); as c) {
+              {{
+                (d < 0 ? 'finance.movements.adjustAsExpense' : 'finance.movements.adjustAsIncome')
+                  | t: { amount: money(d < 0 ? -d : d), category: c.name }
+              }}
+            } @else {
+              {{ 'finance.movements.adjustDiff' | t: { amount: (d > 0 ? '+' : '') + money(d) } }}
+            }
           </p>
         }
         @if (error(); as e) {
@@ -72,48 +138,12 @@ import { AmountInputDirective } from './amount-input.directive';
       </form>
     </dialog>
   `,
-  styles: `
-    dialog {
-      width: min(92vw, 420px);
-      padding: 22px;
-      border: 0;
-      border-radius: var(--oh-radius-lg);
-      background: var(--oh-surface);
-      color: var(--oh-text);
-      box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
-    }
-    dialog::backdrop {
-      background: rgb(0 0 0 / 0.4);
-    }
-    form {
-      display: grid;
-      gap: 12px;
-    }
-    h2 {
-      margin: 0;
-      font-size: 1.125rem;
-    }
-    .big {
-      font-size: 1.5rem;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-    }
-    .diff {
-      margin: 0;
-      font-weight: 600;
-    }
-    .negative {
-      color: var(--oh-error);
-    }
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-    }
-  `,
+  styleUrl: './adjust-dialog.scss',
 })
 export class AdjustDialogComponent {
   readonly account = input.required<Account>();
+  /** Categorías del grupo (se ofrecen las habilitadas) */
+  readonly categories = input<Category[]>([]);
   readonly saved = output<void>();
 
   private readonly store = inject(FinanceStore);
@@ -121,21 +151,36 @@ export class AdjustDialogComponent {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly input = viewChild<ElementRef<HTMLInputElement>>('realInput');
 
+  protected readonly quick = QUICK;
   protected readonly text = signal('');
   protected readonly date = signal(localToday());
+  protected readonly description = signal('');
+  /** Descripción si no se escribe nada: "Ajuste de saldo" o, desde Contar efectivo, "Conteo de efectivo" */
+  protected readonly fallback = signal('');
+  protected readonly categoryId = signal('');
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
+
+  protected readonly usable = computed(() => this.categories().filter((c) => !c.disabled));
+  protected readonly category = computed(
+    () => this.usable().find((c) => c.id === this.categoryId()) ?? null,
+  );
   protected readonly diff = computed(() => {
     const real = parseAmount(this.text(), this.i18n.locale());
     return real === null ? null : Math.round((real - this.account().balance) * 100) / 100;
   });
 
-  open(): void {
-    this.text.set(amountForInput(this.account().balance, this.i18n.locale()));
+  /** prefill: el saldo real ya escrito (Contar efectivo) y la descripción por defecto */
+  open(prefill?: { balance: number; fallback: string }): void {
+    const balance = prefill?.balance ?? this.account().balance;
+    this.text.set(amountForInput(balance, this.i18n.locale()));
     this.date.set(localToday());
+    this.description.set('');
+    this.fallback.set(prefill?.fallback ?? this.i18n.t('finance.movements.adjustDescription'));
+    this.categoryId.set('');
     this.error.set(null);
     openModal(this.dialog().nativeElement);
-    // El saldo actual queda seleccionado de inmediato: lo que se escriba lo reemplaza,
+    // El saldo queda seleccionado de inmediato: lo que se escriba lo reemplaza,
     // aunque se empiece a escribir antes de que la pantalla se actualice
     const input = this.input()?.nativeElement;
     if (input) {
@@ -147,6 +192,10 @@ export class AdjustDialogComponent {
 
   close(): void {
     this.dialog().nativeElement.close();
+  }
+
+  protected pick(key: TranslationKey): void {
+    this.description.set(this.i18n.t(key));
   }
 
   protected money(n: number): string {
@@ -163,7 +212,8 @@ export class AdjustDialogComponent {
         id: crypto.randomUUID(),
         balance: real,
         date: this.date(),
-        description: this.i18n.t('finance.movements.adjustDescription'),
+        description: this.description().trim() || this.fallback(),
+        category: this.category(),
       });
       this.close();
       this.saved.emit();

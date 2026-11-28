@@ -42,7 +42,7 @@ interface EventRow {
 }
 
 const CARD_SELECT = `
-  SELECT a.id, a.family_id, a.owner_id, a.name, a.payment_day, a.cut_day, f.currency
+  SELECT a.id, a.family_id, a.owner_id, a.name, a.payment_day, a.cut_day, COALESCE(a.currency, f.currency) AS currency
     FROM accounts a JOIN families f ON f.id = a.family_id
    WHERE a.kind = 'credit' AND a.payment_day IS NOT NULL AND a.archived_at IS NULL`;
 

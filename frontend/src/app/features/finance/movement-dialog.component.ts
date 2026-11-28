@@ -24,10 +24,13 @@ import {
   Movement,
   MovementHistoryEntry,
   MovementSuggestion,
+  RateFields,
+  RateStatus,
 } from './finance.models';
 import { FinanceService } from './finance.service';
 import { FinanceStore } from './finance.store';
-import { amountForInput, parseAmount } from './movement-logic';
+import { amountForInput, parseAmount, parseRate, rateForInput } from './movement-logic';
+import { RatesService } from './rates.service';
 import { budgetCrossing, savingsReminder } from './savings-logic';
 import { ToastService } from '../../shared/toast.service';
 import { openModal } from '../../shared/modal';
@@ -46,7 +49,7 @@ export interface MovementRequest {
   selector: 'oh-movement-dialog',
   imports: [TPipe, AmountInputDirective],
   templateUrl: './movement-dialog.component.html',
-  styleUrl: './movement-dialog.component.scss',
+  styleUrls: ['./movement-dialog.component.scss', './movement-rate.scss'],
 })
 export class MovementDialogComponent {
   readonly account = input.required<Account>();
@@ -61,6 +64,7 @@ export class MovementDialogComponent {
   private readonly store = inject(FinanceStore);
   private readonly i18n = inject(I18n);
   private readonly toast = inject(ToastService);
+  private readonly rates = inject(RatesService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly amountInput = viewChild<ElementRef<HTMLInputElement>>('amountInput');
 
@@ -76,6 +80,13 @@ export class MovementDialogComponent {
   protected readonly history = signal<MovementHistoryEntry[] | null>(null);
   protected readonly addedCount = signal(0);
   protected readonly savingsProjectId = signal('');
+  /** Cuenta en otra moneda: tasa a la del grupo (editable) y de dónde salió */
+  protected readonly rateText = signal('');
+  protected readonly rateSource = signal<{ status: RateStatus; at: string | null } | null>(null);
+  protected readonly rateLoading = signal(false);
+  /** La persona escribió la tasa: queda manual y ya no sigue a la fecha */
+  private rateTouched = false;
+  private rateRequest = 0;
   /** Presupuestos del mes (para avisar al cruzar el 80 o el 100 %) */
   private readonly budgets = signal<BudgetsData | null>(null);
   private suggestTimer: ReturnType<typeof setTimeout> | undefined;
@@ -135,9 +146,47 @@ export class MovementDialogComponent {
     return savingsReminder(this.account().savings, this.amount(), own);
   });
 
+  protected readonly foreign = computed(
+    () => this.account().currency !== this.account().groupCurrency,
+  );
+  /** En transferencias la tasa sale de los dos montos; no se edita aquí */
+  protected readonly showRate = computed(
+    () => this.foreign() && !this.isTransfer() && this.movement()?.kind !== 'opening',
+  );
+  protected readonly rate = computed(() => parseRate(this.rateText(), this.i18n.locale()));
+  /** "≈ 40.000 COP" con la tasa del campo */
+  protected readonly equivalent = computed(() => {
+    const amount = this.amount();
+    const rate = this.rate();
+    if (!this.showRate() || amount === null || !rate) return null;
+    return formatMoney(
+      Math.round(Math.abs(amount) * rate * 100) / 100,
+      this.account().groupCurrency,
+      this.i18n.locale(),
+    );
+  });
+  protected readonly rateNote = computed(() => {
+    const source = this.rateSource();
+    if (!source) return this.i18n.t('finance.currency.rateNone');
+    if (source.status === 'manual') return this.i18n.t('finance.currency.rateManual');
+    if (source.status === 'pending')
+      return this.i18n.t('finance.currency.ratePending', {
+        when: source.at
+          ? new Date(source.at).toLocaleString(this.i18n.locale(), {
+              day: 'numeric',
+              month: 'short',
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+          : '—',
+      });
+    return this.i18n.t('finance.currency.rateAuto');
+  });
+
   protected readonly canSave = computed(() => {
     const amount = this.amount();
     if (this.busy() || !this.description().trim() || !this.date() || amount === null) return false;
+    if (this.showRate() && this.rateText().trim() && this.rate() === null) return false;
     if (this.isAdjust()) return amount !== 0;
     if (this.isTransfer()) return amount > 0;
     return amount > 0 && !!this.categoryId();
@@ -173,6 +222,12 @@ export class MovementDialogComponent {
     this.categoryId.set(m?.category?.id ?? '');
     this.date.set(keep?.date ?? m?.date ?? localToday());
     this.savingsProjectId.set(m?.savings?.id ?? '');
+    // Tasa: la del movimiento al editar; al crear, la del día
+    this.rateTouched = false;
+    this.rateRequest++;
+    this.rateText.set(m?.rate ? rateForInput(m.rate, this.i18n.locale()) : '');
+    this.rateSource.set(m?.rate ? { status: m.rateStatus ?? 'auto', at: null } : null);
+    if (!m && this.showRate()) void this.loadRate();
     if (!m && !keep) this.addedCount.set(0);
     if (!keep) this.loadBudgets();
   }
@@ -278,6 +333,48 @@ export class MovementDialogComponent {
     return c ? `${iconOf(c.icon)} ${c.name}` : '';
   }
 
+  // ---------- Tasa (cuentas en otra moneda) ----------
+
+  protected onDate(value: string): void {
+    this.date.set(value);
+    // La tasa del día sigue a la fecha mientras no se haya escrito a mano
+    const m = this.movement();
+    if (this.showRate() && !this.rateTouched && m?.rateStatus !== 'manual') void this.loadRate();
+  }
+
+  protected onRate(value: string): void {
+    this.rateTouched = true;
+    this.rateRequest++;
+    this.rateText.set(value);
+    this.rateSource.set(value.trim() ? { status: 'manual', at: null } : null);
+  }
+
+  private async loadRate(): Promise<void> {
+    const a = this.account();
+    const request = ++this.rateRequest;
+    this.rateLoading.set(true);
+    const result = await this.rates
+      .rate(a.currency, a.groupCurrency, this.date())
+      .catch(() => null);
+    if (request !== this.rateRequest) return;
+    this.rateLoading.set(false);
+    this.rateText.set(result ? rateForInput(result.rate, this.i18n.locale()) : '');
+    this.rateSource.set(result ? { status: result.status, at: result.at } : null);
+  }
+
+  /** Lo que se manda de la tasa: a mano (manual), la guardada sin conexión (pendiente) o nada (la pone el servidor) */
+  private rateFields(editing: Movement | null): RateFields {
+    if (!this.showRate()) return {};
+    const source = this.rateSource();
+    const rate = this.rate();
+    if (this.rateTouched) return rate ? { rate, rateStatus: 'manual' } : { rate: null };
+    if (!editing && rate && source?.status === 'pending')
+      return { rate, rateStatus: 'pending', rateAt: source.at };
+    if (!editing && rate && source?.status === 'auto') return { rate, rateStatus: 'auto' };
+    // Al editar, si cambió la fecha el servidor vuelve a traer la del día nuevo
+    return {};
+  }
+
   // ---------- Guardar ----------
 
   async save(keepOpen: boolean): Promise<void> {
@@ -300,6 +397,7 @@ export class MovementDialogComponent {
             ...(this.kind() === 'out' && this.savingsProjectId()
               ? { savingsProjectId: this.savingsProjectId() }
               : {}),
+            ...this.rateFields(null),
           },
           this.category(),
         );
@@ -307,7 +405,12 @@ export class MovementDialogComponent {
         await this.store.updateMovement(
           this.account(),
           m,
-          { amount, date: this.date(), description: this.description().trim() },
+          {
+            amount,
+            date: this.date(),
+            description: this.description().trim(),
+            ...this.rateFields(m),
+          },
           null,
         );
       } else {
@@ -321,6 +424,7 @@ export class MovementDialogComponent {
             description: this.description().trim(),
             categoryId: this.categoryId(),
             savingsProjectId: this.kind() === 'out' ? this.savingsProjectId() || null : null,
+            ...this.rateFields(m),
           },
           this.category(),
         );
@@ -384,6 +488,7 @@ export class MovementDialogComponent {
     const show = (field: string, v: unknown): string => {
       if (v === null || v === undefined || v === '') return '—';
       if (field === 'amount') return this.money(Number(v));
+      if (field === 'rate') return rateForInput(Number(v), this.i18n.locale());
       if (field === 'kind') return this.kindLabel(v);
       if (field === 'date') {
         const [y, mo, d] = String(v).split('-').map(Number);
@@ -397,7 +502,7 @@ export class MovementDialogComponent {
     };
     return Object.entries(h.changes).map(([field, [from, to]]) => ({
       field: this.i18n.t(
-        `finance.movements.fields.${field as 'kind' | 'amount' | 'date' | 'description' | 'category' | 'savings'}`,
+        `finance.movements.fields.${field as 'kind' | 'amount' | 'date' | 'description' | 'category' | 'savings' | 'rate'}`,
       ),
       from: show(field, from),
       to: show(field, to),

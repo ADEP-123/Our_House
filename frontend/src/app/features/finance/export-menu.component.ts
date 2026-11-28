@@ -15,27 +15,67 @@ import { ToastService } from '../../shared/toast.service';
 import { FinanceIoService } from './finance-io.service';
 import { Summary } from './finance.models';
 
-type Scope = 'this' | 'all' | 'pick';
+type Scope = 'summary' | 'this' | 'all' | 'pick';
+
+/** Lo que muestra el Resumen abierto: se exporta tal cual, con su hoja de resumen en el Excel */
+export interface SummaryExport {
+  accounts: string[];
+  from: string;
+  to: string;
+  subject: string;
+  data: Summary;
+}
+
+/** Lo último elegido en este dispositivo (por grupo) */
+interface Remembered {
+  picked: string[];
+  range: boolean;
+  from: string;
+  to: string;
+}
+
+const storageKey = (familyId: string) => `oh_export_${familyId}`;
+
+function remembered(familyId: string): Remembered | null {
+  try {
+    const raw = localStorage.getItem(storageKey(familyId));
+    return raw ? (JSON.parse(raw) as Remembered) : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
- * Botón "Exportar" con Excel o CSV.
- * - En la hoja de una cuenta (con `choices`): esta cuenta, todas o las que se elijan, y todo o
- *   entre fechas, en un solo archivo.
- * - En el resumen: lo que muestra el resumen; el Excel lleva además la hoja categoría × período.
+ * Botón "Exportar" del encabezado de Finanzas, al lado de Importar. Excel o CSV de:
+ * - lo del Resumen abierto (sus cuentas y su período, y en el Excel la hoja de resumen),
+ * - la cuenta abierta, todas o las que se elijan, con todo el período o entre fechas.
+ * Al abrir viene marcado lo de la pestaña abierta ("esta cuenta" o "lo del resumen"); de la vez anterior
+ * en el dispositivo recuerda las cuentas elegidas y el período.
  * En el celular el menú se abre como hoja desde abajo.
  */
 @Component({
   selector: 'oh-export-menu',
   imports: [TPipe],
   template: `
-    <details class="menu-wrap" #details>
+    <details class="menu-wrap" #details (toggle)="opened()">
       <summary class="oh-btn oh-btn--text" [attr.aria-busy]="busy()">
         {{ (busy() ? 'finance.io.exporting' : 'finance.io.export') | t }}
       </summary>
       <div class="menu" role="group" [attr.aria-label]="'finance.io.export' | t">
-        @if (choices(); as list) {
-          <fieldset>
-            <legend>{{ 'finance.io.scopeTitle' | t }}</legend>
+        <fieldset>
+          <legend>{{ 'finance.io.scopeTitle' | t }}</legend>
+          @if (summary(); as s) {
+            <label class="opt">
+              <input
+                type="radio"
+                name="scope"
+                [checked]="scope() === 'summary'"
+                (change)="scope.set('summary')"
+              />
+              {{ 'finance.io.scopeSummary' | t: { from: s.from, to: s.to } }}
+            </label>
+          }
+          @if (currentName(); as name) {
             <label class="opt">
               <input
                 type="radio"
@@ -43,37 +83,39 @@ type Scope = 'this' | 'all' | 'pick';
                 [checked]="scope() === 'this'"
                 (change)="scope.set('this')"
               />
-              {{ 'finance.io.scopeThis' | t: { name: currentName() } }}
+              {{ 'finance.io.scopeThis' | t: { name: name } }}
             </label>
-            <label class="opt">
-              <input
-                type="radio"
-                name="scope"
-                [checked]="scope() === 'all'"
-                (change)="scope.set('all')"
-              />
-              {{ 'finance.io.scopeAll' | t }}
-            </label>
-            <label class="opt">
-              <input
-                type="radio"
-                name="scope"
-                [checked]="scope() === 'pick'"
-                (change)="scope.set('pick')"
-              />
-              {{ 'finance.io.scopePick' | t }}
-            </label>
-            @if (scope() === 'pick') {
-              <div class="picks">
-                @for (a of list; track a.id) {
-                  <label class="opt">
-                    <input type="checkbox" [checked]="picked().has(a.id)" (change)="toggle(a.id)" />
-                    {{ a.name }}
-                  </label>
-                }
-              </div>
-            }
-          </fieldset>
+          }
+          <label class="opt">
+            <input
+              type="radio"
+              name="scope"
+              [checked]="scope() === 'all'"
+              (change)="scope.set('all')"
+            />
+            {{ 'finance.io.scopeAll' | t }}
+          </label>
+          <label class="opt">
+            <input
+              type="radio"
+              name="scope"
+              [checked]="scope() === 'pick'"
+              (change)="scope.set('pick')"
+            />
+            {{ 'finance.io.scopePick' | t }}
+          </label>
+          @if (scope() === 'pick') {
+            <div class="picks">
+              @for (a of choices(); track a.id) {
+                <label class="opt">
+                  <input type="checkbox" [checked]="picked().has(a.id)" (change)="toggle(a.id)" />
+                  {{ a.name }}
+                </label>
+              }
+            </div>
+          }
+        </fieldset>
+        @if (scope() !== 'summary') {
           <fieldset>
             <legend>{{ 'finance.io.periodTitle' | t }}</legend>
             <label class="opt">
@@ -107,11 +149,11 @@ type Scope = 'this' | 'all' | 'pick';
               </div>
             }
           </fieldset>
-          @if (problem(); as p) {
-            <p class="problem" role="alert">{{ p | t }}</p>
-          }
-          <p class="legend">{{ 'finance.io.formatTitle' | t }}</p>
         }
+        @if (problem(); as p) {
+          <p class="problem" role="alert">{{ p | t }}</p>
+        }
+        <p class="legend">{{ 'finance.io.formatTitle' | t }}</p>
         <button
           type="button"
           class="format"
@@ -120,7 +162,7 @@ type Scope = 'this' | 'all' | 'pick';
         >
           <strong>Excel</strong>
           <small>{{
-            (summary() ? 'finance.io.xlsxSummaryHint' : 'finance.io.xlsxHint') | t
+            (scope() === 'summary' ? 'finance.io.xlsxSummaryHint' : 'finance.io.xlsxHint') | t
           }}</small>
         </button>
         <button
@@ -138,135 +180,16 @@ type Scope = 'this' | 'all' | 'pick';
       </div>
     </details>
   `,
-  styles: `
-    .menu-wrap {
-      position: relative;
-    }
-    summary {
-      list-style: none;
-      cursor: pointer;
-      &::-webkit-details-marker {
-        display: none;
-      }
-    }
-    .menu {
-      position: absolute;
-      z-index: 4;
-      right: 0;
-      top: calc(100% + 4px);
-      display: grid;
-      gap: 2px;
-      width: min(300px, calc(100vw - 32px));
-      max-height: min(70vh, 560px);
-      overflow-y: auto;
-      padding: 6px;
-      background: var(--oh-surface);
-      border: 1px solid var(--oh-border-strong);
-      border-radius: var(--oh-radius);
-      box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
-      @media (max-width: 839px) {
-        position: fixed;
-        z-index: 20;
-        inset: auto 8px calc(8px + env(safe-area-inset-bottom)) 8px;
-        width: auto;
-        max-height: 75vh;
-        padding: 10px;
-        box-shadow: 0 -8px 32px rgb(0 0 0 / 0.25);
-      }
-    }
-    fieldset {
-      display: grid;
-      gap: 2px;
-      margin: 0 0 6px;
-      padding: 0 6px;
-      border: 0;
-    }
-    legend,
-    .legend {
-      margin: 4px 0;
-      padding: 0 6px;
-      font-size: 0.8125rem;
-      font-weight: 700;
-      color: var(--oh-text-muted);
-    }
-    legend {
-      padding: 0;
-    }
-    .opt {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 4px 0;
-      cursor: pointer;
-    }
-    .opt input {
-      accent-color: var(--oh-primary);
-    }
-    .picks {
-      display: grid;
-      padding-left: 24px;
-    }
-    .dates {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      font-size: 0.8125rem;
-    }
-    .dates label {
-      display: grid;
-      gap: 2px;
-    }
-    .problem {
-      margin: 0 6px 4px;
-      color: var(--oh-error);
-      font-size: 0.875rem;
-    }
-    .format {
-      display: grid;
-      gap: 2px;
-      padding: 10px 12px;
-      border: 0;
-      border-radius: calc(var(--oh-radius) - 2px);
-      background: transparent;
-      color: var(--oh-text);
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-      &:hover,
-      &:focus-visible {
-        background: var(--oh-secondary-soft);
-      }
-      &:disabled {
-        opacity: 0.6;
-        cursor: default;
-      }
-    }
-    small {
-      color: var(--oh-text-muted);
-    }
-    .close {
-      display: none;
-      @media (max-width: 839px) {
-        display: block;
-        justify-self: end;
-      }
-    }
-  `,
+  styleUrl: './export-menu.scss',
 })
 export class ExportMenuComponent {
   readonly familyId = input.required<string>();
-  /** Cuentas a exportar (vacío: las activas que la persona ve) */
-  readonly accounts = input<string[]>([]);
-  readonly from = input<string | undefined>();
-  readonly to = input<string | undefined>();
-  /** Va en el nombre del archivo: la cuenta o "Resumen" */
-  readonly subject = input.required<string>();
-  readonly summary = input<Summary | undefined>();
-  /**
-   * Hoja de una cuenta: las cuentas que se pueden exportar junto con ella (la primera de
-   * `accounts` es la de la hoja). Con esto el menú deja elegir cuentas y período.
-   */
-  readonly choices = input<{ id: string; name: string }[] | undefined>();
+  /** Cuentas que se pueden exportar (las de las pestañas) */
+  readonly choices = input<{ id: string; name: string }[]>([]);
+  /** Cuenta de la pestaña abierta (null en el Resumen) */
+  readonly current = input<string | null>(null);
+  /** Resumen abierto */
+  readonly summary = input<SummaryExport | null>(null);
 
   private readonly io = inject(FinanceIoService);
   private readonly toast = inject(ToastService);
@@ -280,29 +203,59 @@ export class ExportMenuComponent {
   protected readonly fromDate = signal('');
   protected readonly toDate = signal('');
 
-  private readonly currentId = computed(() => this.accounts()[0] ?? '');
   protected readonly currentName = computed(
-    () => this.choices()?.find((a) => a.id === this.currentId())?.name ?? this.subject(),
+    () => this.choices().find((a) => a.id === this.current())?.name ?? null,
   );
 
   /** Cuentas que se van a exportar (en el orden de las pestañas) */
   private readonly selected = computed<string[]>(() => {
     const list = this.choices();
-    if (!list) return this.accounts();
-    if (this.scope() === 'all') return list.map((a) => a.id);
-    if (this.scope() === 'pick')
-      return list.filter((a) => this.picked().has(a.id)).map((a) => a.id);
-    return [this.currentId()];
+    switch (this.scope()) {
+      case 'summary':
+        return this.summary()?.accounts ?? [];
+      case 'this':
+        return this.current() ? [this.current()!] : [];
+      case 'all':
+        return list.map((a) => a.id);
+      case 'pick':
+        return list.filter((a) => this.picked().has(a.id)).map((a) => a.id);
+    }
   });
 
   protected readonly problem = computed(() => {
-    if (!this.choices()) return null;
     if (!this.selected().length) return 'finance.io.pickNone' as const;
     const from = this.fromDate();
     const to = this.toDate();
-    if (this.range() && from && to && from > to) return 'finance.io.rangeInvalid' as const;
+    if (this.scope() !== 'summary' && this.range() && from && to && from > to)
+      return 'finance.io.rangeInvalid' as const;
     return null;
   });
+
+  /** Al abrir: lo de la pestaña abierta, con las cuentas elegidas y el período de la vez anterior */
+  protected opened(): void {
+    if (!this.details().nativeElement.open) return;
+    const last = remembered(this.familyId());
+    const ids = new Set(this.choices().map((a) => a.id));
+    this.scope.set(this.summary() ? 'summary' : this.current() ? 'this' : 'all');
+    this.picked.set(new Set((last?.picked ?? []).filter((id) => ids.has(id))));
+    this.range.set(last?.range ?? false);
+    this.fromDate.set(last?.from ?? '');
+    this.toDate.set(last?.to ?? '');
+  }
+
+  private remember(): void {
+    const value: Remembered = {
+      picked: [...this.picked()],
+      range: this.range(),
+      from: this.fromDate(),
+      to: this.toDate(),
+    };
+    try {
+      localStorage.setItem(storageKey(this.familyId()), JSON.stringify(value));
+    } catch {
+      // sin almacenamiento: no se recuerda
+    }
+  }
 
   /** Se cierra al tocar fuera o con Esc */
   @HostListener('document:click', ['$event'])
@@ -322,13 +275,15 @@ export class ExportMenuComponent {
     this.picked.set(next);
   }
 
-  /** Nombre del archivo: la cuenta, "Todas las cuentas", hasta 3 nombres o "5 cuentas" */
+  /** Nombre del archivo: el resumen, la cuenta, "Todas las cuentas", hasta 3 nombres o "5 cuentas" */
   private fileSubject(): string {
-    const list = this.choices();
-    if (!list) return this.subject();
+    const scope = this.scope();
+    if (scope === 'summary') return this.summary()!.subject;
+    if (scope === 'all') return this.i18n.t('finance.io.subjectAll');
     const ids = this.selected();
-    if (this.scope() === 'all') return this.i18n.t('finance.io.subjectAll');
-    const names = list.filter((a) => ids.includes(a.id)).map((a) => a.name);
+    const names = this.choices()
+      .filter((a) => ids.includes(a.id))
+      .map((a) => a.name);
     return names.length <= 3
       ? names.join(' + ')
       : this.i18n.t('finance.io.subjectMany', { n: names.length });
@@ -336,21 +291,22 @@ export class ExportMenuComponent {
 
   protected async run(format: 'xlsx' | 'csv'): Promise<void> {
     if (this.problem()) return;
-    const choosing = !!this.choices();
-    const period = choosing && this.range();
+    const summary = this.scope() === 'summary' ? this.summary() : null;
+    const period = !summary && this.range();
     this.busy.set(true);
     try {
       await this.io.download(
         this.familyId(),
         {
           accounts: this.selected(),
-          from: choosing ? (period ? this.fromDate() || undefined : undefined) : this.from(),
-          to: choosing ? (period ? this.toDate() || undefined : undefined) : this.to(),
+          from: summary ? summary.from : period ? this.fromDate() || undefined : undefined,
+          to: summary ? summary.to : period ? this.toDate() || undefined : undefined,
         },
         format,
         this.fileSubject(),
-        { summary: format === 'xlsx' ? this.summary() : undefined },
+        { summary: format === 'xlsx' ? summary?.data : undefined },
       );
+      this.remember();
       this.close();
     } catch (err) {
       this.toast.show(this.i18n.error(toApiError(err).code));

@@ -44,6 +44,10 @@
             {{ 'families.detail.save' | t }}
           </button>
           <button class="oh-btn oh-btn--text" type="button" (click)="editingCurrency.set(false)">{{ 'families.detail.cancel' | t }}</button>
+          @if (currencyDraft() !== f.currency) {
+            <!-- Moneda por cuenta: lo que pasa con las cuentas en otra moneda -->
+            <p class="oh-hint currency-warning" role="note">{{ 'families.currency.warning' | t }}</p>
+          }
         </form>
       } @else {
         <p class="oh-hint currency">

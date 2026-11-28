@@ -25,6 +25,7 @@ import { Account, FamilyAccounts, ScheduledData } from './finance.models';
 import { FinanceService } from './finance.service';
 import { FinanceStore } from './finance.store';
 import { SummaryComponent } from './summary.component';
+import { ExportMenuComponent } from './export-menu.component';
 import { MovementsComponent } from './movements.component';
 import { watchHeight } from '../../shared/watch-height';
 import { PracticeMode } from '../tutorial/practice-mode.service';
@@ -48,10 +49,11 @@ const SUMMARY_TAB = 'resumen';
     SummaryComponent,
     TutorialButtonComponent,
     FinancePracticeBannerComponent,
+    ExportMenuComponent,
   ],
   templateUrl: './finance.page.html',
   // El desplazamiento va aparte para que cada hoja de estilos quede bajo el límite de tamaño
-  styleUrls: ['./finance.page.scss', './finance-scroll.scss'],
+  styleUrls: ['./finance.page.scss', './finance-scroll.scss', './finance-currency.scss'],
   // Alturas de lo que queda fijo arriba, para poner debajo lo que también queda fijo
   host: {
     '[style.--finance-head-h.px]': 'headHeight()',
@@ -100,6 +102,15 @@ export class FinancePage implements OnInit {
     const accounts = this.data()?.accounts ?? [];
     return accounts.find((a) => a.id === this.cuenta()) ?? accounts[0] ?? null;
   });
+
+  /** Exportar (en el encabezado): las cuentas de las pestañas y, en el Resumen, lo que muestra */
+  protected readonly exportChoices = computed(() =>
+    (this.data()?.accounts ?? []).map((a) => ({ id: a.id, name: a.name })),
+  );
+  private readonly summaryView = viewChild<SummaryComponent>('summaryView');
+  protected readonly summaryExport = computed(() =>
+    this.showSummary() ? (this.summaryView()?.exportInfo() ?? null) : null,
+  );
 
   protected readonly usage = computed(() => {
     const credit = this.selected()?.credit;
@@ -188,6 +199,12 @@ export class FinancePage implements OnInit {
 
   protected money(n: number, account: Account | null = this.selected()): string {
     return formatMoney(n, account?.currency ?? this.data()?.currency ?? 'USD', this.i18n.locale());
+  }
+
+  /** Cuenta en otra moneda: el monto en la del grupo con la tasa de hoy (null en la misma moneda o sin tasa) */
+  protected inGroup(n: number, account: Account): string | null {
+    if (account.currency === account.groupCurrency || !account.rateToday) return null;
+    return formatMoney(Math.round(n * account.rateToday * 100) / 100, account.groupCurrency, this.i18n.locale());
   }
 
   /** "3 programados · próximo: Netflix el 5 dic" (null si la cuenta no tiene) */

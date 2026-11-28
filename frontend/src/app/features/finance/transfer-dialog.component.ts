@@ -2,10 +2,12 @@ import {
   Component,
   ElementRef,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toApiError } from '../../core/api/api-error';
@@ -18,6 +20,7 @@ import { FinanceStore } from './finance.store';
 import { amountForInput, parseAmount } from './movement-logic';
 import { openModal } from '../../shared/modal';
 import { AmountInputDirective } from './amount-input.directive';
+import { RatesService } from './rates.service';
 
 /**
  * Transferir entre dos cuentas del grupo o pagar una tarjeta.
@@ -44,7 +47,7 @@ import { AmountInputDirective } from './amount-input.directive';
             >
               @for (a of editable(); track a.id) {
                 <option [value]="a.id" [selected]="a.id === fromId()" [disabled]="a.id === toId()">
-                  {{ icon(a) }} {{ a.name }} · {{ money(a.balance) }}
+                  {{ icon(a) }} {{ a.name }} · {{ money(a.balance, a) }}
                 </option>
               }
             </select>
@@ -66,7 +69,7 @@ import { AmountInputDirective } from './amount-input.directive';
             >
               @for (a of editable(); track a.id) {
                 <option [value]="a.id" [selected]="a.id === toId()" [disabled]="a.id === fromId()">
-                  {{ icon(a) }} {{ a.name }} · {{ money(a.balance) }}
+                  {{ icon(a) }} {{ a.name }} · {{ money(a.balance, a) }}
                 </option>
               }
             </select>
@@ -75,12 +78,16 @@ import { AmountInputDirective } from './amount-input.directive';
 
         @if (to()?.credit; as c) {
           <p class="debt">
-            {{ 'finance.transfers.debtOf' | t: { name: to()!.name, amount: money(c.debt) } }}
+            {{ 'finance.transfers.debtOf' | t: { name: to()!.name, amount: money(c.debt, to()) } }}
           </p>
         }
 
         <div class="oh-field">
-          <label for="transfer-amount">{{ 'finance.movements.amount' | t }}</label>
+          <label for="transfer-amount">{{
+            cross()
+              ? ('finance.currency.transferOut' | t: { currency: from()!.currency })
+              : ('finance.movements.amount' | t)
+          }}</label>
           <input
             #amountInput
             id="transfer-amount"
@@ -93,6 +100,26 @@ import { AmountInputDirective } from './amount-input.directive';
             (input)="amountText.set($any($event.target).value)"
           />
         </div>
+        <!-- Entre monedas distintas: lo que llega (sugerido con la tasa del día, editable) -->
+        @if (cross()) {
+          <div class="oh-field">
+            <label for="transfer-to-amount">{{
+              'finance.currency.transferIn' | t: { currency: to()!.currency }
+            }}</label>
+            <input
+              id="transfer-to-amount"
+              class="oh-input big"
+              ohAmount
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="0,00"
+              [value]="toAmountText()"
+              (input)="onToAmount($any($event.target).value)"
+              aria-describedby="transfer-rate-note"
+            />
+            <p id="transfer-rate-note" class="oh-hint">{{ rateNote() }}</p>
+          </div>
+        }
         <div class="row">
           <div class="oh-field">
             <label for="transfer-description">{{ 'finance.movements.description' | t }}</label>
@@ -203,6 +230,7 @@ export class TransferDialogComponent {
   readonly saved = output<void>();
 
   private readonly store = inject(FinanceStore);
+  private readonly rates = inject(RatesService);
   private readonly i18n = inject(I18n);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly amountInput = viewChild<ElementRef<HTMLInputElement>>('amountInput');
@@ -218,15 +246,44 @@ export class TransferDialogComponent {
   protected readonly editable = computed(() =>
     this.accounts().filter((a) => a.permissions.canEdit),
   );
-  private readonly from = computed(
+  protected readonly from = computed(
     () => this.editable().find((a) => a.id === this.fromId()) ?? null,
   );
   protected readonly to = computed(() => this.editable().find((a) => a.id === this.toId()) ?? null);
   /** Pagar tarjeta: el destino es una tarjeta de crédito */
   protected readonly paying = computed(() => this.to()?.kind === 'credit');
   private readonly amount = computed(() => parseAmount(this.amountText(), this.i18n.locale()));
+  /** Moneda por cuenta: las dos cuentas en monedas distintas (se escribe lo que sale y lo que llega) */
+  protected readonly cross = computed(() => {
+    const from = this.from();
+    const to = this.to();
+    return !!from && !!to && from.currency !== to.currency;
+  });
+  protected readonly toAmountText = signal('');
+  private readonly toAmount = computed(() => parseAmount(this.toAmountText(), this.i18n.locale()));
+  /** Tasa del día entre las dos monedas (para sugerir lo que llega) */
+  private readonly pairRate = signal<number | null>(null);
+  /** La persona escribió lo que llega: ya no se sugiere */
+  private toTouched = false;
+  /** "1 USD = 4.200 COP" con los dos montos escritos */
+  protected readonly rateNote = computed(() => {
+    const amount = this.amount();
+    const toAmount = this.toAmount();
+    const from = this.from();
+    const to = this.to();
+    if (!from || !to || !amount || !toAmount) return this.i18n.t('finance.currency.transferHint');
+    // Se muestra en el sentido en que la tasa es mayor que 1 (1 USD = 4.221 COP, no 1 COP = 0,000237 USD)
+    const direct = toAmount >= amount;
+    const rate = direct ? toAmount / amount : amount / toAmount;
+    return this.i18n.t('finance.currency.transferRate', {
+      from: direct ? from.currency : to.currency,
+      rate: rate.toLocaleString(this.i18n.locale(), { maximumFractionDigits: 4 }),
+      to: direct ? to.currency : from.currency,
+    });
+  });
   protected readonly canSave = computed(() => {
     const amount = this.amount();
+    if (this.cross() && !(this.toAmount()! > 0)) return false;
     return (
       !this.busy() &&
       !!this.from() &&
@@ -238,6 +295,39 @@ export class TransferDialogComponent {
       !!this.date()
     );
   });
+
+  constructor() {
+    // Tasa entre las dos monedas para el día elegido
+    effect(() => {
+      const from = this.from();
+      const to = this.to();
+      const date = this.date();
+      if (!from || !to || from.currency === to.currency) return;
+      untracked(() => {
+        this.pairRate.set(null);
+        void this.rates.rate(from.currency, to.currency, date).then((r) => {
+          if (this.from() === from && this.to() === to) this.pairRate.set(r?.rate ?? null);
+        });
+      });
+    });
+    // Lo que llega se sugiere con esa tasa mientras la persona no lo escriba
+    effect(() => {
+      const amount = this.amount();
+      const rate = this.pairRate();
+      if (!this.cross() || !rate || amount === null) return;
+      untracked(() => {
+        if (!this.toTouched)
+          this.toAmountText.set(
+            amountForInput(Math.round(amount * rate * 100) / 100, this.i18n.locale()),
+          );
+      });
+    });
+  }
+
+  protected onToAmount(value: string): void {
+    this.toTouched = true;
+    this.toAmountText.set(value);
+  }
 
   /**
    * @param from cuenta de origen (la hoja abierta al transferir)
@@ -252,7 +342,12 @@ export class TransferDialogComponent {
     this.fromId.set(from?.id ?? '');
     this.toId.set(to?.id ?? '');
     const debt = options.to?.credit?.debt ?? 0;
-    this.amountText.set(debt > 0 ? amountForInput(debt, this.i18n.locale()) : '');
+    const debtText = debt > 0 ? amountForInput(debt, this.i18n.locale()) : '';
+    // Tarjeta en otra moneda: la deuda es lo que llega; lo que sale lo escribe la persona
+    const crossPay = !!from && !!to && from.currency !== to.currency;
+    this.toTouched = crossPay && debt > 0;
+    this.amountText.set(crossPay ? '' : debtText);
+    this.toAmountText.set(crossPay ? debtText : '');
     this.description.set(
       this.i18n.t(
         to?.kind === 'credit'
@@ -275,14 +370,20 @@ export class TransferDialogComponent {
     const from = this.fromId();
     this.fromId.set(this.toId());
     this.toId.set(from);
+    this.toTouched = false;
+    this.toAmountText.set('');
   }
 
   protected icon(a: Account): string {
     return kindIcon(a.kind);
   }
 
-  protected money(n: number): string {
-    return formatMoney(n, this.accounts()[0]?.currency ?? 'USD', this.i18n.locale());
+  protected money(n: number, account: Account | null): string {
+    return formatMoney(
+      n,
+      account?.currency ?? this.accounts()[0]?.currency ?? 'USD',
+      this.i18n.locale(),
+    );
   }
 
   async save(): Promise<void> {
@@ -299,6 +400,7 @@ export class TransferDialogComponent {
         fromAccountId: from.id,
         toAccountId: to.id,
         amount: this.amount()!,
+        ...(this.cross() ? { toAmount: this.toAmount()! } : {}),
         date: this.date(),
         description: this.description().trim(),
       });

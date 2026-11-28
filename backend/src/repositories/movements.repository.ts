@@ -1,6 +1,14 @@
 import { db, type Db } from '../config/database.js';
 
 export type MovementKind = 'opening' | 'in' | 'out' | 'adjust' | 'transfer_in' | 'transfer_out';
+export type RateStatus = 'auto' | 'manual' | 'pending';
+
+/** Tasa de un movimiento de una cuenta en otra moneda (todo null en las de la moneda del grupo o mientras se busca) */
+export interface RateFields {
+  rate: number | null;
+  rateStatus: RateStatus | null;
+  rateAt: string | Date | null;
+}
 
 export interface MovementRow {
   id: string;
@@ -17,6 +25,11 @@ export interface MovementRow {
   savings_project_id: string | null;
   /** Creado por un movimiento programado */
   schedule_id: string | null;
+  /** Cuenta en otra moneda: tasa a la moneda del grupo, cómo se obtuvo y su equivalente (calculado por la base) */
+  rate: number | null;
+  rate_status: RateStatus | null;
+  rate_at: Date | null;
+  group_amount: number | null;
   created_by: string | null;
   updated_by: string | null;
   deleted_at: Date | null;
@@ -101,28 +114,38 @@ export const movementsRepository = {
       userId: string;
       transferId?: string | null;
       savingsProjectId?: string | null;
-    },
+    } & Partial<RateFields>,
     conn: Db,
   ): Promise<boolean> {
     const { rowCount } = await conn.query(
-      `INSERT INTO account_movements (id, account_id, number, kind, amount, date, description, category_id, created_by, transfer_id, savings_project_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (id) DO NOTHING`,
-      [m.id, m.accountId, m.number, m.kind, m.amount, m.date, m.description, m.categoryId, m.userId, m.transferId ?? null, m.savingsProjectId ?? null],
+      `INSERT INTO account_movements (id, account_id, number, kind, amount, date, description, category_id, created_by, transfer_id, savings_project_id,
+                                      rate, rate_status, rate_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) ON CONFLICT (id) DO NOTHING`,
+      [
+        m.id, m.accountId, m.number, m.kind, m.amount, m.date, m.description, m.categoryId, m.userId, m.transferId ?? null, m.savingsProjectId ?? null,
+        m.rate ?? null, m.rate ? (m.rateStatus ?? 'manual') : null, m.rateAt ?? null,
+      ],
     );
     return !!rowCount;
   },
 
   async update(
     id: string,
-    f: { kind: MovementKind; amount: number; date: string; description: string; categoryId: string | null; savingsProjectId?: string | null },
+    f: { kind: MovementKind; amount: number; date: string; description: string; categoryId: string | null; savingsProjectId?: string | null } & Partial<RateFields>,
     userId: string,
     conn: Db,
   ): Promise<void> {
     await conn.query(
       `UPDATE account_movements SET kind = $2, amount = $3, date = $4, description = $5, category_id = $6,
-              savings_project_id = $8, updated_by = $7, updated_at = now()
+              savings_project_id = $8, updated_by = $7, updated_at = now(),
+              -- Sin dato de tasa se deja la que tiene
+              rate = CASE WHEN $9 THEN $10 ELSE rate END, rate_status = CASE WHEN $9 THEN $11 ELSE rate_status END,
+              rate_at = CASE WHEN $9 THEN $12 ELSE rate_at END
         WHERE id = $1`,
-      [id, f.kind, f.amount, f.date, f.description, f.categoryId, userId, f.savingsProjectId ?? null],
+      [
+        id, f.kind, f.amount, f.date, f.description, f.categoryId, userId, f.savingsProjectId ?? null,
+        f.rate !== undefined, f.rate ?? null, f.rate ? (f.rateStatus ?? 'manual') : null, f.rateAt ?? null,
+      ],
     );
   },
 

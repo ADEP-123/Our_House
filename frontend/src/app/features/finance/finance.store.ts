@@ -17,6 +17,8 @@ import {
   MovementColumn,
   MovementInput,
   MovementSuggestion,
+  RateFields,
+  RateStatus,
   Summary,
   SummaryConfig,
   SummaryFreq,
@@ -26,6 +28,23 @@ import { recomputeBalances, signOf, withBalance } from './movement-logic';
 
 /** accountIds: cuentas que el cambio toca (una transferencia toca dos) */
 type FinanceRequest = QueuedRequest & { accountIds: string[] };
+
+/** Copia local de un movimiento en otra moneda: su tasa y el equivalente (pendiente hasta que confirme el servidor) */
+function localRate(
+  account: Account,
+  signed: number,
+  rate: number | null | undefined,
+  status: RateStatus | undefined,
+): Pick<Movement, 'rate' | 'rateStatus' | 'groupAmount'> {
+  if (account.currency === account.groupCurrency)
+    return { rate: null, rateStatus: null, groupAmount: signed };
+  const r = rate ?? account.rateToday;
+  return {
+    rate: r ?? null,
+    rateStatus: rate ? (status ?? 'manual') : 'pending',
+    groupAmount: r ? Math.round(signed * r * 100) / 100 : null,
+  };
+}
 
 const accountsKey = (familyId: string, archived: boolean) =>
   `finance:accounts:${familyId}:${archived ? 'archived' : 'active'}`;
@@ -250,7 +269,7 @@ export class FinanceStore {
 
   addMovement(
     account: Account,
-    input: MovementInput & { id: string },
+    input: MovementInput & RateFields & { id: string },
     category: Category | null,
   ): Promise<void> {
     return this.queue.mutate(
@@ -279,6 +298,7 @@ export class FinanceStore {
             balance: 0,
             createdAt: new Date().toISOString(),
             pending: true,
+            ...localRate(account, signOf(input.kind, input.amount), input.rate, input.rateStatus),
           },
         ]),
       async () => undefined,
@@ -288,19 +308,27 @@ export class FinanceStore {
   updateMovement(
     account: Account,
     movement: Movement,
-    changes: Partial<Omit<MovementInput, 'id'>>,
+    changes: Partial<Omit<MovementInput, 'id'>> & RateFields,
     category: Category | null,
   ): Promise<void> {
     const other = this.counterpart(account, movement);
     const apply = (m: Movement): Movement => {
       const kind = changes.kind ?? m.kind;
       const amount = changes.amount ?? m.amount;
+      const { rateAt: _at, ...rest } = changes;
+      const rate = changes.rate === undefined ? m.rate : changes.rate;
       return {
         ...m,
-        ...changes,
+        ...rest,
         kind,
         amount,
         signedAmount: signOf(kind, amount),
+        ...localRate(
+          account,
+          signOf(kind, amount),
+          rate,
+          changes.rateStatus ?? m.rateStatus ?? undefined,
+        ),
         category: changes.categoryId ? this.categoryView(category) : m.category,
         savings:
           changes.savingsProjectId === undefined
@@ -321,12 +349,12 @@ export class FinanceStore {
         await this.applyLocal(account, (list) =>
           list.map((m) => (m.id === movement.id ? apply(m) : m)),
         );
-        // La otra mitad: mismo monto, fecha y descripción
+        // La otra mitad: mismo monto, fecha y descripción (entre monedas distintas cada una tiene su monto)
         if (other) {
           await this.applyLocal(other, (list) =>
             list.map((m) => {
               if (m.transfer?.id !== movement.transfer?.id || m.id === movement.id) return m;
-              const amount = changes.amount ?? m.amount;
+              const amount = m.amount === movement.amount ? (changes.amount ?? m.amount) : m.amount;
               const date = changes.date ?? m.date;
               const description = changes.description ?? m.description;
               return {
@@ -406,23 +434,27 @@ export class FinanceStore {
 
   /** Transferir entre dos cuentas (también pagar una tarjeta) */
   transfer(from: Account, to: Account, input: TransferInput): Promise<void> {
-    const half = (id: string, kind: 'transfer_in' | 'transfer_out', other: Account): Movement => ({
-      id,
-      code: '',
-      number: 0,
-      kind,
-      amount: input.amount,
-      signedAmount: signOf(kind, input.amount),
-      date: input.date,
-      description: input.description,
-      category: null,
-      createdBy: this.me(),
-      edited: false,
-      balance: 0,
-      createdAt: new Date().toISOString(),
-      pending: true,
-      transfer: { id: input.id, accountId: other.id, accountName: other.name, code: null },
-    });
+    const half = (id: string, kind: 'transfer_in' | 'transfer_out', other: Account): Movement => {
+      // Entre monedas distintas llega otro monto
+      const amount = kind === 'transfer_in' ? (input.toAmount ?? input.amount) : input.amount;
+      return {
+        id,
+        code: '',
+        number: 0,
+        kind,
+        amount,
+        signedAmount: signOf(kind, amount),
+        date: input.date,
+        description: input.description,
+        category: null,
+        createdBy: this.me(),
+        edited: false,
+        balance: 0,
+        createdAt: new Date().toISOString(),
+        pending: true,
+        transfer: { id: input.id, accountId: other.id, accountName: other.name, code: null },
+      };
+    };
     return this.queue.mutate(
       { method: 'POST', url: '/api/transfers', body: input, accountIds: [from.id, to.id] },
       async () => {
@@ -439,13 +471,21 @@ export class FinanceStore {
    */
   adjust(
     account: Account,
-    input: { id: string; balance: number; date: string; description: string },
+    input: {
+      id: string;
+      balance: number;
+      date: string;
+      description: string;
+      /** Con categoría, la diferencia queda como gasto o ingreso de esa categoría */
+      category?: Pick<Category, 'id' | 'name' | 'icon' | 'color'> | null;
+    },
   ): Promise<void> {
+    const { category, ...rest } = input;
     return this.queue.mutate(
       {
         method: 'POST',
         url: `/api/accounts/${account.id}/adjust`,
-        body: input,
+        body: { ...rest, categoryId: category?.id ?? null },
         accountIds: [account.id],
       },
       () =>
@@ -457,12 +497,14 @@ export class FinanceStore {
             id: input.id,
             code: '',
             number: 0,
-            kind: 'adjust',
-            amount: diff,
+            kind: category ? (diff < 0 ? 'out' : 'in') : 'adjust',
+            amount: category ? Math.abs(diff) : diff,
             signedAmount: diff,
             date: input.date,
             description: input.description,
-            category: null,
+            category: category
+              ? { id: category.id, name: category.name, icon: category.icon, color: category.color }
+              : null,
             createdBy: this.me(),
             edited: false,
             balance: 0,

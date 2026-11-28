@@ -17,6 +17,8 @@ export interface AccountRow {
   /** Tarjetas: día de pago de cada mes y día de corte (opcional) */
   payment_day: number | null;
   cut_day: number | null;
+  /** En las filas de la vista: la moneda de la cuenta (la propia o la del grupo). En accounts: NULL = la del grupo */
+  currency: string | null;
   view_mode: ViewMode;
   edit_mode: EditMode;
   edit_roles: FamilyRole[];
@@ -31,7 +33,13 @@ export interface AccountRow {
 export interface AccountViewRow extends AccountRow {
   owner_nickname: string | null;
   owner_role: FamilyRole | null;
+  /** Moneda de la cuenta: la propia o, si no tiene, la del grupo */
   currency: string;
+  /** Moneda propia (NULL: usa la del grupo) */
+  own_currency: string | null;
+  group_currency: string;
+  /** Con movimientos (aparte del saldo inicial): la moneda ya no se cambia */
+  has_movements: boolean;
   balance: number;
   opening_amount: number | null;
   opening_date: string | null;
@@ -48,6 +56,8 @@ export interface AccountFields {
   kind: AccountKind;
   prefix: string;
   creditLimit: number | null;
+  /** NULL: la moneda del grupo */
+  currency: string | null;
   paymentDay: number | null;
   cutDay: number | null;
   viewMode: ViewMode;
@@ -59,7 +69,9 @@ export interface AccountFields {
 
 /** $2 = usuario que consulta */
 const VIEW_SELECT = `
-  SELECT a.*, u.nickname AS owner_nickname, fm.role AS owner_role, f.currency,
+  SELECT a.*, u.nickname AS owner_nickname, fm.role AS owner_role,
+         a.currency AS own_currency, f.currency AS group_currency, COALESCE(a.currency, f.currency) AS currency,
+         EXISTS (SELECT 1 FROM account_movements x WHERE x.account_id = a.id AND x.kind <> 'opening') AS has_movements,
          COALESCE((SELECT sum(CASE WHEN m.kind IN ('out', 'transfer_out') THEN -m.amount ELSE m.amount END)
                      FROM account_movements m WHERE m.account_id = a.id AND m.deleted_at IS NULL), 0) AS balance,
          o.amount AS opening_amount, o.date AS opening_date, o.number AS opening_number,
@@ -101,10 +113,10 @@ export const accountsRepository = {
   async create(id: string, familyId: string, ownerId: string, f: AccountFields, conn: Db): Promise<boolean> {
     const { rowCount } = await conn.query(
       `INSERT INTO accounts (id, family_id, owner_id, name, description, kind, prefix, credit_limit, view_mode, edit_mode, edit_roles, low_balance_threshold,
-                             payment_day, cut_day)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                             payment_day, cut_day, currency)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
        ON CONFLICT (id) DO NOTHING`,
-      [id, familyId, ownerId, f.name, f.description, f.kind, f.prefix, f.creditLimit, f.viewMode, f.editMode, f.editRoles, f.lowBalanceThreshold, f.paymentDay, f.cutDay],
+      [id, familyId, ownerId, f.name, f.description, f.kind, f.prefix, f.creditLimit, f.viewMode, f.editMode, f.editRoles, f.lowBalanceThreshold, f.paymentDay, f.cutDay, f.currency],
     );
     return !!rowCount;
   },
@@ -115,9 +127,9 @@ export const accountsRepository = {
               view_mode = $7, edit_mode = $8, edit_roles = $9,
               -- Cambiar el umbral vuelve a permitir el aviso
               low_balance_notified_at = CASE WHEN low_balance_threshold IS DISTINCT FROM $10 THEN NULL ELSE low_balance_notified_at END,
-              low_balance_threshold = $10, payment_day = $11, cut_day = $12, updated_at = now()
+              low_balance_threshold = $10, payment_day = $11, cut_day = $12, currency = $13, updated_at = now()
         WHERE id = $1`,
-      [id, f.name, f.description, f.kind, f.prefix, f.creditLimit, f.viewMode, f.editMode, f.editRoles, f.lowBalanceThreshold, f.paymentDay, f.cutDay],
+      [id, f.name, f.description, f.kind, f.prefix, f.creditLimit, f.viewMode, f.editMode, f.editRoles, f.lowBalanceThreshold, f.paymentDay, f.cutDay, f.currency],
     );
   },
 
@@ -144,7 +156,10 @@ export const accountsRepository = {
   /** Crea o cambia el saldo inicial. */
   async setOpening(accountId: string, amount: number, date: string, userId: string, conn: Db): Promise<void> {
     const { rowCount } = await conn.query(
-      "UPDATE account_movements SET amount = $2, date = $3, updated_at = now() WHERE account_id = $1 AND kind = 'opening'",
+      `UPDATE account_movements SET amount = $2, date = $3, updated_at = now(),
+              -- La tasa automática se vuelve a buscar para la fecha nueva; la escrita a mano se queda
+              rate = CASE WHEN rate_status = 'manual' THEN rate END, rate_status = CASE WHEN rate_status = 'manual' THEN 'manual' END
+        WHERE account_id = $1 AND kind = 'opening'`,
       [accountId, amount, date],
     );
     if (rowCount) return;
@@ -155,6 +170,16 @@ export const accountsRepository = {
       [accountId, number, amount, date, userId],
     );
   },
+
+  /** ¿Tiene movimientos además del saldo inicial (también borrados)? Entonces su moneda ya no se cambia */
+  async hasMovements(accountId: string, conn: Db = db()): Promise<boolean> {
+    const { rowCount } = await conn.query("SELECT 1 FROM account_movements WHERE account_id = $1 AND kind <> 'opening' LIMIT 1", [accountId]);
+    return !!rowCount;
+  },
+
+  /** La cuenta pasó a la moneda del grupo: sus movimientos ya no llevan tasa */
+  clearRates: (accountId: string, conn: Db) =>
+    conn.query('UPDATE account_movements SET rate = NULL, rate_status = NULL, rate_at = NULL WHERE account_id = $1', [accountId]),
 
   removeOpening: (accountId: string, conn: Db) =>
     conn.query("DELETE FROM account_movements WHERE account_id = $1 AND kind = 'opening'", [accountId]),

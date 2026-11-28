@@ -3,7 +3,15 @@ import { withTransaction } from '../config/database.js';
 import { HttpError, badRequest, forbidden, notFound } from '../lib/http-error.js';
 import { categoriesRepository } from '../repositories/categories.repository.js';
 import { accountsRepository } from '../repositories/accounts.repository.js';
-import { movementsRepository, type MovementKind, type MovementRow, type MovementViewRow } from '../repositories/movements.repository.js';
+import { ratesService } from './rates.service.js';
+import {
+  movementsRepository,
+  type MovementKind,
+  type MovementRow,
+  type MovementViewRow,
+  type RateFields,
+  type RateStatus,
+} from '../repositories/movements.repository.js';
 import { getAccountAccess, visibleAccountIds, type AccountAccess } from './accounts.service.js';
 import { requireMember } from './families.service.js';
 import { financeAlerts } from './finance-alerts.service.js';
@@ -42,6 +50,10 @@ function toMovementView(m: MovementViewRow, prefix: string, visible: Set<string>
     /** Pagado con el ahorro de un proyecto */
     savings: m.savings_project_id ? { id: m.savings_project_id, name: m.savings_project_name, icon: m.savings_project_icon } : null,
     balance: round2(m.balance),
+    /** Cuenta en otra moneda: tasa a la del grupo, cómo se obtuvo y el equivalente (null mientras no tenga tasa) */
+    rate: m.rate,
+    rateStatus: m.rate_status,
+    groupAmount: m.group_amount === null ? (m.rate_status ? null : signed(m)) : m.kind === 'out' || m.kind === 'transfer_out' ? -m.group_amount : m.group_amount,
     createdAt: m.created_at,
     transfer: m.transfer_id
       ? {
@@ -71,6 +83,26 @@ async function movementAccess(id: string, userId: string, opts: { includeDeleted
   }
 }
 
+/**
+ * Tasa al editar (undefined: se deja como está):
+ * - la persona escribe otra tasa → manual; la borra → se vuelve a buscar la del día;
+ * - cambia la fecha de un movimiento con tasa automática o pendiente → se busca la del día nuevo.
+ */
+function nextRate(
+  access: AccountAccess,
+  movement: { rate: number | null; rate_status: RateStatus | null; date: string },
+  changes: Partial<Pick<MovementInput, 'rate' | 'rateStatus' | 'rateAt' | 'date'>>,
+): Partial<RateFields> {
+  if (!isForeign(access.account)) return {};
+  if (changes.rate !== undefined) {
+    return changes.rate
+      ? { rate: changes.rate, rateStatus: changes.rateStatus ?? 'manual', rateAt: changes.rateAt ?? null }
+      : { rate: null, rateStatus: null, rateAt: null };
+  }
+  if (changes.date && changes.date !== movement.date && movement.rate_status !== 'manual') return { rate: null, rateStatus: null, rateAt: null };
+  return {};
+}
+
 /** La categoría debe ser del grupo; para usarla en algo nuevo, además, estar habilitada. */
 async function checkCategory(familyId: string, categoryId: string, currentId: string | null) {
   const category = await categoriesRepository.find(categoryId);
@@ -91,6 +123,23 @@ export interface MovementInput {
   categoryId: string;
   /** Salida pagada con el ahorro de este proyecto */
   savingsProjectId?: string | null;
+  /**
+   * Cuenta en otra moneda: tasa a la moneda del grupo. manual: escrita por la persona (se respeta);
+   * pending: hecha sin conexión con la última tasa del dispositivo (se reemplaza por la del día);
+   * sin tasa: la del día del movimiento. En cuentas de la moneda del grupo se ignora.
+   */
+  rate?: number | null;
+  rateStatus?: RateStatus | null;
+  rateAt?: string | null;
+}
+
+/** La cuenta está en otra moneda que la del grupo */
+const isForeign = (a: AccountAccess['account']) => a.currency !== a.group_currency;
+
+/** Tasa que se guarda al crear: la que trae (si la cuenta es de otra moneda) o ninguna (la busca el servidor) */
+function rateOnCreate(access: AccountAccess, input: Pick<MovementInput, 'rate' | 'rateStatus' | 'rateAt'>): RateFields {
+  if (!isForeign(access.account) || !input.rate) return { rate: null, rateStatus: null, rateAt: null };
+  return { rate: input.rate, rateStatus: input.rateStatus ?? 'manual', rateAt: input.rateAt ?? null };
 }
 
 /**
@@ -144,11 +193,13 @@ export const movementsService = {
           categoryId: input.categoryId,
           userId,
           savingsProjectId,
+          ...rateOnCreate(access, input),
         },
         conn,
       );
       if (created) await movementsRepository.addHistory(id, userId, 'created', null, conn);
     });
+    if (isForeign(access.account)) await ratesService.ensure({ movementIds: [id] });
     financeAlerts.afterChange(access.account.family_id, [accountId], userId);
     return { id };
   },
@@ -167,6 +218,7 @@ export const movementsService = {
       description: changes.description ?? movement.description,
       categoryId: isAdjust ? null : (changes.categoryId ?? movement.category_id),
       savingsProjectId: null as string | null,
+      ...nextRate(access, movement, changes),
     };
     // Pagar con el ahorro: se conserva si no se cambia; una entrada nunca lo lleva
     const projectId = changes.savingsProjectId === undefined ? movement.savings_project_id : changes.savingsProjectId;
@@ -193,12 +245,14 @@ export const movementsService = {
     if (next.savingsProjectId !== movement.savings_project_id) {
       diff.savings = [await projectName(movement.savings_project_id), await projectName(next.savingsProjectId)];
     }
-    if (!Object.keys(diff).length) return { id };
+    if (next.rate !== undefined && next.rateStatus === 'manual' && next.rate !== movement.rate) diff.rate = [movement.rate, next.rate];
+    if (!Object.keys(diff).length && next.rate === undefined) return { id };
 
     await withTransaction(async (conn) => {
       await movementsRepository.update(id, next, userId, conn);
-      await movementsRepository.addHistory(id, userId, 'updated', diff, conn);
+      if (Object.keys(diff).length) await movementsRepository.addHistory(id, userId, 'updated', diff, conn);
     });
+    if (isForeign(access.account)) await ratesService.ensure({ movementIds: [id] });
     financeAlerts.afterChange(access.account.family_id, [movement.account_id], userId);
     return { id };
   },
@@ -245,21 +299,31 @@ export const movementsService = {
   },
 
   /** Ajustar saldo: crea un movimiento por la diferencia entre el saldo real y el de la app. */
-  async adjust(accountId: string, userId: string, input: { id?: string; balance: number; date: string; description: string }) {
+  /**
+   * Ajustar saldo: se crea un movimiento por la diferencia con el saldo real. Sin categoría es un
+   * "ajuste" (no cuenta como gasto ni ingreso); con categoría, la diferencia queda como salida o
+   * entrada normal de esa categoría (cuenta en el resumen y en el presupuesto).
+   */
+  async adjust(
+    accountId: string,
+    userId: string,
+    input: { id?: string; balance: number; date: string; description: string; categoryId?: string | null },
+  ) {
     const access = await getAccountAccess(accountId, userId);
     requireEdit(access);
     const id = input.id ?? randomUUID();
     if (await movementsRepository.find(id)) return { id };
+    const categoryId = input.categoryId ?? null;
+    if (categoryId) await checkCategory(access.account.family_id, categoryId, null);
     await withTransaction(async (conn) => {
       const diff = round2(input.balance - (await movementsRepository.balance(accountId, conn)));
       if (diff === 0) throw badRequest('NOTHING_TO_ADJUST');
       const number = await accountsRepository.nextNumber(accountId, conn);
-      await movementsRepository.create(
-        { id, accountId, number, kind: 'adjust', amount: diff, date: input.date, description: input.description, categoryId: null, userId },
-        conn,
-      );
+      const { kind, amount } = categoryId ? { kind: diff < 0 ? ('out' as const) : ('in' as const), amount: Math.abs(diff) } : { kind: 'adjust' as const, amount: diff };
+      await movementsRepository.create({ id, accountId, number, kind, amount, date: input.date, description: input.description, categoryId, userId }, conn);
       await movementsRepository.addHistory(id, userId, 'created', null, conn);
     });
+    if (isForeign(access.account)) await ratesService.ensure({ movementIds: [id] });
     financeAlerts.afterChange(access.account.family_id, [accountId], userId);
     return { id };
   },
@@ -290,8 +354,28 @@ export interface TransferInput {
   fromAccountId: string;
   toAccountId: string;
   amount: number;
+  /** Cuentas de monedas distintas: lo que entra en la de destino (sin él, con la tasa del día) */
+  toAmount?: number | null;
   date: string;
   description: string;
+}
+
+/**
+ * Tasas de las dos mitades de una transferencia. Si una cuenta está en la moneda del grupo, la otra
+ * toma la tasa que resulta de los dos montos (lo que de verdad costó); si no, cada una la del día.
+ */
+function transferRates(
+  from: AccountAccess['account'],
+  to: AccountAccess['account'],
+  amount: number,
+  toAmount: number,
+): { out: RateFields; inn: RateFields } {
+  const none: RateFields = { rate: null, rateStatus: null, rateAt: null };
+  const implied = (r: number): RateFields => ({ rate: Math.round(r * 1e10) / 1e10, rateStatus: 'manual', rateAt: null });
+  if (from.currency === to.currency) return { out: none, inn: none };
+  if (to.currency === to.group_currency) return { out: implied(toAmount / amount), inn: none };
+  if (from.currency === from.group_currency) return { out: none, inn: implied(amount / toAmount) };
+  return { out: none, inn: none };
 }
 
 /**
@@ -334,12 +418,27 @@ const transfers = {
     if (next.date !== movement.date) diff.date = [movement.date, next.date];
     if (next.description !== movement.description) diff.description = [movement.description, next.description];
     if (!Object.keys(diff).length) return { id: movement.id };
+    // Monedas distintas: el monto cambia solo en la mitad que se edita (la otra está en su moneda)
+    const mixed = both.from.account.currency !== both.to.account.currency;
+    const amounts = {
+      out: mixed && movement.id !== out.id ? out.amount : next.amount,
+      inn: mixed && movement.id !== inn.id ? inn.amount : next.amount,
+    };
+    const rates = mixed ? transferRates(both.from.account, both.to.account, amounts.out, amounts.inn) : null;
+    const dateMoved = next.date !== movement.date;
+    const rateOf = (fields: RateFields | undefined) =>
+      // La tasa automática se vuelve a buscar si cambió la fecha
+      fields?.rate ? fields : dateMoved ? { rate: null, rateStatus: null, rateAt: null } : {};
     await withTransaction(async (conn) => {
-      for (const m of [out, inn]) {
-        await movementsRepository.update(m.id, { ...next, kind: m.kind, categoryId: null }, userId, conn);
+      for (const [m, amount, fields] of [
+        [out, amounts.out, rates?.out],
+        [inn, amounts.inn, rates?.inn],
+      ] as const) {
+        await movementsRepository.update(m.id, { ...next, ...rateOf(fields), amount, kind: m.kind, categoryId: null }, userId, conn);
         await movementsRepository.addHistory(m.id, userId, 'updated', diff, conn);
       }
     });
+    await ratesService.ensure({ movementIds: [out.id, inn.id] });
     financeAlerts.afterChange(both.from.account.family_id, [out.account_id, inn.account_id], userId);
     return { id: movement.id };
   },
@@ -371,15 +470,33 @@ export const transfersService = {
       if (existing.transfer_id !== transferId) throw badRequest('MOVEMENT_ID_TAKEN');
       return { id: transferId, outId, inId };
     }
+    // Monedas distintas: lo que entra es lo que dice la persona o, si no, se convierte con la tasa del día
+    let toAmount = input.amount;
+    if (both.from.account.currency !== both.to.account.currency) {
+      if (input.toAmount) toAmount = input.toAmount;
+      else {
+        const rate = await ratesService.rate(both.from.account.currency, both.to.account.currency, input.date);
+        if (rate === null) throw badRequest('RATE_UNAVAILABLE');
+        toAmount = round2(input.amount * rate);
+      }
+    }
+    const rates = transferRates(both.from.account, both.to.account, input.amount, toAmount);
     await withTransaction(async (conn) => {
-      const base = { amount: input.amount, date: input.date, description: input.description, categoryId: null, userId, transferId };
+      const base = { date: input.date, description: input.description, categoryId: null, userId, transferId };
       const outNumber = await accountsRepository.nextNumber(input.fromAccountId, conn);
-      await movementsRepository.create({ ...base, id: outId, accountId: input.fromAccountId, number: outNumber, kind: 'transfer_out' }, conn);
+      await movementsRepository.create(
+        { ...base, ...rates.out, amount: input.amount, id: outId, accountId: input.fromAccountId, number: outNumber, kind: 'transfer_out' },
+        conn,
+      );
       const inNumber = await accountsRepository.nextNumber(input.toAccountId, conn);
-      await movementsRepository.create({ ...base, id: inId, accountId: input.toAccountId, number: inNumber, kind: 'transfer_in' }, conn);
+      await movementsRepository.create(
+        { ...base, ...rates.inn, amount: toAmount, id: inId, accountId: input.toAccountId, number: inNumber, kind: 'transfer_in' },
+        conn,
+      );
       await movementsRepository.addHistory(outId, userId, 'created', null, conn);
       await movementsRepository.addHistory(inId, userId, 'created', null, conn);
     });
+    await ratesService.ensure({ movementIds: [outId, inId] });
     financeAlerts.afterChange(both.from.account.family_id, [input.fromAccountId, input.toAccountId], userId);
     return { id: transferId, outId, inId };
   },

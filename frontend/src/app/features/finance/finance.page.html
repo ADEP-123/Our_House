@@ -42,6 +42,14 @@
         <a class="oh-btn oh-btn--text" routerLink="/finanzas/importar">{{
           'finance.io.import' | t
         }}</a>
+        @if (exportChoices().length) {
+          <oh-export-menu
+            [familyId]="family()!.id"
+            [choices]="exportChoices()"
+            [current]="selected()?.id ?? null"
+            [summary]="summaryExport()"
+          />
+        }
         <div class="switch" role="group">
           <button type="button" [attr.aria-pressed]="!archived()" (click)="setArchivedView(false)">
             {{ 'finance.active' | t }}
@@ -104,9 +112,12 @@
                 <span class="tab-name"
                   ><span aria-hidden="true">{{ kindIcon(a.kind) }}</span> {{ a.name }}</span
                 >
-                <span class="tab-balance" [class.negative]="a.balance < 0">{{
-                  money(a.balance, a)
-                }}</span>
+                <span class="tab-balance" [class.negative]="a.balance < 0"
+                  >{{ money(a.balance, a) }}
+                  @if (!money(a.balance, a).includes(a.currency)) {
+                    <span class="tab-code">{{ a.currency }}</span>
+                  }</span
+                >
               </button>
             }
             @if (!archived()) {
@@ -132,7 +143,7 @@
 
         @if (showSummary() && family(); as f) {
           <div class="sheet" id="sheet-resumen" role="tabpanel" aria-labelledby="tab-resumen">
-            <oh-finance-summary [familyId]="f.id" />
+            <oh-finance-summary #summaryView [familyId]="f.id" />
           </div>
         }
 
@@ -156,6 +167,9 @@
                 <div class="figure credit">
                   <p class="figure-label">{{ 'finance.credit.debt' | t }}</p>
                   <p class="figure-value">{{ money(c.debt, a) }}</p>
+                  @if (inGroup(c.debt, a); as g) {
+                    <p class="figure-group">{{ 'finance.currency.approx' | t: { amount: g } }}</p>
+                  }
                   <div
                     class="meter"
                     [class.over]="c.overLimit"
@@ -189,6 +203,9 @@
                   <p class="figure-value" [class.negative]="a.balance < 0">
                     {{ money(a.balance, a) }}
                   </p>
+                  @if (inGroup(a.balance, a); as g) {
+                    <p class="figure-group">{{ 'finance.currency.approx' | t: { amount: g } }}</p>
+                  }
                   <!-- Saldo · Ahorro · Disponible -->
                   @if (a.savings.total > 0) {
                     <dl class="savings-facts">

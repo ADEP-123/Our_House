@@ -1,0 +1,31 @@
+// Tasa de cambio de un movimiento en otra moneda
+.rate-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+
+  .oh-input {
+    flex: 1 1 8rem;
+    max-width: 12rem;
+  }
+}
+
+.rate-equivalent {
+  font-variant-numeric: tabular-nums;
+  color: var(--oh-text-muted);
+}
+
+.rate-pending {
+  color: var(--oh-text);
+  font-style: italic;
+}
+
+// Equivalente bajo cada monto (tabla de movimientos de una cuenta en otra moneda)
+.group-amount {
+  display: block;
+  font-size: 0.78em;
+  font-weight: 400;
+  color: var(--oh-text-muted);
+  white-space: nowrap;
+}

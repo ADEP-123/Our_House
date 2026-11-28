@@ -92,3 +92,19 @@ export function niceMax(value: number): number {
   const steps = [1, 2, 2.5, 4, 5, 6, 8, 10];
   return steps.find((s) => n <= s)! * p;
 }
+
+/**
+ * Vista "Por cuenta": las cuentas del resumen que se muestran, en su orden.
+ * Lo guardado que ya no está en el resumen se ignora; si no queda ninguna, se muestra la primera.
+ */
+export function shownAccounts(ids: string[], shown: string[] | undefined): string[] {
+  const chosen = ids.filter((id) => shown?.includes(id));
+  return chosen.length ? chosen : ids.slice(0, 1);
+}
+
+/** Marcar o desmarcar una cuenta en la vista "Por cuenta" (siempre queda al menos una) */
+export function toggleShown(ids: string[], shown: string[] | undefined, id: string): string[] {
+  const current = shownAccounts(ids, shown);
+  if (!current.includes(id)) return ids.filter((x) => x === id || current.includes(x));
+  return current.length > 1 ? current.filter((x) => x !== id) : current;
+}

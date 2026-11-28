@@ -181,6 +181,41 @@ describe('FinanceStore sin conexión', () => {
     await flushed;
   });
 
+  it('ajuste con categoría sin conexión: queda como gasto de esa categoría y al servidor va su id', async () => {
+    const category = { id: 'c1', name: 'Mercado', icon: 'cart', color: 'green' };
+    const adjusted = store.adjust(ACCOUNT, {
+      id: 'j2',
+      balance: 80,
+      date: '2026-11-09',
+      description: 'Gastos varios',
+      category,
+    });
+    await tick();
+    offline('/api/accounts/a1/adjust', 'POST');
+    await adjusted;
+    const last = (await store.movements('a1')).movements.at(-1)!;
+    expect([last.kind, last.amount, last.signedAmount, last.balance, last.category?.name]).toEqual([
+      'out',
+      20,
+      -20,
+      80,
+      'Mercado',
+    ]);
+
+    const flushed = store.flush();
+    await tick();
+    const req = http.expectOne({ url: '/api/accounts/a1/adjust', method: 'POST' });
+    expect(req.request.body).toEqual({
+      id: 'j2',
+      balance: 80,
+      date: '2026-11-09',
+      description: 'Gastos varios',
+      categoryId: 'c1',
+    });
+    req.flush({ id: 'j2' });
+    await flushed;
+  });
+
   it('transferir sin conexión: sale de una cuenta y entra en la otra; borrar y deshacer mueven las dos', async () => {
     const card = { ...ACCOUNT, id: 'a2', name: 'Visa', prefix: 'V', balance: -300 } as Account;
     // La tarjeta también se abrió antes: sus movimientos quedan en el dispositivo
@@ -259,5 +294,50 @@ describe('FinanceStore sin conexión', () => {
     await flushed;
     expect(status.queued()).toBe(0);
     expect(status.rejected()).toBe(1);
+  });
+
+  it('moneda por cuenta: sin conexión el movimiento guarda la tasa pendiente y su equivalente', async () => {
+    const usd = { ...ACCOUNT, currency: 'USD', groupCurrency: 'COP', rateToday: 4000 } as Account;
+    const added = store.addMovement(
+      usd,
+      {
+        id: 'n2',
+        kind: 'out',
+        amount: 10,
+        date: '2026-11-05',
+        description: 'Libro',
+        categoryId: 'c1',
+        rate: 4100,
+        rateStatus: 'pending',
+        rateAt: '2026-11-04T10:00:00.000Z',
+      },
+      OCIO,
+    );
+    await tick();
+    offline('/api/accounts/a1/movements', 'POST');
+    await added;
+    const libro = (await store.movements('a1')).movements.find((m) => m.id === 'n2')!;
+    expect(libro).toMatchObject({ rate: 4100, rateStatus: 'pending', groupAmount: -41000 });
+  });
+
+  it('transferencia entre monedas: cada mitad con su monto', async () => {
+    const usd = { ...ACCOUNT, id: 'a2', currency: 'USD', groupCurrency: 'COP' } as Account;
+    const cop = { ...ACCOUNT, currency: 'COP', groupCurrency: 'COP' } as Account;
+    const done = store.transfer(cop, usd, {
+      id: 't1',
+      outId: 'o1',
+      inId: 'i1',
+      fromAccountId: 'a1',
+      toAccountId: 'a2',
+      amount: 40000,
+      toAmount: 10,
+      date: '2026-11-05',
+      description: 'Dólares',
+    });
+    await tick();
+    offline('/api/transfers', 'POST');
+    await done;
+    const out = (await store.movements('a1')).movements.find((m) => m.id === 'o1');
+    expect(out?.signedAmount).toBe(-40000);
   });
 });

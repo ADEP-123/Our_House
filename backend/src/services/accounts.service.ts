@@ -14,6 +14,7 @@ import { savingsByAccount } from '../lib/savings.js';
 import { savingsRepository } from '../repositories/savings.repository.js';
 import { requireMember } from './families.service.js';
 import { cardPaymentsService } from './card-payments.service.js';
+import { ratesService } from './rates.service.js';
 
 /**
  * Qué puede hacer el usuario con una cuenta.
@@ -76,10 +77,22 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 /** Ahorro apartado en la cuenta (total y por proyecto) */
 export type AccountSavings = { total: number; projects: { id: string; name: string; icon: string; amount: number }[] };
 
+/** Tasa de hoy de la moneda de cada cuenta a la del grupo (1 si es la misma; null si no se pudo traer) */
+async function todayRates(rows: AccountViewRow[]): Promise<Map<string, number | null>> {
+  const rates = new Map<string, number | null>();
+  for (const a of rows) {
+    const key = `${a.currency}>${a.group_currency}`;
+    if (!rates.has(key)) rates.set(key, await ratesService.rate(a.currency, a.group_currency));
+  }
+  return rates;
+}
+const rateKey = (a: AccountViewRow) => `${a.currency}>${a.group_currency}`;
+
 export function toAccountView(
   a: AccountViewRow,
   access: Pick<AccountAccess, 'canEdit' | 'canAdmin' | 'supervision'>,
   savings: AccountSavings = { total: 0, projects: [] },
+  rateToday: number | null = 1,
 ) {
   const balance = round2(a.balance);
   const debt = round2(Math.max(0, -balance));
@@ -90,7 +103,14 @@ export function toAccountView(
     description: a.description,
     kind: a.kind,
     prefix: a.prefix,
+    // Moneda de la cuenta (la propia o la del grupo) y la del grupo
     currency: a.currency,
+    groupCurrency: a.group_currency,
+    /** Moneda elegida para la cuenta; null: sigue la del grupo */
+    ownCurrency: a.own_currency,
+    currencyLocked: a.has_movements,
+    /** Unidades de la moneda del grupo por 1 de la cuenta, hoy (1 en la misma moneda; null sin el servicio de tasas) */
+    rateToday,
     balance,
     // Tarjeta de crédito: cupo, deuda (saldo negativo) y lo que queda por usar
     credit:
@@ -127,6 +147,8 @@ export interface AccountInput {
   kind: AccountKind;
   prefix: string;
   creditLimit?: number | null;
+  /** Moneda de la cuenta (ISO); null o la del grupo: usa la del grupo */
+  currency?: string | null;
   /** Tarjetas: día de pago de cada mes (1-31) y día de corte (opcional; necesita el día de pago) */
   paymentDay?: number | null;
   cutDay?: number | null;
@@ -146,6 +168,7 @@ async function prepare(familyId: string, ownerId: string | null, input: AccountI
   if (input.kind === 'credit' && input.creditLimit == null) throw badRequest('CREDIT_LIMIT_REQUIRED');
 
   const members = new Set((await familiesRepository.listMembers(familyId)).map((m) => m.user_id));
+  const groupCurrency = (await familiesRepository.findById(familyId, conn))?.currency ?? 'USD';
   const chosen = [...input.viewers, ...input.editors];
   if (chosen.some((id) => !members.has(id))) throw badRequest('ACCOUNT_MEMBER_INVALID');
 
@@ -155,6 +178,8 @@ async function prepare(familyId: string, ownerId: string | null, input: AccountI
     kind: input.kind,
     prefix: input.prefix,
     creditLimit: input.kind === 'credit' ? input.creditLimit! : null,
+    // La moneda del grupo no se guarda: así la cuenta la sigue si el grupo cambia de moneda
+    currency: input.currency && input.currency !== groupCurrency ? input.currency : null,
     paymentDay: input.kind === 'credit' ? (input.paymentDay ?? null) : null,
     // Sin día de pago, el corte no sirve de nada
     cutDay: input.kind === 'credit' && input.paymentDay ? (input.cutDay ?? null) : null,
@@ -191,7 +216,8 @@ async function familySavings(familyId: string) {
 
 async function view(id: string, userId: string) {
   const access = await getAccountAccess(id, userId);
-  return toAccountView(access.account, access, (await familySavings(access.account.family_id)).get(id));
+  const rates = await todayRates([access.account]);
+  return toAccountView(access.account, access, (await familySavings(access.account.family_id)).get(id), rates.get(rateKey(access.account)));
 }
 
 export const accountsService = {
@@ -200,11 +226,12 @@ export const accountsService = {
     const rows = await accountsRepository.listForFamily(familyId, userId, archived);
     const family = await familiesRepository.findById(familyId);
     const savings = await familySavings(familyId);
+    const rates = await todayRates(rows);
     const accounts = [];
     const supervisedPrivate = [];
     for (const a of rows) {
       const access = computeAccess(a, role, userId);
-      if (access.canView) accounts.push(toAccountView(a, { ...access, supervision: false }, savings.get(a.id)));
+      if (access.canView) accounts.push(toAccountView(a, { ...access, supervision: false }, savings.get(a.id), rates.get(rateKey(a))));
       // Solo el dueño: el nombre y los montos se revelan después del aviso de privacidad
       else if (!archived && isSupervisedPrivate(a, role, userId)) supervisedPrivate.push({ id: a.id, ownerNickname: a.owner_nickname });
     }
@@ -213,7 +240,8 @@ export const accountsService = {
 
   async detail(id: string, userId: string, supervision: boolean) {
     const access = await getAccountAccess(id, userId, supervision);
-    return toAccountView(access.account, access, (await familySavings(access.account.family_id)).get(id));
+    const rates = await todayRates([access.account]);
+    return toAccountView(access.account, access, (await familySavings(access.account.family_id)).get(id), rates.get(rateKey(access.account)));
   },
 
   async create(familyId: string, userId: string, input: AccountInput) {
@@ -225,6 +253,8 @@ export const accountsService = {
       await accountsRepository.setAccess(id, access, conn);
       await saveOpening(id, input.opening, userId, conn);
     });
+    // Cuenta en otra moneda: la tasa del día del saldo inicial
+    await ratesService.ensure({ accountIds: [id] });
     cardPaymentsService.afterChange([id]);
     return view(id, userId);
   },
@@ -233,12 +263,20 @@ export const accountsService = {
     const current = await getAccountAccess(id, userId);
     requireAdmin(current);
     if (current.account.archived_at) throw forbidden('ACCOUNT_ARCHIVED');
+    // Sin moneda en el cuerpo se conserva la que tiene
+    if (input.currency === undefined) input = { ...input, currency: current.account.own_currency };
     await withTransaction(async (conn) => {
       const { fields, access } = await prepare(current.account.family_id, current.account.owner_id, input, id, conn);
+      // La moneda solo se cambia mientras la cuenta no tenga movimientos (aparte del saldo inicial)
+      if (fields.currency !== current.account.own_currency) {
+        if (await accountsRepository.hasMovements(id, conn)) throw conflict('ACCOUNT_CURRENCY_LOCKED');
+        await accountsRepository.clearRates(id, conn);
+      }
       await accountsRepository.update(id, fields, conn);
       await accountsRepository.setAccess(id, access, conn);
       await saveOpening(id, input.opening, userId, conn);
     });
+    await ratesService.ensure({ accountIds: [id] });
     cardPaymentsService.afterChange([id]);
     return view(id, userId);
   },

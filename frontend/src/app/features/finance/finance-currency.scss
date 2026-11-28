@@ -1,0 +1,14 @@
+// Moneda por cuenta: el código en cada pestaña y el equivalente en la moneda del grupo
+.tab-code {
+  font-size: 0.72em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+
+.figure-group {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: var(--oh-text-muted);
+  font-variant-numeric: tabular-nums;
+}

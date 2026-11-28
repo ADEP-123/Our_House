@@ -56,14 +56,6 @@
             }
           </div>
         </details>
-        @if (!account().permissions.supervision) {
-          <oh-export-menu
-            [familyId]="account().familyId"
-            [accounts]="[account().id]"
-            [subject]="account().name"
-            [choices]="exportChoices()"
-          />
-        }
         @if (canEdit()) {
           <button
             type="button"
@@ -274,6 +266,16 @@
                     [class.positive]="m.signedAmount > 0"
                   >
                     {{ m.signedAmount > 0 ? '+' : '' }}{{ money(m.signedAmount) }}
+                    @if (foreign()) {
+                      <span
+                        class="group-amount"
+                        [class.rate-pending]="m.rateStatus === 'pending' || m.groupAmount == null"
+                        [attr.title]="rateTitle(m)"
+                        >≈ {{ m.groupAmount == null ? '—' : groupMoney(m.groupAmount) }}{{
+                          m.rateStatus === 'pending' || m.groupAmount == null ? ' ⏳' : ''
+                        }}</span
+                      >
+                    }
                   </td>
                 }
                 @if (show('balance')) {
@@ -346,6 +348,11 @@
   (closed)="request.set(null)"
 />
 
-<oh-adjust-dialog #adjust [account]="account()" (saved)="refresh()" />
-<oh-cash-count-dialog #cash [account]="account()" [canAdjust]="canEdit()" (saved)="refresh()" />
+<oh-adjust-dialog #adjust [account]="account()" [categories]="categories()" (saved)="refresh()" />
+<oh-cash-count-dialog
+  #cash
+  [account]="account()"
+  [canAdjust]="canEdit()"
+  (adjustTo)="adjust.open({ balance: $event, fallback: cashFallback() })"
+/>
 <oh-transfer-dialog #transfer [accounts]="accounts()" (saved)="refresh()" />

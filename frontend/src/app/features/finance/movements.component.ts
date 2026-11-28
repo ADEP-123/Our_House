@@ -15,7 +15,6 @@ import { toApiError } from '../../core/api/api-error';
 import { I18n, TranslationKey } from '../../core/i18n/i18n.service';
 import { TPipe } from '../../core/i18n/t.pipe';
 import { ToastService } from '../../shared/toast.service';
-import { ExportMenuComponent } from './export-menu.component';
 import { formatMoney } from '../lists/item-logic';
 import { colorOf, iconOf } from '../lists/list-presets';
 import { AdjustDialogComponent } from './adjust-dialog.component';
@@ -49,12 +48,16 @@ const PAGE = 150;
     MovementDialogComponent,
     AdjustDialogComponent,
     TransferDialogComponent,
-    ExportMenuComponent,
     CashCountDialogComponent,
   ],
   templateUrl: './movements.component.html',
   // El desplazamiento va aparte para que cada hoja de estilos quede bajo el límite de tamaño
-  styleUrls: ['./movements.component.scss', './movements-scroll.scss', './card-payment.scss'],
+  styleUrls: [
+    './movements.component.scss',
+    './movements-scroll.scss',
+    './card-payment.scss',
+    './movement-rate.scss',
+  ],
   // Alto de la barra con los filtros (fija al desplazar): los títulos de las columnas van debajo
   host: { '[style.--mov-top-h.px]': 'topHeight()' },
 })
@@ -112,8 +115,6 @@ export class MovementsComponent {
       this.accounts().some((a) => a.id !== this.account().id && a.permissions.canEdit),
   );
   protected readonly transfersFilter = TRANSFERS_FILTER;
-  /** Exportar: esta cuenta junto con las demás que la persona ve */
-  protected readonly exportChoices = computed(() => this.accounts().map((a) => ({ id: a.id, name: a.name })));
   private loadedFamily: string | null = null;
 
   /** Solo al cambiar de cuenta (no cuando llega la misma cuenta con el saldo nuevo) */
@@ -182,8 +183,27 @@ export class MovementsComponent {
 
   // ---------- Formato ----------
 
+  /** Descripción del ajuste que viene de Contar efectivo si no se escribe otra */
+  protected cashFallback(): string {
+    return this.i18n.t('finance.cash.adjustDescription');
+  }
+
   protected money(n: number): string {
     return formatMoney(n, this.account().currency, this.i18n.locale());
+  }
+
+  /** Cuenta en otra moneda: cada monto muestra su equivalente en la del grupo */
+  protected readonly foreign = computed(
+    () => this.account().currency !== this.account().groupCurrency,
+  );
+
+  protected groupMoney(n: number): string {
+    return formatMoney(n, this.account().groupCurrency, this.i18n.locale());
+  }
+
+  protected rateTitle(m: Movement): string {
+    if (m.rateStatus === 'pending' || m.groupAmount == null) return this.i18n.t('finance.currency.unconfirmed');
+    return `1 ${this.account().currency} = ${m.rate} ${this.account().groupCurrency}`;
   }
 
   protected paymentWhen(p: CardPayment): string {

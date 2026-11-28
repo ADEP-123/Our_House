@@ -3,9 +3,9 @@ import type { SummaryMovement } from '../lib/summary.js';
 
 export const summaryRepository = {
   /** Movimientos vigentes de las cuentas hasta la fecha (para saldos y totales) */
-  async movements(accountIds: string[], to: string): Promise<SummaryMovement[]> {
-    const { rows } = await db().query<SummaryMovement>(
-      `SELECT account_id, kind, amount, date, category_id
+  async movements(accountIds: string[], to: string): Promise<(SummaryMovement & { rate: number | null })[]> {
+    const { rows } = await db().query<SummaryMovement & { rate: number | null }>(
+      `SELECT account_id, kind, amount, date, category_id, rate
          FROM account_movements
         WHERE account_id = ANY($1::uuid[]) AND deleted_at IS NULL AND date <= $2
         ORDER BY date, created_at, number`,

@@ -10,6 +10,12 @@ const MAX_MONEY = 100_000_000_000;
 const amount = z.number('MOVEMENT_AMOUNT_INVALID').positive('MOVEMENT_AMOUNT_INVALID').max(MAX_MONEY, 'MOVEMENT_AMOUNT_INVALID');
 const description = z.string().trim().min(1, 'MOVEMENT_DESCRIPTION_REQUIRED').max(200, 'MOVEMENT_DESCRIPTION_TOO_LONG');
 const date = z.iso.date('MOVEMENT_DATE_INVALID');
+/** Cuenta en otra moneda: tasa a la moneda del grupo (opcional; sin ella se usa la del día) */
+const rateFields = {
+  rate: z.number('RATE_INVALID').positive('RATE_INVALID').max(1e9, 'RATE_INVALID').nullable().optional(),
+  rateStatus: z.enum(['auto', 'manual', 'pending'], 'RATE_INVALID').nullable().optional(),
+  rateAt: z.iso.datetime({ offset: true }).nullable().optional(),
+};
 
 /** Se montan dentro de /api/accounts/:accountId */
 export function mountAccountMovements(account: Router): void {
@@ -25,6 +31,7 @@ export function mountAccountMovements(account: Router): void {
         description,
         categoryId: z.uuid('CATEGORY_REQUIRED'),
         savingsProjectId: z.uuid('SAVINGS_NOT_FOUND').nullable().optional(),
+        ...rateFields,
       }),
     ),
     movementsController.create,
@@ -37,6 +44,8 @@ export function mountAccountMovements(account: Router): void {
         balance: z.number('BALANCE_INVALID').min(-MAX_MONEY, 'BALANCE_INVALID').max(MAX_MONEY, 'BALANCE_INVALID'),
         date,
         description,
+        // Con categoría, la diferencia se registra como gasto o ingreso de esa categoría
+        categoryId: z.uuid('CATEGORY_NOT_FOUND').nullable().optional(),
       }),
     ),
     movementsController.adjust,
@@ -71,6 +80,7 @@ movement.patch(
         description,
         categoryId: z.uuid('CATEGORY_REQUIRED'),
         savingsProjectId: z.uuid('SAVINGS_NOT_FOUND').nullable().optional(),
+        ...rateFields,
       })
       .partial(),
   ),
@@ -93,6 +103,8 @@ transfersRoutes.post(
       fromAccountId: z.uuid('TRANSFER_ACCOUNT_REQUIRED'),
       toAccountId: z.uuid('TRANSFER_ACCOUNT_REQUIRED'),
       amount,
+      /** Entre cuentas de monedas distintas: lo que entra en la de destino (sin él, se convierte con la tasa del día) */
+      toAmount: amount.nullable().optional(),
       date,
       description,
     }),

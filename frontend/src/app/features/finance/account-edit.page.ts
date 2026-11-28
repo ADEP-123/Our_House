@@ -27,6 +27,7 @@ import { Account, AccountInput, AccountKind, EditMode, ViewMode } from './financ
 import { FinanceService } from './finance.service';
 import { FinancePracticeBannerComponent } from './tutorial/finance-practice-banner.component';
 import { AmountInputDirective } from './amount-input.directive';
+import { currencyOptions } from './currency-logic';
 
 const ROLES: FamilyRole[] = ['leader', 'member', 'supervised'];
 
@@ -90,6 +91,8 @@ export class AccountEditPage implements OnInit {
     name: ['', [Validators.required, Validators.maxLength(60)]],
     description: ['', Validators.maxLength(280)],
     kind: ['bank' as AccountKind],
+    /** Moneda de la cuenta; al crear, la del grupo */
+    currency: [''],
     prefix: ['', [Validators.required, Validators.pattern(/^[A-Z0-9]{1,4}$/)]],
     creditLimit: [null as number | null],
     paymentDay: [null as number | null],
@@ -111,6 +114,15 @@ export class AccountEditPage implements OnInit {
   protected readonly viewMode = computed(() => this.value().viewMode ?? 'family');
   protected readonly editMode = computed(() => this.value().editMode ?? 'roles');
   protected readonly example = computed(() => movementCode(this.value().prefix || 'T', 1));
+  protected readonly currencies = computed(() => currencyOptions(this.i18n.locale()));
+  /** Moneda del grupo (para avisar que la cuenta va en otra) */
+  protected readonly groupCurrency = computed(
+    () => this.account()?.groupCurrency ?? this.family()?.currency ?? null,
+  );
+  protected readonly otherCurrency = computed(() => {
+    const c = this.value().currency || this.form.controls.currency.value;
+    return !!c && !!this.groupCurrency() && c !== this.groupCurrency();
+  });
 
   /** Personas que se pueden elegir: todas menos quien administra la cuenta */
   protected readonly others = computed(() => {
@@ -137,6 +149,14 @@ export class AccountEditPage implements OnInit {
       if (day) cut.enable({ emitEvent: false });
       else cut.disable({ emitEvent: false });
     });
+    // Al crear, la moneda sigue a la del grupo (cuando se conoce) mientras la persona no la cambie
+    effect(() => {
+      const group = this.groupCurrency();
+      untracked(() => {
+        const control = this.form.controls.currency;
+        if (group && !this.account() && !control.dirty) control.setValue(group);
+      });
+    });
     effect(() => {
       const familyId = this.familyId();
       if (!familyId) return;
@@ -161,6 +181,7 @@ export class AccountEditPage implements OnInit {
         name: a.name,
         description: a.description ?? '',
         kind: a.kind,
+        currency: a.currency,
         prefix: a.prefix,
         creditLimit: a.credit?.limit ?? null,
         paymentDay: a.credit?.paymentDay ?? null,
@@ -172,6 +193,8 @@ export class AccountEditPage implements OnInit {
         viewMode: a.viewMode,
         editMode: a.editMode,
       });
+      // Con movimientos la moneda ya no se cambia
+      if (a.currencyLocked) this.form.controls.currency.disable({ emitEvent: false });
       this.editRoles.set(new Set(a.editRoles));
       this.viewers.set(new Set(a.viewers));
       this.editors.set(new Set(a.editors));
@@ -250,6 +273,7 @@ export class AccountEditPage implements OnInit {
       description: v.description.trim() || null,
       kind: v.kind,
       prefix: v.prefix,
+      currency: v.currency || null,
       creditLimit: credit ? (v.creditLimit ?? null) : null,
       paymentDay: credit ? v.paymentDay : null,
       cutDay: credit && v.paymentDay ? v.cutDay : null,
@@ -275,6 +299,7 @@ export class AccountEditPage implements OnInit {
       const e = toApiError(err);
       if (e.code === 'VALIDATION') this.fieldErrors.set(e.fields);
       else if (e.code === 'ACCOUNT_PREFIX_TAKEN') this.fieldErrors.set({ prefix: e.code });
+      else if (e.code === 'ACCOUNT_CURRENCY_LOCKED') this.fieldErrors.set({ currency: e.code });
       else this.error.set(this.i18n.error(e.code, e.details));
     } finally {
       this.busy.set(false);
