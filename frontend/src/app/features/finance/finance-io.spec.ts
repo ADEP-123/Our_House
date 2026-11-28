@@ -217,6 +217,54 @@ describe('finance-io', () => {
     }
   });
 
+  it('moneda por cuenta: exporta Moneda, Tasa y Monto en moneda del grupo; importa la tasa y la moneda de la cuenta', () => {
+    const usd: ExportData = {
+      ...data,
+      currency: 'COP',
+      accounts: [{ ...data.accounts[0]!, currency: 'USD' }],
+      movements: [
+        { ...data.movements[1]!, amount: 10, currency: 'USD', rate: 4012.5, groupAmount: 40125 },
+      ],
+    };
+    const csv = buildCsv(usd, 'es');
+    const [head, row] = csv.replace('﻿', '').split('\r\n');
+    expect(head!.split(';').slice(-3)).toEqual(['Moneda', 'Tasa', 'Monto en moneda del grupo']);
+    expect(row!.split(';').slice(-3)).toEqual(['USD', '"4012,5"', '40125']);
+    const parsed = parseWorkbook([{ sheet: 'export.csv', data: parseCsv(csv) }], 'es');
+    expect(parsed.issues).toEqual([]);
+    expect(parsed.payload.movements[0]).toMatchObject({ amount: 10, rate: 4012.5 });
+
+    const book = buildWorkbook(usd, 'es');
+    expect(book[1]!.data[1]!.at(-1)).toBe('USD');
+    const again = parseWorkbook(
+      book.map((s) => ({
+        sheet: s.sheet,
+        data: s.data.map((r) =>
+          r.map((c) => (c && typeof c === 'object' && 'value' in c ? c.value : c)),
+        ),
+      })) as never,
+      'es',
+    );
+    expect(again.payload.accounts[0]).toMatchObject({ name: 'Nu', currency: 'USD' });
+
+    // Tasa que no es un número: error en esa fila
+    const bad = parseWorkbook(
+      [
+        {
+          sheet: 'Movimientos',
+          data: [
+            ['Cuenta', 'Fecha', 'Descripción', 'Categoría', 'Tipo', 'Monto', 'Tasa'],
+            ['Nu', '2026-11-05', 'Café', 'Ocio', 'Salida', '5', 'mucho'],
+          ],
+        },
+      ],
+      'es',
+    );
+    expect(bad.issues).toEqual([
+      { sheet: 'movements', row: 2, code: 'IMPORT_RATE_INVALID', params: { value: 'mucho' } },
+    ]);
+  });
+
   it('arma el Excel con sus hojas en el idioma de la persona', () => {
     const es = buildWorkbook(data, 'es');
     expect(es.map((s) => s.sheet)).toEqual([

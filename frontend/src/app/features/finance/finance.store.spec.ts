@@ -295,4 +295,49 @@ describe('FinanceStore sin conexión', () => {
     expect(status.queued()).toBe(0);
     expect(status.rejected()).toBe(1);
   });
+
+  it('moneda por cuenta: sin conexión el movimiento guarda la tasa pendiente y su equivalente', async () => {
+    const usd = { ...ACCOUNT, currency: 'USD', groupCurrency: 'COP', rateToday: 4000 } as Account;
+    const added = store.addMovement(
+      usd,
+      {
+        id: 'n2',
+        kind: 'out',
+        amount: 10,
+        date: '2026-11-05',
+        description: 'Libro',
+        categoryId: 'c1',
+        rate: 4100,
+        rateStatus: 'pending',
+        rateAt: '2026-11-04T10:00:00.000Z',
+      },
+      OCIO,
+    );
+    await tick();
+    offline('/api/accounts/a1/movements', 'POST');
+    await added;
+    const libro = (await store.movements('a1')).movements.find((m) => m.id === 'n2')!;
+    expect(libro).toMatchObject({ rate: 4100, rateStatus: 'pending', groupAmount: -41000 });
+  });
+
+  it('transferencia entre monedas: cada mitad con su monto', async () => {
+    const usd = { ...ACCOUNT, id: 'a2', currency: 'USD', groupCurrency: 'COP' } as Account;
+    const cop = { ...ACCOUNT, currency: 'COP', groupCurrency: 'COP' } as Account;
+    const done = store.transfer(cop, usd, {
+      id: 't1',
+      outId: 'o1',
+      inId: 'i1',
+      fromAccountId: 'a1',
+      toAccountId: 'a2',
+      amount: 40000,
+      toAmount: 10,
+      date: '2026-11-05',
+      description: 'Dólares',
+    });
+    await tick();
+    offline('/api/transfers', 'POST');
+    await done;
+    const out = (await store.movements('a1')).movements.find((m) => m.id === 'o1');
+    expect(out?.signedAmount).toBe(-40000);
+  });
 });
