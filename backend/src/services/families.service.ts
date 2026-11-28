@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import type { Db } from '../config/database.js';
-import { withTransaction } from '../config/database.js';
+import { db, withTransaction } from '../config/database.js';
 import { detectImage, MAX_AVATAR_BYTES } from '../lib/avatars.js';
 import { badRequest, conflict, forbidden, HttpError, notFound } from '../lib/http-error.js';
 import { familiesRepository, type FamilyRole, type FamilyRow } from '../repositories/families.repository.js';
@@ -8,6 +8,7 @@ import { accountsRepository } from '../repositories/accounts.repository.js';
 import { invitationsRepository } from '../repositories/invitations.repository.js';
 import { listsRepository } from '../repositories/lists.repository.js';
 import { storageService } from './storage.service.js';
+import { ratesService } from './rates.service.js';
 
 // Sin 0/O ni 1/I/L para que se pueda dictar en voz alta sin confusiones
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -54,6 +55,30 @@ export async function removeFromFamily(familyId: string, userId: string, conn: D
   return null;
 }
 
+/**
+ * Moneda por cuenta, al cambiar la moneda del grupo: las cuentas que quedan en la nueva moneda pasan a
+ * "moneda del grupo" (sin tasa) y los equivalentes de las demás cuentas en otra moneda se recalculan con
+ * la tasa de hoy (pendiente si no hay servicio; se confirma después). Las cuentas sin moneda propia siguen
+ * en la del grupo, como antes.
+ */
+async function recalcCurrencies(familyId: string, currency: string): Promise<void> {
+  const same = await db().query<{ id: string }>('UPDATE accounts SET currency = NULL WHERE family_id = $1 AND currency = $2 RETURNING id', [familyId, currency]);
+  if (same.rows.length) {
+    await db().query('UPDATE account_movements SET rate = NULL, rate_status = NULL, rate_at = NULL WHERE account_id = ANY($1::uuid[])', [same.rows.map((r) => r.id)]);
+  }
+  const { rows: foreign } = await db().query<{ id: string; currency: string }>(
+    'SELECT id, currency FROM accounts WHERE family_id = $1 AND currency IS NOT NULL',
+    [familyId],
+  );
+  for (const a of foreign) {
+    const rate = await ratesService.rate(a.currency, currency, undefined, true);
+    await db().query(
+      `UPDATE account_movements SET rate = $2, rate_status = $3, rate_at = now() WHERE account_id = $1`,
+      [a.id, rate, rate ? 'auto' : 'pending'],
+    );
+  }
+}
+
 export const familiesService = {
   async listMine(userId: string) {
     const rows = await familiesRepository.listForUser(userId);
@@ -95,7 +120,9 @@ export const familiesService = {
   /** Nombre y moneda del grupo: solo líderes. */
   async update(familyId: string, userId: string, data: { name?: string; currency?: string }) {
     await requireLeader(familyId, userId);
+    const before = await familiesRepository.findById(familyId);
     await familiesRepository.update(familyId, data);
+    if (data.currency && before && data.currency !== before.currency) await recalcCurrencies(familyId, data.currency);
     return this.detail(familyId, userId);
   },
 

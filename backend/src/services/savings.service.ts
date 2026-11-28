@@ -86,7 +86,8 @@ export const savingsService = {
       currency: family?.currency ?? 'USD',
       projects: projects.map((p) => viewProject(p, allocations, byId, visible, userId, role)),
       accounts: all
-        .filter((a) => visible.has(a.id) && !a.archived_at && a.kind !== 'credit')
+        // El ahorro va en la moneda del grupo: solo cuentas de esa moneda
+        .filter((a) => visible.has(a.id) && !a.archived_at && a.kind !== 'credit' && a.currency === a.group_currency)
         .map((a) => {
           const s = saved.get(a.id)?.total ?? 0;
           return { id: a.id, name: a.name, kind: a.kind, balance: r2(a.balance), saved: s, available: r2(a.balance - s), canEdit: access.get(a.id)!.canEdit };
@@ -150,6 +151,7 @@ export const savingsService = {
     const account = await getAccountAccess(input.accountId, userId);
     if (account.account.family_id !== project.family_id) throw badRequest('SAVINGS_ACCOUNT_INVALID');
     if (account.account.kind === 'credit') throw badRequest('SAVINGS_CREDIT_ACCOUNT');
+    if (account.account.currency !== account.account.group_currency) throw badRequest('ACCOUNT_OTHER_CURRENCY');
     if (!account.canEdit) throw forbidden(account.account.archived_at ? 'ACCOUNT_ARCHIVED' : 'ACCOUNT_READ_ONLY');
 
     const allocations = await savingsRepository.allocations(project.family_id);
