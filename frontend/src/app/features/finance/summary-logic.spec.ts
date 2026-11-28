@@ -7,6 +7,8 @@ import {
   periodLabel,
   rangeOf,
   suggestedFreq,
+  shownAccounts,
+  toggleShown,
 } from './summary-logic';
 
 describe('resumen: período elegido', () => {
@@ -62,5 +64,22 @@ describe('resumen: etiquetas y números', () => {
     expect([niceMax(0), niceMax(7), niceMax(1300), niceMax(240), niceMax(19)]).toEqual([
       1, 8, 2000, 250, 20,
     ]);
+  });
+});
+
+describe('resumen: cuentas en la vista por cuenta', () => {
+  const ids = ['nu', 'efectivo', 'visa'];
+
+  it('muestra las guardadas en el orden del resumen, o la primera', () => {
+    expect(shownAccounts(ids, ['visa', 'nu'])).toEqual(['nu', 'visa']);
+    expect(shownAccounts(ids, undefined)).toEqual(['nu']);
+    expect(shownAccounts(ids, ['borrada'])).toEqual(['nu']);
+    expect(shownAccounts([], ['nu'])).toEqual([]);
+  });
+
+  it('marca y desmarca, sin dejar ninguna', () => {
+    expect(toggleShown(ids, undefined, 'visa')).toEqual(['nu', 'visa']);
+    expect(toggleShown(ids, ['nu', 'visa'], 'nu')).toEqual(['visa']);
+    expect(toggleShown(ids, ['visa'], 'visa')).toEqual(['visa']);
   });
 });

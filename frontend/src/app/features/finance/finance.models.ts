@@ -207,6 +207,8 @@ export interface SummaryConfig {
   /** Vacío: todas las cuentas activas */
   accounts: string[];
   view: SummaryView;
+  /** Vista "Por cuenta": las cuentas que se muestran (vacío o sin dato: la primera) */
+  shown?: string[];
 }
 
 export interface SummaryFlow {
