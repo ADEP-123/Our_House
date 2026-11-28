@@ -1477,6 +1477,7 @@ export const es = {
       xlsxSummaryHint: 'Hoja Resumen y los movimientos del período',
       csvHint: 'Solo los movimientos',
       scopeTitle: '¿Qué cuentas?',
+      scopeSummary: 'Lo del resumen ({from} a {to})',
       scopeThis: 'Esta cuenta ({name})',
       scopeAll: 'Todas las cuentas',
       scopePick: 'Elegir cuentas',
