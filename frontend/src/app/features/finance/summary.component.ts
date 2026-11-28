@@ -19,7 +19,7 @@ import { DebtsService } from './debts.service';
 import { RouterLink } from '@angular/router';
 import { SummaryBlockComponent } from './summary-block.component';
 import { SummaryExport } from './export-menu.component';
-import { defaultConfig, periodCount, rangeOf, suggestedFreq } from './summary-logic';
+import { defaultConfig, periodCount, rangeOf, shownAccounts, suggestedFreq, toggleShown } from './summary-logic';
 
 const FREQS: SummaryFreq[] = ['week', 'month', 'quarter', 'year'];
 
@@ -31,7 +31,7 @@ const FREQS: SummaryFreq[] = ['week', 'month', 'quarter', 'year'];
   selector: 'oh-finance-summary',
   imports: [TPipe, RouterLink, SummaryBlockComponent],
   templateUrl: './summary.component.html',
-  styleUrl: './summary.component.scss',
+  styleUrls: ['./summary.component.scss', './summary-shown.scss'],
 })
 export class SummaryComponent {
   readonly familyId = input.required<string>();
@@ -72,6 +72,12 @@ export class SummaryComponent {
     return Array.from({ length: 12 }, (_, i) => now + 1 - i);
   });
   protected readonly showCombined = computed(() => this.config()?.view !== 'separate');
+  /** Vista "Por cuenta": solo las cuentas marcadas (por defecto la primera), no todas apiladas */
+  private readonly blockIds = computed(() => (this.data()?.byAccount ?? []).map((b) => b.accountId));
+  protected readonly shownIds = computed(() => shownAccounts(this.blockIds(), this.config()?.shown));
+  protected readonly shownBlocks = computed(() =>
+    (this.data()?.byAccount ?? []).filter((b) => this.shownIds().includes(b.accountId)),
+  );
   protected readonly showSeparate = computed(() => this.config()?.view !== 'combined');
   protected readonly accountName = (id: string) => this.data()?.accounts.find((a) => a.id === id);
 
@@ -168,6 +174,14 @@ export class SummaryComponent {
   }
 
   // ---------- Controles ----------
+
+  protected toggleShown(id: string): void {
+    this.set({ shown: toggleShown(this.blockIds(), this.config()?.shown, id) });
+  }
+
+  protected showAll(): void {
+    this.set({ shown: this.blockIds() });
+  }
 
   protected set(changes: Partial<SummaryConfig>): void {
     const current = this.config();

@@ -1,0 +1,52 @@
+// Vista "Por cuenta": qué cuentas se ven (se pueden marcar varias)
+.shown {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+
+.shown-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--oh-text-muted);
+}
+
+.shown-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  // Celular: una sola fila que se desliza de lado
+  @media (max-width: 599px) {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+}
+
+.chip {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--oh-border);
+  border-radius: 999px;
+  background: var(--oh-surface);
+  color: var(--oh-text);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    border-color: var(--oh-secondary);
+    background: var(--oh-secondary-soft);
+    color: var(--oh-secondary);
+    font-weight: 600;
+  }
+
+  &.all {
+    border-style: dashed;
+    color: var(--oh-text-muted);
+  }
+}

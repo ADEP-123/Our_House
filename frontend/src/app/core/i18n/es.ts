@@ -1181,6 +1181,8 @@ export const es = {
       complete: 'Saldo completo',
       completeHint: 'Real más lo que queda disponible en las tarjetas',
       combinedTitle: 'Todas las cuentas juntas',
+      shownLabel: 'Ver cuentas',
+      shownAll: 'Todas',
       singleTitle: '{name}',
       kpi: {
         income: 'Ingresos',

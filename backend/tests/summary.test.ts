@@ -81,5 +81,10 @@ describe('resumen de finanzas', () => {
     expect((await users.ana!.agent.get(`/api/families/${familyId}/summary/prefs`)).body.config).toEqual(config);
     expect((await users.beto!.agent.get(`/api/families/${familyId}/summary/prefs`)).body.config).toBeNull();
     await users.ana!.agent.put(`/api/families/${familyId}/summary/prefs`).send({ config: { ...config, view: 'nope' } }).expect(400);
+    // Las cuentas que se ven en la vista "Por cuenta"
+    const shown = { ...config, view: 'separate', shown: [nu.id] };
+    await users.ana!.agent.put(`/api/families/${familyId}/summary/prefs`).send({ config: shown }).expect(200);
+    expect((await users.ana!.agent.get(`/api/families/${familyId}/summary/prefs`)).body.config).toEqual(shown);
+    await users.ana!.agent.put(`/api/families/${familyId}/summary/prefs`).send({ config: { ...shown, shown: ['x'] } }).expect(400);
   });
 });
