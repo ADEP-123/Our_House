@@ -3,6 +3,11 @@
 // (con su saldo); en la hoja de una cuenta también la barra con la búsqueda y los filtros y los
 // títulos de las columnas (movements-scroll.scss). Lo demás se desliza por debajo.
 
+// El encabezado va encima de las pestañas: el menú Exportar se abre sobre ellas
+.finance-top {
+  z-index: 3;
+}
+
 .tabs {
   position: sticky;
   top: var(--finance-head-h, 0px);

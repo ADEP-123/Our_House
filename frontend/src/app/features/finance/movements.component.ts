@@ -15,7 +15,6 @@ import { toApiError } from '../../core/api/api-error';
 import { I18n, TranslationKey } from '../../core/i18n/i18n.service';
 import { TPipe } from '../../core/i18n/t.pipe';
 import { ToastService } from '../../shared/toast.service';
-import { ExportMenuComponent } from './export-menu.component';
 import { formatMoney } from '../lists/item-logic';
 import { colorOf, iconOf } from '../lists/list-presets';
 import { AdjustDialogComponent } from './adjust-dialog.component';
@@ -49,7 +48,6 @@ const PAGE = 150;
     MovementDialogComponent,
     AdjustDialogComponent,
     TransferDialogComponent,
-    ExportMenuComponent,
     CashCountDialogComponent,
   ],
   templateUrl: './movements.component.html',
@@ -112,8 +110,6 @@ export class MovementsComponent {
       this.accounts().some((a) => a.id !== this.account().id && a.permissions.canEdit),
   );
   protected readonly transfersFilter = TRANSFERS_FILTER;
-  /** Exportar: esta cuenta junto con las demás que la persona ve */
-  protected readonly exportChoices = computed(() => this.accounts().map((a) => ({ id: a.id, name: a.name })));
   private loadedFamily: string | null = null;
 
   /** Solo al cambiar de cuenta (no cuando llega la misma cuenta con el saldo nuevo) */

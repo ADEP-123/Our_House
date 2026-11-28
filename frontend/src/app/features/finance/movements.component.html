@@ -56,14 +56,6 @@
             }
           </div>
         </details>
-        @if (!account().permissions.supervision) {
-          <oh-export-menu
-            [familyId]="account().familyId"
-            [accounts]="[account().id]"
-            [subject]="account().name"
-            [choices]="exportChoices()"
-          />
-        }
         @if (canEdit()) {
           <button
             type="button"

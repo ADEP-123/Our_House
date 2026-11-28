@@ -25,6 +25,7 @@ import { Account, FamilyAccounts, ScheduledData } from './finance.models';
 import { FinanceService } from './finance.service';
 import { FinanceStore } from './finance.store';
 import { SummaryComponent } from './summary.component';
+import { ExportMenuComponent } from './export-menu.component';
 import { MovementsComponent } from './movements.component';
 import { watchHeight } from '../../shared/watch-height';
 import { PracticeMode } from '../tutorial/practice-mode.service';
@@ -48,6 +49,7 @@ const SUMMARY_TAB = 'resumen';
     SummaryComponent,
     TutorialButtonComponent,
     FinancePracticeBannerComponent,
+    ExportMenuComponent,
   ],
   templateUrl: './finance.page.html',
   // El desplazamiento va aparte para que cada hoja de estilos quede bajo el límite de tamaño
@@ -100,6 +102,15 @@ export class FinancePage implements OnInit {
     const accounts = this.data()?.accounts ?? [];
     return accounts.find((a) => a.id === this.cuenta()) ?? accounts[0] ?? null;
   });
+
+  /** Exportar (en el encabezado): las cuentas de las pestañas y, en el Resumen, lo que muestra */
+  protected readonly exportChoices = computed(() =>
+    (this.data()?.accounts ?? []).map((a) => ({ id: a.id, name: a.name })),
+  );
+  private readonly summaryView = viewChild<SummaryComponent>('summaryView');
+  protected readonly summaryExport = computed(() =>
+    this.showSummary() ? (this.summaryView()?.exportInfo() ?? null) : null,
+  );
 
   protected readonly usage = computed(() => {
     const credit = this.selected()?.credit;

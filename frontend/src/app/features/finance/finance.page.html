@@ -42,6 +42,14 @@
         <a class="oh-btn oh-btn--text" routerLink="/finanzas/importar">{{
           'finance.io.import' | t
         }}</a>
+        @if (exportChoices().length) {
+          <oh-export-menu
+            [familyId]="family()!.id"
+            [choices]="exportChoices()"
+            [current]="selected()?.id ?? null"
+            [summary]="summaryExport()"
+          />
+        }
         <div class="switch" role="group">
           <button type="button" [attr.aria-pressed]="!archived()" (click)="setArchivedView(false)">
             {{ 'finance.active' | t }}
@@ -132,7 +140,7 @@
 
         @if (showSummary() && family(); as f) {
           <div class="sheet" id="sheet-resumen" role="tabpanel" aria-labelledby="tab-resumen">
-            <oh-finance-summary [familyId]="f.id" />
+            <oh-finance-summary #summaryView [familyId]="f.id" />
           </div>
         }
 
