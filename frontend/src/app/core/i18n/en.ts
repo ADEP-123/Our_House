@@ -1164,6 +1164,8 @@ export const en: Dictionary = {
       complete: 'Full balance',
       completeHint: 'Real plus what is still available on credit cards',
       combinedTitle: 'All accounts together',
+      shownLabel: 'Show accounts',
+      shownAll: 'All',
       singleTitle: '{name}',
       kpi: {
         income: 'Income',
