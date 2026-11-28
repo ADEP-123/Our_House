@@ -126,6 +126,7 @@ Notas:
 - GitHub puede atrasar unos minutos cada ejecución; la API envía cada recordatorio una sola vez por día y persona.
 - En repos públicos, GitHub **pausa los workflows programados tras 60 días sin actividad** en el repo. Si pasa, te avisa por correo; se reactiva con un clic en Actions o con cualquier push.
 - El mismo envío repasa Google Calendar: borra eventos de tareas eliminadas, actualiza los de pago de las tarjetas y reintenta lo que haya fallado.
+- También confirma las tasas de cambio que quedaron pendientes (moneda por cuenta, fase 11, sección 16.4).
 
 ## 8. Google Calendar
 
@@ -184,14 +185,14 @@ Cómo funciona: cada tarea con fecha aparece en el calendario "Our House" de su 
 
 - **Migraciones:** de `019_cuentas` a `026_pago_compras`. Las aplica el workflow **Migraciones** al llegar a `main`. No borran ni cambian datos de las fases anteriores: las listas de compras siguen igual y solo ganan "Registrar pago".
 - **Sin variables nuevas:** los movimientos programados usan el mismo workflow **Recordatorios** de la sección 7.1 (cada hora, con `CRON_SECRET`). Si ese workflow no está configurado, los programados no se registran solos, pero el resto de finanzas funciona.
-- **Moneda:** cada grupo usa una sola moneda, la que elige un líder en la configuración del grupo. No hay conversión: un gasto en otra moneda se anota ya convertido.
+- **Moneda:** cada grupo tiene una moneda, la que elige un líder en la configuración del grupo. Desde la fase 11 cada cuenta puede ir en otra moneda, con conversión por movimiento (sección 16.4).
 - **Correos nuevos:** usan el mismo Gmail de la sección 5.1.
   - **Avisos de finanzas:** presupuesto al 80 % y al 100 %, meta de ahorro cumplida y disponible bajo de una cuenta.
   - **Programados:** antes de cobrar, al registrarse, pendiente de confirmar y cuando un programado se pausa solo.
   - Cada persona los apaga en Perfil > Notificaciones. Vienen activados.
 - **Sin conexión:** con la PWA publicada, las cuentas que se abrieron con conexión quedan guardadas en el dispositivo. Sin red se pueden agregar, editar y borrar movimientos, transferir y ajustar saldos; los cambios se envían solos al volver. Necesitan conexión: crear o cambiar cuentas y categorías, el resumen, importar y exportar, ahorros, cambiar programados y "Registrar pago". Cerrar sesión borra esa copia.
 - **Importar tus datos:** en Finanzas > **Importar**, descarga la plantilla (trae las cuentas y categorías del grupo) o sube tu propio Excel con las hojas Movimientos, Cuentas y Categorías, en español o inglés. Antes de guardar muestra qué pasa con cada fila; las filas con error se saltan. Volver a importar el mismo archivo actualiza los movimientos con ID en lugar de duplicarlos. Límites: 5 MB y 5.000 movimientos por archivo (la API acepta hasta 4 MB de datos, dentro del límite de 4,5 MB de Vercel).
-- **Exportar:** desde la hoja de cada cuenta o desde el Resumen, en Excel (con hoja de resumen) o CSV. El Excel exportado se puede volver a importar.
+- **Exportar:** en Excel (con hoja de resumen) o CSV. El Excel exportado se puede volver a importar. Desde la fase 11 el botón está en el encabezado de Finanzas, junto a Importar (sección 16.1).
 - **Dependencias nuevas del frontend:** `read-excel-file` y `write-excel-file`. Se cargan solo al importar o exportar, así que no hacen más lenta la app.
 - **Permisos de las cuentas:** quien crea una cuenta decide quién la ve (todo el grupo, personas elegidas o solo yo) y quién puede agregar movimientos. Los líderes ven las cuentas privadas de los supervisados en modo lectura, después de un aviso.
 
@@ -212,7 +213,7 @@ Cómo funciona: cada tarea con fecha aparece en el calendario "Our House" de su 
 ### 14.1 Lo nuevo en Finanzas
 
 - **Solo se desplazan los movimientos.** En computador quedan fijos el encabezado, las pestañas de las cuentas, la barra con los filtros y los títulos de las columnas. En el celular quedan fijas las pestañas, y el botón 🔍 trae la búsqueda sin volver arriba.
-- **Exportar varias cuentas.** Desde la hoja de una cuenta se elige esta cuenta, todas o algunas, y todo el período o un rango. Sale en un solo archivo: el Excel en el formato de importar y el CSV con la columna Cuenta.
+- **Exportar varias cuentas.** Se elige esta cuenta, todas o algunas, y todo el período o un rango. Sale en un solo archivo: el Excel en el formato de importar y el CSV con la columna Cuenta. (Desde la fase 11 se exporta desde el encabezado de Finanzas; sección 16.1.)
 - **🧮 Contar efectivo** (solo en cuentas de efectivo).
   - Billetes y monedas de USD, EUR, COP, MXN, ARS, CLP, PEN, BRL, GBP y CAD. Con otra moneda se usan "Otros" y la calculadora.
   - Una calculadora normal y "Ajustar saldo a este total".
@@ -264,6 +265,75 @@ Cómo funciona: cada tarea con fecha aparece en el calendario "Our House" de su 
 - **Compatibilidad:** una versión anterior de la app que todavía no se actualizó envía el pago sin elegir artículos y se registra como antes (todo lo pendiente de la lista).
 - **Aviso en la lista de listas:** 🧾 en las listas de compras con algo por registrar (con precio o comprado sin precio), solo para quien puede registrarlo.
 
+## 16. Pulido de finanzas (fase 11)
+
+- **Migración:** `031_moneda_cuentas` (moneda de las cuentas, tasa y equivalente de los movimientos y la tabla `exchange_rates`). La aplica el workflow **Migraciones** al llegar a `main` (o a mano con `npm run migrate`, como en 5.4). No cambia datos existentes: todas las cuentas quedan en la moneda del grupo, como hasta ahora.
+- **Variable nueva, opcional:** `RATES_URLS` en `our-house-api` (sección 16.4). Sin ella la app usa un servicio de tasas gratis que no pide clave ni registro, así que normalmente no hay que configurar nada.
+
+### 16.1 Exportar junto a Importar
+
+- Un solo botón **Exportar** en el encabezado de Finanzas, al lado de Importar. Ya no está en la hoja de cada cuenta ni en el Resumen.
+- Al abrirlo propone lo que se está viendo: la cuenta de la pestaña abierta o, en el Resumen, lo del resumen (con su hoja de resumen en el Excel). También se pueden elegir todas o algunas cuentas y el período.
+- Recuerda en el dispositivo las cuentas elegidas y el período de la última descarga.
+
+### 16.2 Ajustar saldo con descripción
+
+- La ventana **Ajustar saldo** pregunta "¿En qué se fue?" (opcional), con botones rápidos: Gastos varios, Comisiones, Intereses y Redondeo.
+- **Categoría (opcional):**
+  - Sin categoría, queda como ajuste: en el Resumen va en Ajustes y no cuenta como gasto ni ingreso.
+  - Con categoría, la diferencia se registra como un gasto (si falta dinero) o un ingreso (si sobra) de esa categoría: cuenta en el Resumen, en las categorías y en los presupuestos.
+- "Ajustar saldo a este total" de **Contar efectivo** abre esta misma ventana con el total escrito.
+
+### 16.3 Resumen por cuenta
+
+- En las vistas "Por cuenta" y "Ambas" del Resumen, la fila **Ver cuentas** elige qué cuentas se muestran una por una (una o varias; por defecto la primera).
+- Se recuerda con el resto de la configuración del Resumen, en el servidor, así que vale en todos los dispositivos de la persona.
+
+### 16.4 Moneda por cuenta
+
+- **Moneda de la cuenta:** se elige al crearla (empieza en la del grupo). Solo se puede cambiar mientras la cuenta no tenga movimientos, aparte del saldo inicial.
+- **Cada movimiento guarda:**
+  - el monto en la moneda de la cuenta;
+  - la tasa a la moneda del grupo;
+  - el equivalente en la moneda del grupo.
+- **La tasa:**
+  - Por defecto es la del día del movimiento, y se puede escribir a mano (por ejemplo, la que usó el banco).
+  - Si se cambia la fecha, la tasa del día se vuelve a traer.
+  - Una tasa escrita a mano no se toca.
+  - El cambio de tasa queda en el historial.
+- **Servicio de tasas:** currency-api de fawazahmed0, gratis, sin clave y con tasas por fecha. Se usa desde jsDelivr y, si falla, desde su espejo en pages.dev.
+  - Las tasas se guardan por día y moneda en `exchange_rates`: una sola consulta al servicio por día y moneda.
+  - La app pide las tasas a la API (`GET /api/rates?from=USD&to=COP&date=AAAA-MM-DD`), no al servicio.
+  - Para usar otro servicio, define `RATES_URLS`: direcciones separadas por comas, con `{date}` (AAAA-MM-DD o `latest`) y `{base}` (el código en minúsculas). La respuesta debe tener la forma `{ "date": "...", "<base>": { "cop": 4000, ... } }`.
+- **Si no hay tasa** (sin conexión o el servicio no responde):
+  - El dispositivo usa la última tasa guardada y la marca "⏳ Tasa sin confirmar", con la fecha y hora en que se obtuvo.
+  - Si el servidor tampoco la consigue, el movimiento queda pendiente, sin equivalente.
+  - El envío de cada hora (sección 7.1) trae la tasa de ese día para todo lo pendiente.
+  - Si el workflow **Recordatorios** no está configurado, cada movimiento se confirma la próxima vez que alguien lo edite, o todos los de la cuenta al guardar la cuenta.
+- **Dónde se ve:**
+  - Las pestañas llevan el código de la moneda.
+  - La hoja de la cuenta muestra el saldo en su moneda y "≈ X al cambio de hoy".
+  - La tabla de movimientos muestra el equivalente bajo cada monto.
+- **Transferir entre monedas distintas:** se escribe lo que sale y lo que llega. Lo que llega se sugiere con la tasa del día, y la tasa queda implícita.
+- **Todo lo del grupo va en la moneda del grupo:**
+  - Resumen: ingresos y gastos con la tasa de cada movimiento; saldos y deuda con la tasa de hoy.
+  - Deudas: una tarjeta en otra moneda se muestra en su moneda y suma convertida con la tasa de hoy.
+  - Presupuestos: suman el equivalente de cada gasto.
+  - Ahorros, abonos de deudas y pagos de listas solo usan cuentas en la moneda del grupo.
+- **Correos y avisos** de una cuenta en otra moneda (pago de la tarjeta, disponible bajo, programados): van en la moneda de la cuenta.
+- **Cambiar la moneda del grupo:** la página del grupo avisa antes de guardar. Al guardar:
+  - las cuentas sin moneda propia pasan a la nueva moneda (no se convierten sus montos, como antes);
+  - las cuentas que ya estaban en la nueva moneda dejan de convertirse;
+  - las demás cuentas en otra moneda recalculan sus equivalentes con la tasa de hoy.
+- **Importar y exportar:**
+  - Columnas nuevas: Moneda, Tasa y Monto en moneda del grupo en Movimientos, y Moneda en Cuentas.
+  - Al importar, la Tasa se guarda como escrita a mano (vacía: la del día) y la Moneda de una cuenta nueva la crea en esa moneda.
+  - Las demás columnas nuevas son informativas.
+  - Una transferencia entre monedas distintas no se importa (lleva dos montos): se registra en la app.
+  - Los archivos de antes se siguen importando igual.
+- **Tutorial de Finanzas:** las cuentas de práctica van en la moneda del grupo.
+- **Pruebas:** las del backend simulan el servicio de tasas (`backend/tests/currency.test.ts`), así que no necesitan internet. En desarrollo local se puede apuntar `RATES_URLS` a un servicio falso.
+
 ## Desarrollo local
 
 ```bash
@@ -271,6 +341,7 @@ Cómo funciona: cada tarea con fecha aparece en el calendario "Our House" de su 
 # API: completa backend/.env (DATABASE_URL, APP_URL=http://localhost:4200) y aplica las migraciones
 cd backend && cp .env.example .env && npm install && npm run migrate && npm run dev
 # Sin SMTP_USER/SMTP_PASS los correos se muestran en la consola de la API (ahí están los enlaces)
+# Tasas de cambio (moneda por cuenta): sin RATES_URLS usa el servicio público; necesita internet
 # Pruebas: necesitan un PostgreSQL local; crean y borran la base ourhouse_test
 TEST_DATABASE_URL=postgresql://postgres@localhost:5432/ourhouse_test npm test
 # PWA (reenvía /api al puerto 3000)
