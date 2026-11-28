@@ -37,6 +37,8 @@ export function mountAccountMovements(account: Router): void {
         balance: z.number('BALANCE_INVALID').min(-MAX_MONEY, 'BALANCE_INVALID').max(MAX_MONEY, 'BALANCE_INVALID'),
         date,
         description,
+        // Con categoría, la diferencia se registra como gasto o ingreso de esa categoría
+        categoryId: z.uuid('CATEGORY_NOT_FOUND').nullable().optional(),
       }),
     ),
     movementsController.adjust,

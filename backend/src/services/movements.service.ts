@@ -245,19 +245,28 @@ export const movementsService = {
   },
 
   /** Ajustar saldo: crea un movimiento por la diferencia entre el saldo real y el de la app. */
-  async adjust(accountId: string, userId: string, input: { id?: string; balance: number; date: string; description: string }) {
+  /**
+   * Ajustar saldo: se crea un movimiento por la diferencia con el saldo real. Sin categoría es un
+   * "ajuste" (no cuenta como gasto ni ingreso); con categoría, la diferencia queda como salida o
+   * entrada normal de esa categoría (cuenta en el resumen y en el presupuesto).
+   */
+  async adjust(
+    accountId: string,
+    userId: string,
+    input: { id?: string; balance: number; date: string; description: string; categoryId?: string | null },
+  ) {
     const access = await getAccountAccess(accountId, userId);
     requireEdit(access);
     const id = input.id ?? randomUUID();
     if (await movementsRepository.find(id)) return { id };
+    const categoryId = input.categoryId ?? null;
+    if (categoryId) await checkCategory(access.account.family_id, categoryId, null);
     await withTransaction(async (conn) => {
       const diff = round2(input.balance - (await movementsRepository.balance(accountId, conn)));
       if (diff === 0) throw badRequest('NOTHING_TO_ADJUST');
       const number = await accountsRepository.nextNumber(accountId, conn);
-      await movementsRepository.create(
-        { id, accountId, number, kind: 'adjust', amount: diff, date: input.date, description: input.description, categoryId: null, userId },
-        conn,
-      );
+      const { kind, amount } = categoryId ? { kind: diff < 0 ? ('out' as const) : ('in' as const), amount: Math.abs(diff) } : { kind: 'adjust' as const, amount: diff };
+      await movementsRepository.create({ id, accountId, number, kind, amount, date: input.date, description: input.description, categoryId, userId }, conn);
       await movementsRepository.addHistory(id, userId, 'created', null, conn);
     });
     financeAlerts.afterChange(access.account.family_id, [accountId], userId);
