@@ -111,6 +111,20 @@ function parseNumber(text: string, locale: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Tasa de cambio escrita (hasta 10 decimales, con las mismas reglas de separadores que los montos); null si no es válida */
+export function parseRate(text: string, locale = 'es'): number | null {
+  const t = text.trim();
+  if (!/^[\d.,]+$/.test(t)) return null;
+  const n = parseNumber(t, locale);
+  return n && n > 0 ? Math.round(n * 1e10) / 1e10 : null;
+}
+
+/** Tasa para un campo editable: sin miles y con la coma decimal en español ("4200" o "0,000238") */
+export function rateForInput(n: number, locale = 'es'): string {
+  const text = String(Math.round(n * 1e10) / 1e10);
+  return locale.startsWith('en') ? text : text.replace('.', ',');
+}
+
 /** Número para mostrar en un campo editable: sin miles y con la coma decimal en español ("1552,25") */
 export function amountForInput(n: number, locale = 'es'): string {
   const text = String(Math.round(n * 100) / 100);
