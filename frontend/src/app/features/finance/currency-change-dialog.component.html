@@ -1,0 +1,83 @@
+<dialog #dialog aria-labelledby="currency-change-title" (close)="onClosed()">
+  <form (submit)="$event.preventDefault(); confirm()" novalidate>
+    <h2 id="currency-change-title">
+      {{ 'finance.currencyChange.title' | t: { name: name(), to: preview()?.to ?? '' } }}
+    </h2>
+    @if (preview(); as p) {
+      <p class="oh-hint">
+        {{ 'finance.currencyChange.lead' | t: { n: p.movements, from: p.from } }}
+      </p>
+
+      <fieldset class="modes">
+        <legend class="oh-sr-only">{{ 'finance.currencyChange.how' | t }}</legend>
+        <label class="mode" [class.on]="mode() === 'convert'" [class.off]="!p.rate">
+          <input
+            type="radio"
+            name="currency-mode"
+            value="convert"
+            [checked]="mode() === 'convert'"
+            [disabled]="!p.rate"
+            (change)="mode.set('convert')"
+          />
+          <span class="mode-body">
+            <strong>{{ 'finance.currencyChange.convert' | t }}</strong>
+            @if (p.rate) {
+              <span>{{ 'finance.currencyChange.rate' | t: { rate: rateText() } }}</span>
+              <span class="before-after">
+                {{ money(p.balance, p.from) }} → <strong>{{ money(p.convertedBalance, p.to) }}</strong>
+              </span>
+              @if (p.saved > 0) {
+                <span>{{ 'finance.currencyChange.saved' | t: { from: money(p.saved, p.from), to: money(p.convertedSaved, p.to) } }}</span>
+              }
+              @if (p.creditLimit !== null) {
+                <span>{{ 'finance.currencyChange.limit' | t: { from: money(p.creditLimit, p.from), to: money(p.convertedCreditLimit, p.to) } }}</span>
+              }
+              @if (p.scheduled > 0) {
+                <span>{{ 'finance.currencyChange.scheduled' | t: { n: p.scheduled } }}</span>
+              }
+              <span class="note">{{
+                (toGroup() ? 'finance.currencyChange.convertToGroup' : 'finance.currencyChange.convertKeeps')
+                  | t: { group: p.groupCurrency }
+              }}</span>
+            } @else {
+              <span class="note">{{ 'finance.currencyChange.noRate' | t }}</span>
+            }
+          </span>
+        </label>
+
+        <label class="mode" [class.on]="mode() === 'relabel'">
+          <input
+            type="radio"
+            name="currency-mode"
+            value="relabel"
+            [checked]="mode() === 'relabel'"
+            (change)="mode.set('relabel')"
+          />
+          <span class="mode-body">
+            <strong>{{ 'finance.currencyChange.relabel' | t: { to: p.to } }}</strong>
+            <span class="before-after">
+              {{ money(p.balance, p.from) }} → <strong>{{ money(p.balance, p.to) }}</strong>
+            </span>
+            <span class="note">{{
+              (toGroup() ? 'finance.currencyChange.relabelToGroup' : 'finance.currencyChange.relabelRates')
+                | t: { to: p.to }
+            }}</span>
+          </span>
+        </label>
+      </fieldset>
+    } @else if (error(); as e) {
+      <p class="oh-alert is-error" role="alert">{{ e }}</p>
+    } @else {
+      <p class="oh-hint">{{ 'finance.currencyChange.loading' | t }}</p>
+    }
+
+    <div class="actions">
+      <button type="button" class="oh-btn oh-btn--text" (click)="cancel()">
+        {{ 'finance.cancel' | t }}
+      </button>
+      <button type="submit" class="oh-btn oh-btn--filled" [disabled]="!preview()">
+        {{ 'finance.currencyChange.confirm' | t }}
+      </button>
+    </div>
+  </form>
+</dialog>

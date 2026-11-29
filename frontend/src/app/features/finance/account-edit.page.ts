@@ -7,6 +7,7 @@ import {
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -28,6 +29,7 @@ import { FinanceService } from './finance.service';
 import { FinancePracticeBannerComponent } from './tutorial/finance-practice-banner.component';
 import { AmountInputDirective } from './amount-input.directive';
 import { currencyOptions } from './currency-logic';
+import { CurrencyChangeDialogComponent } from './currency-change-dialog.component';
 
 const ROLES: FamilyRole[] = ['leader', 'member', 'supervised'];
 
@@ -45,7 +47,14 @@ function flip<T>(set: Set<T>, value: T): Set<T> {
  */
 @Component({
   selector: 'oh-account-edit-page',
-  imports: [ReactiveFormsModule, RouterLink, TPipe, FinancePracticeBannerComponent, AmountInputDirective],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    TPipe,
+    FinancePracticeBannerComponent,
+    AmountInputDirective,
+    CurrencyChangeDialogComponent,
+  ],
   templateUrl: './account-edit.page.html',
   styleUrl: './account-edit.page.scss',
 })
@@ -119,6 +128,13 @@ export class AccountEditPage implements OnInit {
   protected readonly groupCurrency = computed(
     () => this.account()?.groupCurrency ?? this.family()?.currency ?? null,
   );
+  private readonly currencyDialog = viewChild.required(CurrencyChangeDialogComponent);
+  /** Cuenta con movimientos y otra moneda elegida: al guardar se pregunta si convertir los montos */
+  protected readonly changingCurrency = computed(() => {
+    const a = this.account();
+    const c = this.value().currency || this.form.controls.currency.value;
+    return !!a && a.hasMovements && !!c && c !== a.currency;
+  });
   protected readonly otherCurrency = computed(() => {
     const c = this.value().currency || this.form.controls.currency.value;
     return !!c && !!this.groupCurrency() && c !== this.groupCurrency();
@@ -193,8 +209,6 @@ export class AccountEditPage implements OnInit {
         viewMode: a.viewMode,
         editMode: a.editMode,
       });
-      // Con movimientos la moneda ya no se cambia
-      if (a.currencyLocked) this.form.controls.currency.disable({ emitEvent: false });
       this.editRoles.set(new Set(a.editRoles));
       this.viewers.set(new Set(a.viewers));
       this.editors.set(new Set(a.editors));
@@ -286,11 +300,18 @@ export class AccountEditPage implements OnInit {
       editors: [...this.editors()],
     };
 
+    // Cuenta con movimientos que cambia de moneda: convertir los montos o solo cambiar la moneda
+    const existing = this.account();
+    if (existing?.hasMovements && v.currency && v.currency !== existing.currency) {
+      const mode = await this.currencyDialog().open(existing.id, existing.name, v.currency);
+      if (!mode) return;
+      input.currencyMode = mode;
+    }
+
     this.busy.set(true);
     this.error.set(null);
     this.fieldErrors.set({});
     try {
-      const existing = this.account();
       const saved = existing
         ? await this.finance.update(existing.id, input)
         : await this.finance.create(this.familyId()!, input);
@@ -299,7 +320,7 @@ export class AccountEditPage implements OnInit {
       const e = toApiError(err);
       if (e.code === 'VALIDATION') this.fieldErrors.set(e.fields);
       else if (e.code === 'ACCOUNT_PREFIX_TAKEN') this.fieldErrors.set({ prefix: e.code });
-      else if (e.code === 'ACCOUNT_CURRENCY_LOCKED') this.fieldErrors.set({ currency: e.code });
+      else if (e.code === 'RATE_UNAVAILABLE') this.fieldErrors.set({ currency: e.code });
       else this.error.set(this.i18n.error(e.code, e.details));
     } finally {
       this.busy.set(false);
