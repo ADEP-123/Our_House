@@ -28,6 +28,7 @@ const accountBody = z.object({
   lowBalanceThreshold: z.number('LOW_BALANCE_INVALID').min(0, 'LOW_BALANCE_INVALID').max(MAX_MONEY, 'LOW_BALANCE_INVALID').nullable().optional(),
   creditLimit: z.number('CREDIT_LIMIT_INVALID').min(0, 'CREDIT_LIMIT_INVALID').max(MAX_MONEY, 'CREDIT_LIMIT_INVALID').nullable().optional(),
   currency: z.string('CURRENCY_INVALID').regex(/^[A-Z]{3}$/, 'CURRENCY_INVALID').nullable().optional(),
+  currencyMode: z.enum(['convert', 'relabel'], 'CURRENCY_MODE_INVALID').optional(),
   paymentDay: z.number('PAYMENT_DAY_INVALID').int('PAYMENT_DAY_INVALID').min(1, 'PAYMENT_DAY_INVALID').max(31, 'PAYMENT_DAY_INVALID').nullable().optional(),
   cutDay: z.number('CUT_DAY_INVALID').int('CUT_DAY_INVALID').min(1, 'CUT_DAY_INVALID').max(31, 'CUT_DAY_INVALID').nullable().optional(),
   opening: z
@@ -61,6 +62,7 @@ const account = Router({ mergeParams: true });
 accountsRoutes.use('/:accountId', checkIds, account);
 
 account.get('/', accountsController.detail);
+account.get('/currency-change', accountsController.currencyPreview);
 account.put('/', validateBody(accountBody), accountsController.update);
 account.post('/archive', accountsController.archive);
 account.post('/restore', accountsController.restore);

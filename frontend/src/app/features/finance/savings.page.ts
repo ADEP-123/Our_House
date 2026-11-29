@@ -93,8 +93,9 @@ export class SavingsPage implements OnInit {
     }
   }
 
-  protected money(n: number): string {
-    return formatMoney(n, this.data()?.currency ?? 'USD', this.i18n.locale());
+  /** @param currency la de una cuenta en otra moneda; si no, la del grupo */
+  protected money(n: number, currency?: string | null): string {
+    return formatMoney(n, currency || this.data()?.currency || 'USD', this.i18n.locale());
   }
 
   protected progress(p: SavingsProject): number {

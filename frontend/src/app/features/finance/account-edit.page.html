@@ -78,8 +78,8 @@
           }
         </select>
         <p id="currency-hint" class="oh-hint">
-          @if (form.controls.currency.disabled) {
-            {{ 'finance.form.currencyLocked' | t }}
+          @if (changingCurrency()) {
+            {{ 'finance.form.currencyChange' | t }}
           } @else if (otherCurrency()) {
             {{ 'finance.form.currencyOther' | t: { group: groupCurrency() ?? '' } }}
           } @else {
@@ -308,5 +308,6 @@
         </button>
       </div>
     </form>
+    <oh-currency-change-dialog />
   }
 </div>

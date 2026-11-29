@@ -223,3 +223,9 @@ dd {
     margin: 0;
   }
 }
+
+// Moneda por cuenta: el equivalente en la moneda del grupo junto a lo apartado
+.approx {
+  margin-left: 6px;
+  color: var(--oh-text-muted);
+}

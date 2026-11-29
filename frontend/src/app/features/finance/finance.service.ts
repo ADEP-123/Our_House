@@ -12,6 +12,7 @@ import {
   Category,
   CategoryInput,
   CategoryMovement,
+  CurrencyPreview,
   FamilyAccounts,
   FamilyCategories,
 } from './finance.models';
@@ -48,6 +49,12 @@ export class FinanceService {
   async update(id: string, input: AccountInput): Promise<Account> {
     return (await firstValueFrom(this.http.put<{ account: Account }>(`/api/accounts/${id}`, input)))
       .account;
+  }
+
+  currencyPreview(id: string, to: string): Promise<CurrencyPreview> {
+    return firstValueFrom(
+      this.http.get<CurrencyPreview>(`/api/accounts/${id}/currency-change`, { params: { to } }),
+    );
   }
 
   async setArchived(id: string, archived: boolean): Promise<Account> {

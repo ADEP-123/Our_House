@@ -17,8 +17,8 @@ export interface Account {
   groupCurrency: string;
   /** Moneda propia elegida al crearla; null = la del grupo */
   ownCurrency: string | null;
-  /** Ya tiene movimientos (aparte del saldo inicial): la moneda no se puede cambiar */
-  currencyLocked: boolean;
+  /** Tiene movimientos (aparte del saldo inicial): cambiar la moneda pide convertir los montos o solo cambiarla */
+  hasMovements: boolean;
   /** Tasa de hoy a la moneda del grupo (1 en la del grupo; null si no hay servicio) */
   rateToday: number | null;
   balance: number;
@@ -69,8 +69,10 @@ export interface AccountInput {
   kind: AccountKind;
   prefix: string;
   creditLimit: number | null;
-  /** Moneda propia (null = la del grupo); solo se cambia mientras no tenga movimientos */
+  /** Moneda propia (null = la del grupo) */
   currency?: string | null;
+  /** Al cambiar la moneda de una cuenta con movimientos: convertir los montos con la tasa de hoy o solo cambiarla */
+  currencyMode?: CurrencyMode;
   paymentDay?: number | null;
   cutDay?: number | null;
   opening: { amount: number; date: string } | null;
@@ -163,6 +165,27 @@ export interface Movement {
 }
 
 export type RateStatus = 'auto' | 'manual' | 'pending';
+
+export type CurrencyMode = 'convert' | 'relabel';
+
+/** Vista previa de cambiar la moneda de una cuenta (GET /api/accounts/:id/currency-change?to=) */
+export interface CurrencyPreview {
+  from: string;
+  to: string;
+  groupCurrency: string;
+  /** Unidades de la moneda nueva por 1 de la actual, hoy; null sin servicio (no se puede convertir) */
+  rate: number | null;
+  hasMovements: boolean;
+  balance: number;
+  convertedBalance: number | null;
+  saved: number;
+  convertedSaved: number | null;
+  creditLimit: number | null;
+  convertedCreditLimit: number | null;
+  movements: number;
+  scheduled: number;
+  savings: number;
+}
 
 /** Tasa del movimiento: escrita a mano o la última guardada sin conexión (pending, con su fecha y hora) */
 export interface RateFields {
@@ -400,15 +423,29 @@ export interface SavingsProject {
   saved: number;
   /** Gastado del ahorro */
   spent: number;
-  /** accountId null: lo apartado en cuentas que la persona no ve */
-  accounts: { accountId: string | null; name: string | null; amount: number }[];
+  /**
+   * accountId null: lo apartado en cuentas que la persona no ve. amount va en la moneda de la cuenta
+   * (currency) y groupAmount en la del grupo con la tasa de hoy (moneda por cuenta).
+   */
+  accounts: { accountId: string | null; name: string | null; amount: number; currency?: string; groupAmount?: number }[];
 }
 
 export interface SavingsData {
   currency: string;
   projects: SavingsProject[];
   /** Cuentas donde se puede apartar (no tarjetas) */
-  accounts: { id: string; name: string; kind: AccountKind; balance: number; saved: number; available: number; canEdit: boolean }[];
+  /** Saldo, ahorro y disponible en la moneda de cada cuenta (currency; rateToday a la del grupo) */
+  accounts: {
+    id: string;
+    name: string;
+    kind: AccountKind;
+    currency?: string;
+    rateToday?: number;
+    balance: number;
+    saved: number;
+    available: number;
+    canEdit: boolean;
+  }[];
 }
 
 export interface SavingsProjectInput {
@@ -421,7 +458,9 @@ export interface SavingsProjectInput {
 
 export interface SavingsHistoryEntry {
   kind: 'set_aside' | 'release' | 'spend';
+  /** En la moneda de la cuenta (currency) */
   amount: number;
+  currency?: string | null;
   account: { id: string; name: string } | null;
   actor: { id: string; nickname: string | null } | null;
   description: string | null;
@@ -615,6 +654,8 @@ export interface DebtEntryInput {
   note: string | null;
   accountId?: string | null;
   categoryId?: string | null;
+  /** Cuenta en otra moneda: lo que sale de la cuenta en su moneda (la deuda recibe amount) */
+  accountAmount?: number | null;
 }
 
 export interface DebtHistoryEntry {

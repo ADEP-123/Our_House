@@ -38,6 +38,7 @@ const entry = z.strictObject({
   note: optionalText(200, 'DEBT_NOTE_TOO_LONG'),
   accountId: z.uuid('ACCOUNT_NOT_FOUND').nullable().optional(),
   categoryId: z.uuid('CATEGORY_NOT_FOUND').nullable().optional(),
+  accountAmount: money('DEBT_ENTRY_AMOUNT_INVALID').nullable().optional(),
 });
 
 /** /api/families/:familyId/debts */

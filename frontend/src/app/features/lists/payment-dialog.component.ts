@@ -3,10 +3,12 @@ import {
   ElementRef,
   OnInit,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toApiError } from '../../core/api/api-error';
@@ -14,7 +16,8 @@ import { I18n, TranslationKey } from '../../core/i18n/i18n.service';
 import { TPipe } from '../../core/i18n/t.pipe';
 import { ToastService } from '../../shared/toast.service';
 import { localToday } from '../finance/finance-logic';
-import { parseAmount } from '../finance/movement-logic';
+import { amountForInput, parseAmount } from '../finance/movement-logic';
+import { RatesService } from '../finance/rates.service';
 import { formatMoney } from './item-logic';
 import { iconOf } from './list-presets';
 import { paymentSums } from './payment-logic';
@@ -219,7 +222,9 @@ interface Extra {
             (change)="account.set($any($event.target).value)"
           >
             @for (a of data().accounts; track a.id) {
-              <option [value]="a.id" [selected]="account() === a.id">{{ a.name }}</option>
+              <option [value]="a.id" [selected]="account() === a.id">
+                {{ a.name }}{{ a.currency && a.currency !== data().currency ? ' · ' + a.currency : '' }}
+              </option>
             }
             <option [value]="none" [selected]="account() === none">
               {{ 'lists.payment.noRegister' | t }}
@@ -260,6 +265,25 @@ interface Extra {
               />
             </div>
           </div>
+          <!-- Cuenta en otra moneda: lo que salió de la cuenta (sugerido con la tasa del día) -->
+          @if (foreign(); as cur) {
+            <div class="oh-field">
+              <label for="payment-account-amount">{{
+                'finance.currency.fromAccount' | t: { currency: cur }
+              }}</label>
+              <input
+                id="payment-account-amount"
+                class="oh-input"
+                inputmode="decimal"
+                autocomplete="off"
+                [value]="accountAmount()"
+                (input)="onAccountAmount($any($event.target).value)"
+              />
+              <p class="oh-hint">
+                {{ 'finance.currency.fromAccountHint' | t: { currency: data().currency } }}
+              </p>
+            </div>
+          }
         }
 
         @if (error(); as err) {
@@ -439,6 +463,7 @@ export class PaymentDialogComponent implements OnInit {
   private readonly payments = inject(ListPaymentsService);
   private readonly i18n = inject(I18n);
   private readonly toast = inject(ToastService);
+  private readonly rates = inject(RatesService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   protected readonly none = NONE;
@@ -480,7 +505,18 @@ export class PaymentDialogComponent implements OnInit {
   protected readonly total = computed(() => this.sums().total);
   protected readonly difference = computed(() => this.sums().difference);
 
+  /** Moneda por cuenta: moneda de la cuenta elegida si es otra que la del grupo */
+  protected readonly foreign = computed(() => {
+    const a = this.data().accounts.find((x) => x.id === this.account());
+    return a?.currency && a.currency !== this.data().currency ? a.currency : null;
+  });
+  protected readonly accountAmount = signal('');
+  private accountAmountTouched = false;
+  private readonly dayRate = signal<number | null>(null);
+  private readonly accountValue = computed(() => this.parse(this.accountAmount()));
+
   protected readonly valid = computed(() => {
+    if (this.foreign() && !((this.accountValue() ?? 0) > 0)) return false;
     const total = this.total();
     const extrasOk = this.extras().every(
       (e) => e.label.trim() && (this.parse(e.amount) ?? 0) !== 0,
@@ -498,6 +534,35 @@ export class PaymentDialogComponent implements OnInit {
       (this.account() === NONE || (!!this.category() && /^\d{4}-\d{2}-\d{2}$/.test(this.date())))
     );
   });
+
+  constructor() {
+    // Tasa del día de la cuenta en otra moneda; lo que sale se sugiere con ella hasta que se escriba
+    effect(() => {
+      const cur = this.foreign();
+      const date = this.date();
+      if (!cur) return;
+      untracked(() => {
+        this.dayRate.set(null);
+        void this.rates.rate(cur, this.data().currency, date).then((r) => {
+          if (this.foreign() === cur) this.dayRate.set(r?.rate ?? null);
+        });
+      });
+    });
+    effect(() => {
+      const total = this.total();
+      const rate = this.dayRate();
+      if (!this.foreign() || !rate || total === null) return;
+      untracked(() => {
+        if (!this.accountAmountTouched)
+          this.accountAmount.set(amountForInput(Math.max(0.01, total / rate), this.i18n.locale()));
+      });
+    });
+  }
+
+  protected onAccountAmount(value: string): void {
+    this.accountAmountTouched = true;
+    this.accountAmount.set(value);
+  }
 
   ngOnInit(): void {
     const d = this.data();
@@ -617,6 +682,7 @@ export class PaymentDialogComponent implements OnInit {
           amount: this.parse(e.amount)!,
         })),
         total: this.totalText().trim() ? this.total() : null,
+        ...(accountId && this.foreign() ? { accountAmount: this.accountValue() } : {}),
       });
       this.paid.emit();
       this.close();

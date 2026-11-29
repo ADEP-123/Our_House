@@ -353,7 +353,7 @@ export class FinancePractice implements PracticeHandler {
       currency: this.user.currency,
       groupCurrency: this.user.currency,
       ownCurrency: null,
-      currencyLocked: false,
+      hasMovements: false,
       rateToday: 1,
       balance,
       credit:
