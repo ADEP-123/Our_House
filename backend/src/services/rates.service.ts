@@ -1,5 +1,6 @@
 import { db } from '../config/database.js';
 import { env } from '../config/env.js';
+import { badRequest } from '../lib/http-error.js';
 
 /**
  * Tasas de cambio para la moneda por cuenta. Se guardan por día y moneda base en exchange_rates:
@@ -66,10 +67,46 @@ export const ratesService = {
   },
 
   /**
-   * Pone la tasa del día de cada movimiento de cuentas en otra moneda que no la tenga o que quedó
-   * pendiente (hecho sin conexión). Las escritas a mano no se tocan. Devuelve cuántos quedaron sin tasa.
+   * Tasas de hoy a la moneda del grupo, para pasar montos de cuentas en otra moneda (saldos, ahorro apartado).
+   * Devuelve una función: 1 en la misma moneda; sin servicio ni tasa guardada, 1 (como el Resumen).
    */
-  async ensure(filter: { accountIds?: string[]; movementIds?: string[] } = {}): Promise<number> {
+  async todayConverter(rows: { currency: string; group_currency: string }[]): Promise<(row: { currency: string; group_currency: string }) => number> {
+    const rates = new Map<string, number>();
+    for (const r of rows) {
+      const key = `${r.currency}>${r.group_currency}`;
+      if (!rates.has(key)) rates.set(key, r.currency === r.group_currency ? 1 : ((await this.rate(r.currency, r.group_currency)) ?? 1));
+    }
+    return (row) => rates.get(`${row.currency}>${row.group_currency}`) ?? 1;
+  },
+
+  /**
+   * Un monto en la moneda del grupo (lo que recibe una deuda o una lista) pagado desde una cuenta en otra moneda:
+   * lo que sale de la cuenta (el escrito o, si falta, con la tasa del día) y la tasa que deja el equivalente exacto.
+   * En la misma moneda devuelve el mismo monto y sin tasa.
+   */
+  async inAccountCurrency(
+    account: { currency: string; group_currency: string },
+    groupAmount: number,
+    date: string,
+    given?: number | null,
+  ): Promise<{ amount: number; rate: number | null }> {
+    if (account.currency === account.group_currency) return { amount: groupAmount, rate: null };
+    let amount = given ?? null;
+    if (!amount) {
+      const rate = await this.rate(account.currency, account.group_currency, date);
+      if (!rate) throw badRequest('RATE_UNAVAILABLE');
+      amount = Math.max(0.01, Math.round((groupAmount / rate) * 100) / 100);
+    }
+    return { amount, rate: round(groupAmount / amount) };
+  },
+
+  /**
+   * Pone la tasa del día de cada movimiento de cuentas en otra moneda que no la tenga o que quedó
+   * pendiente (hecho sin conexión, o tras cambiar la moneda de la cuenta). Las escritas a mano no se tocan.
+   * Consulta una vez por moneda y día, hasta `maxDays` días distintos por llamada (el resto queda para la
+   * siguiente), y para en cuanto el servicio no responde. Devuelve cuántos quedaron sin tasa.
+   */
+  async ensure(filter: { accountIds?: string[]; movementIds?: string[] } = {}, maxDays = 20): Promise<number> {
     const { rows } = await db().query<{ id: string; date: string; currency: string; group_currency: string }>(
       `SELECT m.id, to_char(m.date, 'YYYY-MM-DD') AS date, a.currency, f.currency AS group_currency
          FROM account_movements m
@@ -78,19 +115,34 @@ export const ratesService = {
         WHERE a.currency IS NOT NULL AND a.currency <> f.currency AND m.deleted_at IS NULL
           AND (m.rate IS NULL OR m.rate_status = 'pending')
           AND ($1::uuid[] IS NULL OR m.account_id = ANY($1::uuid[]))
-          AND ($2::uuid[] IS NULL OR m.id = ANY($2::uuid[]))`,
+          AND ($2::uuid[] IS NULL OR m.id = ANY($2::uuid[]))
+        ORDER BY m.date DESC`,
       [filter.accountIds ?? null, filter.movementIds ?? null],
     );
-    let missing = 0;
+    const groups = new Map<string, { from: string; to: string; date: string; ids: string[] }>();
     for (const m of rows) {
-      const rate = await this.rate(m.currency, m.group_currency, m.date, true);
+      const key = `${m.currency}>${m.group_currency}@${m.date}`;
+      const g = groups.get(key) ?? { from: m.currency, to: m.group_currency, date: m.date, ids: [] };
+      g.ids.push(m.id);
+      groups.set(key, g);
+    }
+    let missing = 0;
+    let days = 0;
+    let down = false;
+    for (const g of groups.values()) {
+      let rate: number | null = null;
+      if (!down && days < maxDays) {
+        days++;
+        rate = await this.rate(g.from, g.to, g.date, true);
+        down = rate === null;
+      }
       if (rate === null) {
-        // Queda pendiente (sin equivalente hasta tenerla); se reintenta en el envío de cada hora
-        await db().query("UPDATE account_movements SET rate_status = 'pending' WHERE id = $1 AND rate IS NULL", [m.id]);
-        missing++;
+        // Queda pendiente (sin equivalente si no tenía tasa); se reintenta en el envío de cada hora
+        await db().query("UPDATE account_movements SET rate_status = 'pending' WHERE id = ANY($1::uuid[])", [g.ids]);
+        missing += g.ids.length;
         continue;
       }
-      await db().query("UPDATE account_movements SET rate = $2, rate_status = 'auto' WHERE id = $1", [m.id, rate]);
+      await db().query("UPDATE account_movements SET rate = $2, rate_status = 'auto' WHERE id = ANY($1::uuid[])", [g.ids, rate]);
     }
     return missing;
   },

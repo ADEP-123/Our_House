@@ -30,7 +30,7 @@ export const cronController = {
       return { scheduled: 0 };
     });
     // Moneda por cuenta: tasas que quedaron pendientes (hechas sin conexión o sin respuesta del servicio)
-    await ratesService.ensure().catch((err) => console.error('[tasas] repaso', err));
+    await ratesService.ensure({}, 30).catch((err) => console.error('[tasas] repaso', err));
     // Tarjetas de crédito con pago pendiente
     const cards = await cardPaymentsService.run().catch((err) => {
       console.error('[pago tarjeta] proceso', err);
