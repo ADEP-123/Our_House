@@ -43,15 +43,17 @@
             <dl>
               <div>
                 <dt>{{ 'finance.balance' | t }}</dt>
-                <dd>{{ money(a.balance) }}</dd>
+                <dd>{{ money(a.balance, a.currency) }}</dd>
               </div>
               <div>
                 <dt>{{ 'finance.savings.saved' | t }}</dt>
-                <dd>{{ money(a.saved) }}</dd>
+                <dd>{{ money(a.saved, a.currency) }}</dd>
               </div>
               <div>
                 <dt>{{ 'finance.savings.available' | t }}</dt>
-                <dd class="strong" [class.negative]="a.available < 0">{{ money(a.available) }}</dd>
+                <dd class="strong" [class.negative]="a.available < 0">
+                  {{ money(a.available, a.currency) }}
+                </dd>
               </div>
             </dl>
           </div>
@@ -116,7 +118,12 @@
                 @for (a of p.accounts; track a.accountId ?? 'other') {
                   <li>
                     <span>{{ a.name ?? ('finance.savings.otherAccount' | t) }}</span>
-                    <span>{{ money(a.amount) }}</span>
+                    <span
+                      >{{ money(a.amount, a.currency) }}
+                      @if (a.currency && a.currency !== data()?.currency && a.groupAmount !== undefined) {
+                        <small class="approx">≈ {{ money(a.groupAmount) }}</small>
+                      }</span
+                    >
                   </li>
                 }
               </ul>
@@ -175,7 +182,7 @@
                         <span class="when">{{ when(h.at) }}</span>
                         <span>{{ historyText(h) }}</span>
                         <span class="amount" [class.out]="h.kind !== 'set_aside'">
-                          {{ h.kind === 'set_aside' ? '+' : '−' }}{{ money(h.amount) }}
+                          {{ h.kind === 'set_aside' ? '+' : '−' }}{{ money(h.amount, h.currency) }}
                         </span>
                       </li>
                     }

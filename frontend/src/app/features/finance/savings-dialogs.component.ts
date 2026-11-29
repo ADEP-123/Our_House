@@ -220,7 +220,7 @@ export class SavingsProjectDialogComponent {
             >
               @for (a of options(); track a.id) {
                 <option [value]="a.id" [selected]="a.id === accountId()">
-                  {{ a.name }} · {{ money(a.max) }}
+                  {{ a.name }} · {{ money(a.max, a.currency) }}
                 </option>
               }
             </select>
@@ -229,12 +229,17 @@ export class SavingsProjectDialogComponent {
                 (action() === 'set_aside'
                   ? 'finance.savings.availableHint'
                   : 'finance.savings.savedHint'
-                ) | t: { amount: money(max()) }
+                ) | t: { amount: money(max(), currency()) }
               }}
             </p>
           </div>
           <div class="oh-field">
-            <label for="savings-amount">{{ 'finance.savings.amount' | t }}</label>
+            <label for="savings-amount"
+              >{{ 'finance.savings.amount' | t }}
+              @if (foreign()) {
+                ({{ currency() }})
+              }</label
+            >
             <div class="amount">
               <input
                 #amountInput
@@ -250,6 +255,10 @@ export class SavingsProjectDialogComponent {
                 {{ 'finance.savings.all' | t }}
               </button>
             </div>
+            <!-- Cuenta en otra moneda: lo apartado se queda en su moneda; el proyecto lo cuenta con la tasa de hoy -->
+            @if (foreign() && equivalent(); as eq) {
+              <p class="oh-hint">{{ 'finance.savings.inGroup' | t: { amount: eq } }}</p>
+            }
           </div>
           @if (error(); as e) {
             <p class="oh-alert is-error" role="alert">{{ e }}</p>
@@ -293,12 +302,13 @@ export class SavingsMoveDialogComponent {
     if (!p) return [];
     const editable = this.data().accounts.filter((a) => a.canEdit);
     if (this.action() === 'set_aside')
-      return editable.map((a) => ({ id: a.id, name: a.name, max: a.available }));
+      return editable.map((a) => ({ id: a.id, name: a.name, max: a.available, currency: a.currency }));
     return editable
       .map((a) => ({
         id: a.id,
         name: a.name,
         max: p.accounts.find((x) => x.accountId === a.id)?.amount ?? 0,
+        currency: a.currency,
       }))
       .filter((a) => a.max > 0);
   });
@@ -306,6 +316,18 @@ export class SavingsMoveDialogComponent {
     () => this.options().find((a) => a.id === this.accountId())?.max ?? 0,
   );
   protected readonly amount = computed(() => parseAmount(this.text(), this.i18n.locale()));
+  /** Moneda de la cuenta elegida (moneda por cuenta) */
+  private readonly account = computed(
+    () => this.data().accounts.find((a) => a.id === this.accountId()) ?? null,
+  );
+  protected readonly currency = computed(() => this.account()?.currency ?? this.data().currency);
+  protected readonly foreign = computed(() => this.currency() !== this.data().currency);
+  /** "≈ 42.000 COP" para el proyecto, con la tasa de hoy */
+  protected readonly equivalent = computed(() => {
+    const amount = this.amount();
+    const rate = this.account()?.rateToday;
+    return amount && rate ? this.money(Math.round(amount * rate * 100) / 100) : null;
+  });
   protected readonly canSave = computed(() => {
     const amount = this.amount();
     return !this.busy() && !!this.accountId() && amount !== null && amount > 0;
@@ -334,8 +356,8 @@ export class SavingsMoveDialogComponent {
     if (input) input.value = value;
   }
 
-  protected money(n: number): string {
-    return formatMoney(n, this.data().currency, this.i18n.locale());
+  protected money(n: number, currency?: string): string {
+    return formatMoney(n, currency ?? this.data().currency, this.i18n.locale());
   }
 
   protected async save(): Promise<void> {
@@ -349,7 +371,7 @@ export class SavingsMoveDialogComponent {
       this.saved.emit();
     } catch (err) {
       const e = toApiError(err);
-      this.error.set(this.i18n.error(e.code, { amount: this.money(this.max()) }));
+      this.error.set(this.i18n.error(e.code, { amount: this.money(this.max(), this.currency()) }));
     } finally {
       this.busy.set(false);
     }

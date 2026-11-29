@@ -2,10 +2,12 @@ import {
   Component,
   ElementRef,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toApiError } from '../../core/api/api-error';
@@ -26,6 +28,7 @@ import {
   DebtViewMode,
 } from './finance.models';
 import { amountForInput, parseAmount } from './movement-logic';
+import { RatesService } from './rates.service';
 
 /** Mensaje de un error de la API: el del primer campo si es de validación */
 function errorText(i18n: I18n, err: unknown): string {
@@ -471,7 +474,9 @@ export class DebtDialogComponent {
                       (change)="accountId.set($any($event.target).value)"
                     >
                       @for (a of accounts(); track a.id) {
-                        <option [value]="a.id">{{ a.name }}</option>
+                        <option [value]="a.id">
+                          {{ a.name }}{{ a.currency !== currency() ? ' · ' + a.currency : '' }}
+                        </option>
                       }
                     </select>
                   </div>
@@ -489,6 +494,24 @@ export class DebtDialogComponent {
                     </select>
                   </div>
                 </div>
+                <!-- Cuenta en otra moneda: lo que sale de la cuenta (sugerido con la tasa del día) -->
+                @if (foreign(); as cur) {
+                  <div class="oh-field">
+                    <label for="debt-entry-account-amount">{{
+                      'finance.currency.fromAccount' | t: { currency: cur }
+                    }}</label>
+                    <input
+                      id="debt-entry-account-amount"
+                      class="oh-input"
+                      ohAmount
+                      inputmode="decimal"
+                      autocomplete="off"
+                      [value]="accountAmount()"
+                      (input)="onAccountAmount($any($event.target).value)"
+                    />
+                    <p class="oh-hint">{{ 'finance.currency.fromAccountHint' | t: { currency: currency() } }}</p>
+                  </div>
+                }
               } @else {
                 <p class="oh-hint">{{ 'finance.debts.noAccounts' | t }}</p>
               }
@@ -521,8 +544,27 @@ export class DebtEntryDialogComponent {
 
   private readonly debts = inject(DebtsService);
   private readonly i18n = inject(I18n);
+  private readonly rates = inject(RatesService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly amountInput = viewChild<ElementRef<HTMLInputElement>>('amountInput');
+
+  /** Moneda por cuenta: lo que sale de una cuenta en otra moneda (la deuda recibe el monto de arriba) */
+  protected readonly accountAmount = signal('');
+  private accountAmountTouched = false;
+  private readonly dayRate = signal<number | null>(null);
+  private readonly account = computed(
+    () => this.accounts().find((a) => a.id === this.accountId()) ?? null,
+  );
+  /** Moneda de la cuenta si es otra que la del grupo y el abono va con movimiento; si no, null */
+  protected readonly foreign = computed(() => {
+    const a = this.account();
+    return this.mode() === 'payment' && this.useAccount() && a && a.currency !== this.currency()
+      ? a.currency
+      : null;
+  });
+  private readonly accountValue = computed(() =>
+    parseAmount(this.accountAmount(), this.i18n.locale()),
+  );
 
   protected readonly debt = signal<Debt | null>(null);
   protected readonly mode = signal<'payment' | 'change'>('payment');
@@ -541,9 +583,43 @@ export class DebtEntryDialogComponent {
     const v = this.value();
     if (v === null || v <= 0) return false;
     if (this.mode() === 'payment' && this.useAccount())
-      return !!this.accountId() && !!this.categoryId();
+      return (
+        !!this.accountId() &&
+        !!this.categoryId() &&
+        (!this.foreign() || (this.accountValue() ?? 0) > 0)
+      );
     return true;
   });
+
+  constructor() {
+    // Tasa del día de la cuenta en otra moneda a la del grupo
+    effect(() => {
+      const cur = this.foreign();
+      const date = this.date();
+      if (!cur) return;
+      untracked(() => {
+        this.dayRate.set(null);
+        void this.rates.rate(cur, this.currency(), date).then((r) => {
+          if (this.foreign() === cur) this.dayRate.set(r?.rate ?? null);
+        });
+      });
+    });
+    // Lo que sale de la cuenta se sugiere con esa tasa mientras la persona no lo escriba
+    effect(() => {
+      const value = this.value();
+      const rate = this.dayRate();
+      if (!this.foreign() || !rate || value === null) return;
+      untracked(() => {
+        if (!this.accountAmountTouched)
+          this.accountAmount.set(amountForInput(Math.max(0.01, value / rate), this.i18n.locale()));
+      });
+    });
+  }
+
+  protected onAccountAmount(value: string): void {
+    this.accountAmountTouched = true;
+    this.accountAmount.set(value);
+  }
   protected readonly interestAmount = computed(() => {
     const d = this.debt();
     return d?.interest ? interestOf(d.balance, d.interest.rate) : 0;
@@ -557,6 +633,8 @@ export class DebtEntryDialogComponent {
     this.date.set(localToday());
     this.note.set('');
     this.useAccount.set(false);
+    this.accountAmount.set('');
+    this.accountAmountTouched = false;
     this.accountId.set(this.accounts()[0]?.id ?? '');
     this.categoryId.set(this.categories()[0]?.id ?? '');
     this.error.set(null);
@@ -593,6 +671,7 @@ export class DebtEntryDialogComponent {
         note: this.note().trim() || null,
         accountId: withAccount ? this.accountId() : null,
         categoryId: withAccount ? this.categoryId() : null,
+        ...(withAccount && this.foreign() ? { accountAmount: this.accountValue() } : {}),
       });
       this.close();
       this.saved.emit();
