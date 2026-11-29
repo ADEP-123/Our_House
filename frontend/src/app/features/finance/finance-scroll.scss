@@ -26,3 +26,8 @@
     padding-top: 6px;
   }
 }
+
+// La hoja es una grilla: sus partes no la ensanchan más allá de la página (la tabla se desplaza de lado)
+.sheet > * {
+  min-width: 0;
+}
