@@ -95,6 +95,12 @@ export class MovementsComponent {
   protected readonly pinned = signal(false);
   private readonly filtersEl = viewChild<ElementRef<HTMLElement>>('filtersEl');
   private readonly topEl = viewChild<ElementRef<HTMLElement>>('topEl');
+  private readonly tableWrap = viewChild<ElementRef<HTMLElement>>('tableWrap');
+  /**
+   * La tabla no cabe en la hoja (montos largos, como "-COP 5,090,839", en un computador angosto):
+   * se desplaza de lado dentro de la hoja en vez de salirse de los márgenes.
+   */
+  protected readonly wide = signal(false);
   protected readonly topHeight = signal(0);
 
   protected readonly filtered = computed(() =>
@@ -134,6 +140,28 @@ export class MovementsComponent {
         if (el) observer.observe(el);
       });
       inject(DestroyRef).onDestroy(() => observer.disconnect());
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      const check = () => {
+        const wrap = this.tableWrap()?.nativeElement;
+        const table = wrap?.querySelector('table');
+        if (wrap && table) this.wide.set(table.scrollWidth > wrap.clientWidth + 1);
+      };
+      const resize = new ResizeObserver(check);
+      effect(() => {
+        const wrap = this.tableWrap()?.nativeElement;
+        resize.disconnect();
+        if (!wrap) return;
+        resize.observe(wrap);
+        const table = wrap.querySelector('table');
+        if (table) resize.observe(table);
+      });
+      // Las filas cambian el ancho de la tabla
+      effect(() => {
+        this.movements();
+        untracked(() => requestAnimationFrame(check));
+      });
+      inject(DestroyRef).onDestroy(() => resize.disconnect());
     }
     // Al terminar de enviar los cambios hechos sin conexión, se trae la versión del servidor (con números)
     effect(() => {

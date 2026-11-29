@@ -21,6 +21,15 @@
     overflow: visible;
   }
 
+  // Si aun así no cabe, se desplaza de lado dentro de la hoja (los títulos ya no quedan fijos al bajar)
+  .table-wrap.wide {
+    overflow-x: auto;
+
+    thead th {
+      position: static;
+    }
+  }
+
   thead th {
     position: sticky;
     top: calc(var(--finance-head-h, 0px) + var(--finance-tabs-h, 64px) + var(--mov-top-h, 0px));
@@ -63,4 +72,23 @@
     box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
     cursor: pointer;
   }
+}
+
+// Computador: fecha, categoría y quién lo creó pueden ir en dos líneas si hace falta, para que la tabla
+// quepa en la hoja (la hoja tiene un ancho máximo; los montos largos como "-COP 5,090,839" no se parten)
+@media (min-width: 840px) {
+  .date-cell,
+  .cat,
+  .by {
+    white-space: normal;
+  }
+
+  .desc {
+    min-width: 140px;
+  }
+}
+
+// Grilla de la sección: la tabla no la ensancha (si no cabe, se desplaza de lado)
+.movements > * {
+  min-width: 0;
 }
