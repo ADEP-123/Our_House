@@ -67,6 +67,8 @@ export interface PaidLinkRow {
   movement_id: string | null;
   account_id: string | null;
   movement_amount: number | null;
+  /** Cuenta en otra moneda: tasa del movimiento a la moneda del grupo */
+  movement_rate: number | null;
   movement_deleted: boolean | null;
 }
 
@@ -214,7 +216,7 @@ export const listPaymentsRepository = {
   async links(listId: string, itemIds: string[] | null, conn: Db = db()): Promise<PaidLinkRow[]> {
     const { rows } = await conn.query<PaidLinkRow>(
       `SELECT x.payment_id, x.item_id, x.amount, p.movement_id, p.account_id,
-              m.amount AS movement_amount, m.deleted_at IS NOT NULL AS movement_deleted
+              m.amount AS movement_amount, m.rate AS movement_rate, m.deleted_at IS NOT NULL AS movement_deleted
          FROM list_payment_items x
          JOIN list_payments p ON p.id = x.payment_id
          JOIN list_items i ON i.id = x.item_id

@@ -108,7 +108,8 @@ export function toAccountView(
     groupCurrency: a.group_currency,
     /** Moneda elegida para la cuenta; null: sigue la del grupo */
     ownCurrency: a.own_currency,
-    currencyLocked: a.has_movements,
+    /** Con movimientos (aparte del saldo inicial): cambiar la moneda pide convertir o solo cambiarla */
+    hasMovements: a.has_movements,
     /** Unidades de la moneda del grupo por 1 de la cuenta, hoy (1 en la misma moneda; null sin el servicio de tasas) */
     rateToday,
     balance,
@@ -149,6 +150,8 @@ export interface AccountInput {
   creditLimit?: number | null;
   /** Moneda de la cuenta (ISO); null o la del grupo: usa la del grupo */
   currency?: string | null;
+  /** Al cambiar la moneda de una cuenta con movimientos: convertir los montos o solo cambiar la moneda */
+  currencyMode?: CurrencyMode;
   /** Tarjetas: día de pago de cada mes (1-31) y día de corte (opcional; necesita el día de pago) */
   paymentDay?: number | null;
   cutDay?: number | null;
@@ -220,7 +223,56 @@ async function view(id: string, userId: string) {
   return toAccountView(access.account, access, (await familySavings(access.account.family_id)).get(id), rates.get(rateKey(access.account)));
 }
 
+/** Cómo cambiar la moneda de una cuenta con movimientos: convertir los montos o solo cambiar la moneda */
+export type CurrencyMode = 'convert' | 'relabel';
+
+/**
+ * Cambio de moneda: sin movimientos (aparte del saldo inicial) solo cambian las tasas; con movimientos hay que
+ * elegir el modo (ACCOUNT_CURRENCY_MODE_REQUIRED). Las tasas se traen antes de abrir la transacción.
+ */
+async function currencyChangePlan(account: AccountViewRow, input: AccountInput) {
+  const group = account.group_currency;
+  const to = input.currency && input.currency !== group ? input.currency : group;
+  if (to === account.currency) return null;
+  const hasMovements = await accountsRepository.hasMovements(account.id);
+  if (hasMovements && !input.currencyMode) throw conflict('ACCOUNT_CURRENCY_MODE_REQUIRED');
+  const mode: CurrencyMode = hasMovements ? input.currencyMode! : 'relabel';
+  let factor: number | null = null;
+  if (mode === 'convert') {
+    factor = await ratesService.rate(account.currency, to);
+    if (!factor) throw badRequest('RATE_UNAVAILABLE');
+  }
+  const todayRate = to === group ? null : await ratesService.rate(to, group);
+  return { mode, from: account.currency, to, group, factor, todayRate };
+}
+
 export const accountsService = {
+  /** Vista previa de cambiar la moneda: tasa de hoy, saldo convertido y qué más cambia (para confirmar) */
+  async currencyPreview(id: string, userId: string, to: string) {
+    const current = await getAccountAccess(id, userId);
+    requireAdmin(current);
+    const a = current.account;
+    const rate = to === a.currency ? 1 : await ratesService.rate(a.currency, to);
+    const counts = await accountsRepository.currencyCounts(id);
+    const saved = (await familySavings(a.family_id)).get(id)?.total ?? 0;
+    const conv = (n: number) => (rate ? Math.round(n * rate * 100) / 100 : null);
+    return {
+      from: a.currency,
+      to,
+      groupCurrency: a.group_currency,
+      /** Unidades de la moneda nueva por 1 de la actual, hoy (null sin servicio: no se puede convertir) */
+      rate,
+      hasMovements: a.has_movements,
+      balance: Math.round(a.balance * 100) / 100,
+      convertedBalance: conv(a.balance),
+      saved,
+      convertedSaved: conv(saved),
+      creditLimit: a.credit_limit,
+      convertedCreditLimit: a.credit_limit === null ? null : conv(a.credit_limit),
+      ...counts,
+    };
+  },
+
   async listForFamily(familyId: string, userId: string, archived: boolean) {
     const role = await requireMember(familyId, userId);
     const rows = await accountsRepository.listForFamily(familyId, userId, archived);
@@ -265,16 +317,18 @@ export const accountsService = {
     if (current.account.archived_at) throw forbidden('ACCOUNT_ARCHIVED');
     // Sin moneda en el cuerpo se conserva la que tiene
     if (input.currency === undefined) input = { ...input, currency: current.account.own_currency };
+    const change = await currencyChangePlan(current.account, input);
     await withTransaction(async (conn) => {
       const { fields, access } = await prepare(current.account.family_id, current.account.owner_id, input, id, conn);
-      // La moneda solo se cambia mientras la cuenta no tenga movimientos (aparte del saldo inicial)
-      if (fields.currency !== current.account.own_currency) {
-        if (await accountsRepository.hasMovements(id, conn)) throw conflict('ACCOUNT_CURRENCY_LOCKED');
-        await accountsRepository.clearRates(id, conn);
-      }
       await accountsRepository.update(id, fields, conn);
       await accountsRepository.setAccess(id, access, conn);
+      // Los montos del formulario (saldo inicial, cupo, aviso) están en la moneda de antes: se convierten con todo lo demás
       await saveOpening(id, input.opening, userId, conn);
+      if (change?.mode === 'convert') {
+        await accountsRepository.convertCurrency(id, change.factor!, change.from === change.group, change.to === change.group, conn);
+      } else if (change) {
+        await accountsRepository.relabelCurrency(id, change.to === change.group, change.todayRate, conn);
+      }
     });
     await ratesService.ensure({ accountIds: [id] });
     cardPaymentsService.afterChange([id]);

@@ -10,6 +10,7 @@ import { savingsRepository, type AllocationRow, type SavingsProjectRow } from '.
 import { usersRepository } from '../repositories/users.repository.js';
 import { computeAccess, getAccountAccess } from './accounts.service.js';
 import { financeAlerts } from './finance-alerts.service.js';
+import { ratesService } from './rates.service.js';
 import { requireMember } from './families.service.js';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -44,9 +45,22 @@ export async function allocationOf(familyId: string, projectId: string, accountI
   return (await savingsRepository.allocations(familyId)).find((a) => a.project_id === projectId && a.account_id === accountId)?.amount ?? 0;
 }
 
-function viewProject(p: SavingsProjectRow, allocations: AllocationRow[], accounts: Map<string, AccountViewRow>, visible: Set<string>, userId: string, role: FamilyRole) {
+/**
+ * Moneda por cuenta: lo apartado está en la moneda de cada cuenta; el avance del proyecto (meta en la del grupo)
+ * lo suma con la tasa de hoy.
+ */
+function viewProject(
+  p: SavingsProjectRow,
+  allocations: AllocationRow[],
+  accounts: Map<string, AccountViewRow>,
+  visible: Set<string>,
+  userId: string,
+  role: FamilyRole,
+  toGroup: (a: AllocationRow) => number,
+  groupCurrency: string,
+) {
   const own = allocations.filter((a) => a.project_id === p.id);
-  const hidden = r2(own.filter((a) => !visible.has(a.account_id)).reduce((s, a) => s + a.amount, 0));
+  const hidden = r2(own.filter((a) => !visible.has(a.account_id)).reduce((s, a) => s + a.amount * toGroup(a), 0));
   return {
     id: p.id,
     name: p.name,
@@ -56,14 +70,21 @@ function viewProject(p: SavingsProjectRow, allocations: AllocationRow[], account
     closedAt: p.closed_at,
     createdBy: p.created_by ? { id: p.created_by, nickname: p.created_by_nickname } : null,
     canManage: role === 'leader' || p.created_by === userId,
-    saved: r2(own.reduce((s, a) => s + a.amount, 0)),
+    saved: r2(own.reduce((s, a) => s + a.amount * toGroup(a), 0)),
     spent: r2(p.spent),
     // Lo apartado en cuentas que la persona no ve se muestra junto, sin decir dónde
     accounts: [
       ...own
         .filter((a) => visible.has(a.account_id))
-        .map((a) => ({ accountId: a.account_id, name: accounts.get(a.account_id)?.name ?? '', amount: r2(a.amount) })),
-      ...(hidden > 0 ? [{ accountId: null, name: null, amount: hidden }] : []),
+        .map((a) => ({
+          accountId: a.account_id,
+          name: accounts.get(a.account_id)?.name ?? '',
+          amount: r2(a.amount),
+          currency: a.currency,
+          groupAmount: r2(a.amount * toGroup(a)),
+        })),
+      // Lo de cuentas que no ve, ya en la moneda del grupo
+      ...(hidden > 0 ? [{ accountId: null, name: null, amount: hidden, currency: groupCurrency, groupAmount: hidden }] : []),
     ],
   };
 }
@@ -82,15 +103,26 @@ export const savingsService = {
     const visible = new Set(all.filter((a) => access.get(a.id)!.canView).map((a) => a.id));
     const byId = new Map(all.map((a) => [a.id, a]));
     const saved = savingsByAccount(allocations, projects);
+    const toGroup = await ratesService.todayConverter([...allocations, ...all]);
     return {
       currency: family?.currency ?? 'USD',
-      projects: projects.map((p) => viewProject(p, allocations, byId, visible, userId, role)),
+      projects: projects.map((p) => viewProject(p, allocations, byId, visible, userId, role, toGroup, family?.currency ?? 'USD')),
+      // Saldo, ahorro y disponible en la moneda de cada cuenta
       accounts: all
-        // El ahorro va en la moneda del grupo: solo cuentas de esa moneda
-        .filter((a) => visible.has(a.id) && !a.archived_at && a.kind !== 'credit' && a.currency === a.group_currency)
+        .filter((a) => visible.has(a.id) && !a.archived_at && a.kind !== 'credit')
         .map((a) => {
           const s = saved.get(a.id)?.total ?? 0;
-          return { id: a.id, name: a.name, kind: a.kind, balance: r2(a.balance), saved: s, available: r2(a.balance - s), canEdit: access.get(a.id)!.canEdit };
+          return {
+            id: a.id,
+            name: a.name,
+            kind: a.kind,
+            currency: a.currency,
+            rateToday: toGroup(a),
+            balance: r2(a.balance),
+            saved: s,
+            available: r2(a.balance - s),
+            canEdit: access.get(a.id)!.canEdit,
+          };
         }),
     };
   },
@@ -151,7 +183,6 @@ export const savingsService = {
     const account = await getAccountAccess(input.accountId, userId);
     if (account.account.family_id !== project.family_id) throw badRequest('SAVINGS_ACCOUNT_INVALID');
     if (account.account.kind === 'credit') throw badRequest('SAVINGS_CREDIT_ACCOUNT');
-    if (account.account.currency !== account.account.group_currency) throw badRequest('ACCOUNT_OTHER_CURRENCY');
     if (!account.canEdit) throw forbidden(account.account.archived_at ? 'ACCOUNT_ARCHIVED' : 'ACCOUNT_READ_ONLY');
 
     const allocations = await savingsRepository.allocations(project.family_id);
@@ -173,9 +204,12 @@ export const savingsService = {
     const { project, role } = await projectAccess(id, userId);
     const all = await familyAccounts(project.family_id, userId);
     const visible = new Map(all.filter((a) => computeAccess(a, role, userId).canView).map((a) => [a.id, a.name]));
+    const currencies = new Map(all.map((a) => [a.id, a.currency]));
     return (await savingsRepository.history(id)).map((h) => ({
       kind: h.kind,
+      // En la moneda de la cuenta
       amount: r2(h.amount),
+      currency: currencies.get(h.account_id) ?? null,
       account: visible.has(h.account_id) ? { id: h.account_id, name: visible.get(h.account_id)! } : null,
       actor: h.actor_id ? { id: h.actor_id, nickname: h.actor_nickname } : null,
       description: visible.has(h.account_id) ? h.description : null,

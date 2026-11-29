@@ -9,6 +9,7 @@ import { listsRepository } from '../repositories/lists.repository.js';
 import { movementsRepository } from '../repositories/movements.repository.js';
 import { usersRepository } from '../repositories/users.repository.js';
 import { computeAccess, getAccountAccess } from './accounts.service.js';
+import { ratesService } from './rates.service.js';
 import { seedIfNeeded } from './categories.service.js';
 import { financeAlerts } from './finance-alerts.service.js';
 import { itemsService } from './items.service.js';
@@ -46,6 +47,8 @@ export interface RegisterInput {
   extras?: { label: string; amount: number }[];
   /** Total real del recibo; la diferencia con lo sumado queda como adicional */
   total?: number | null;
+  /** Cuenta en otra moneda: lo que salió de la cuenta en su moneda (si falta, el total con la tasa del día) */
+  accountAmount?: number | null;
 }
 
 /**
@@ -66,8 +69,7 @@ export const listPaymentsService = {
       accountsRepository.listForFamily(familyId, userId, false),
       categoriesRepository.listForFamily(familyId),
     ]);
-    // Los precios de las listas están en la moneda del grupo: se registra en cuentas de esa moneda
-    const editable = accounts.filter((a) => computeAccess(a, access.role, userId).canEdit && a.currency === a.group_currency);
+    const editable = accounts.filter((a) => computeAccess(a, access.role, userId).canEdit);
     const visible = new Set(accounts.filter((a) => computeAccess(a, access.role, userId).canView).map((a) => a.id));
     const [links, unpriced, toBuy, otherLists] = await Promise.all([
       listPaymentsRepository.links(listId, null),
@@ -90,7 +92,8 @@ export const listPaymentsService = {
       otherLists: otherLists.filter((l) => l.id !== listId),
       accountId: editable.some((a) => a.id === settings.payment_account_id) ? settings.payment_account_id : null,
       categoryId: settings.payment_category_id,
-      accounts: editable.map((a) => ({ id: a.id, name: a.name, kind: a.kind })),
+      // Moneda por cuenta: los precios están en la moneda del grupo; en una cuenta en otra moneda se paga su equivalente
+      accounts: editable.map((a) => ({ id: a.id, name: a.name, kind: a.kind, currency: a.currency, groupCurrency: a.group_currency })),
       categories: categories.filter((c) => !c.disabled_at).map((c) => ({ id: c.id, name: c.name, icon: c.icon })),
       /** Artículos que están en un pago con movimiento (desmarcarlos lo descuenta) */
       paidItems: [...new Set(links.filter((l) => l.movement_id && !l.movement_deleted && l.amount > 0).map((l) => l.item_id))],
@@ -120,7 +123,6 @@ export const listPaymentsService = {
       account = await getAccountAccess(input.accountId, userId);
       if (account.account.family_id !== access.list.family_id) throw badRequest('PAYMENT_ACCOUNT_INVALID');
       if (!account.canEdit) throw forbidden(account.account.archived_at ? 'ACCOUNT_ARCHIVED' : 'ACCOUNT_READ_ONLY');
-      if (account.account.currency !== account.account.group_currency) throw badRequest('ACCOUNT_OTHER_CURRENCY');
       categoryId = input.categoryId ?? (await listPaymentsRepository.settings(listId)).payment_category_id;
       if (!categoryId) throw badRequest('CATEGORY_REQUIRED');
       const category = await categoriesRepository.find(categoryId);
@@ -131,6 +133,11 @@ export const listPaymentsService = {
     const date = input.date ?? todayIn(user?.timezone ?? 'UTC');
     const movementId = account ? randomUUID() : null;
     const locale = user?.locale ?? 'es';
+    // Cuenta en otra moneda: la tasa del día se trae antes (el total se calcula con las listas bloqueadas)
+    const foreign = !!account && account.account.currency !== account.account.group_currency;
+    const dayRate =
+      foreign && !input.accountAmount ? await ratesService.rate(account!.account.currency, account!.account.group_currency, date) : null;
+    if (foreign && !input.accountAmount && !dayRate) throw badRequest('RATE_UNAVAILABLE');
 
     // Artículos elegidos: se revisan todos antes de tocar nada; los sin precio o por comprar se marcan después
     const chosen = input.items ? await prepareItems(access, input.items, userId) : null;
@@ -159,13 +166,16 @@ export const listPaymentsService = {
       let number: number | null = null;
       if (account && movementId) {
         number = await accountsRepository.nextNumber(account.account.id, conn);
+        // En otra moneda: lo que salió de la cuenta y la tasa que deja el equivalente igual al total del pago
+        const paid = foreign ? (input.accountAmount ?? Math.max(0.01, r2(total / dayRate!))) : total;
         await movementsRepository.create(
           {
             id: movementId,
             accountId: account.account.id,
             number,
             kind: 'out',
-            amount: total,
+            amount: paid,
+            ...(foreign ? { rate: Math.round((total / paid) * 1e10) / 1e10, rateStatus: 'manual' as const } : {}),
             date,
             description: description(listNames, items.length, extras.filter((e) => !e.difference), locale),
             categoryId,
@@ -197,7 +207,7 @@ export const listPaymentsService = {
     if (!links.length) return { updated: 0, deleted: 0 };
     const byPayment = new Map<string, PendingLinks>();
     for (const l of links) {
-      const entry = byPayment.get(l.payment_id) ?? { items: [], amount: 0, movementId: l.movement_id, movementAmount: l.movement_amount, movementDeleted: !!l.movement_deleted, accountId: l.account_id };
+      const entry = byPayment.get(l.payment_id) ?? { items: [], amount: 0, movementId: l.movement_id, movementAmount: l.movement_amount, movementRate: l.movement_rate, movementDeleted: !!l.movement_deleted, accountId: l.account_id };
       entry.items.push(l.item_id);
       entry.amount = r2(entry.amount + l.amount);
       byPayment.set(l.payment_id, entry);
@@ -209,7 +219,8 @@ export const listPaymentsService = {
       for (const [paymentId, p] of byPayment) {
         await listPaymentsRepository.removeItems(paymentId, p.items, p.amount, conn);
         if (!p.movementId || p.movementDeleted || p.movementAmount === null) continue;
-        const next = r2(p.movementAmount - p.amount);
+        // Cuenta en otra moneda: lo que se descuenta va en su moneda, con la tasa del movimiento
+        const next = r2(p.movementAmount - (p.movementRate ? p.amount / p.movementRate : p.amount));
         if (p.accountId) accounts.add(p.accountId);
         if (next <= 0) {
           await movementsRepository.setDeleted(p.movementId, true, userId, conn);
@@ -280,6 +291,7 @@ interface PendingLinks {
   amount: number;
   movementId: string | null;
   movementAmount: number | null;
+  movementRate: number | null;
   movementDeleted: boolean;
   accountId: string | null;
 }

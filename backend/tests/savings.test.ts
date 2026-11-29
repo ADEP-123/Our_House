@@ -103,7 +103,7 @@ describe('ahorros y presupuesto', () => {
     const secreta = await createAccount(users.ana!, familyId, { name: 'Secreta', prefix: 'S', viewMode: 'private', opening: { amount: 100, date: '2026-01-01' } });
     await move(users.ana!, viaje, secreta.id, 'set_aside', 60).expect(200);
     const project = (await users.beto!.agent.get(`/api/families/${familyId}/savings`)).body.projects[0];
-    expect(project.accounts).toEqual([{ accountId: null, name: null, amount: 60 }]);
+    expect(project.accounts).toEqual([{ accountId: null, name: null, amount: 60, currency: 'USD', groupAmount: 60 }]);
     expect((await move(users.beto!, viaje, secreta.id, 'set_aside', 1).expect(404)).body.error).toBe('ACCOUNT_NOT_FOUND');
   });
 

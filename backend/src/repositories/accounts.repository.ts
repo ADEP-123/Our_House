@@ -171,15 +171,69 @@ export const accountsRepository = {
     );
   },
 
-  /** ¿Tiene movimientos además del saldo inicial (también borrados)? Entonces su moneda ya no se cambia */
+  /** ¿Tiene movimientos además del saldo inicial (también borrados)? Entonces cambiar su moneda pide convertir o no */
   async hasMovements(accountId: string, conn: Db = db()): Promise<boolean> {
     const { rowCount } = await conn.query("SELECT 1 FROM account_movements WHERE account_id = $1 AND kind <> 'opening' LIMIT 1", [accountId]);
     return !!rowCount;
   },
 
-  /** La cuenta pasó a la moneda del grupo: sus movimientos ya no llevan tasa */
-  clearRates: (accountId: string, conn: Db) =>
-    conn.query('UPDATE account_movements SET rate = NULL, rate_status = NULL, rate_at = NULL WHERE account_id = $1', [accountId]),
+  /** Lo que cambia al pasar la cuenta a otra moneda: movimientos, programados y ahorro apartado */
+  async currencyCounts(accountId: string, conn: Db = db()) {
+    const { rows } = await conn.query<{ movements: number; scheduled: number; savings: number }>(
+      `SELECT (SELECT count(*)::int FROM account_movements WHERE account_id = $1 AND deleted_at IS NULL) AS movements,
+              (SELECT count(*)::int FROM scheduled_movements WHERE account_id = $1 AND ended_at IS NULL) AS scheduled,
+              (SELECT count(*)::int FROM savings_entries WHERE account_id = $1) AS savings`,
+      [accountId],
+    );
+    return rows[0]!;
+  },
+
+  /**
+   * Cambiar la moneda convirtiendo los montos con un factor (tasa de hoy de la moneda vieja a la nueva):
+   * movimientos (también borrados, por si se restauran), ahorro apartado, programados de la cuenta, cupo y aviso
+   * de disponible bajo. Un monto que se haría 0 queda en 0,01. Cada movimiento conserva su equivalente en la
+   * moneda del grupo (su tasa nueva es equivalente / monto nuevo); sin equivalente queda pendiente. Si la moneda
+   * nueva es la del grupo, ya no llevan tasa.
+   * @param oldIsGroup la moneda vieja era la del grupo (el equivalente es el monto)
+   */
+  async convertCurrency(accountId: string, factor: number, oldIsGroup: boolean, newIsGroup: boolean, conn: Db): Promise<void> {
+    const converted = (col: string) => `CASE WHEN round(${col} * $2, 2) = 0 THEN sign(${col}) * 0.01 ELSE round(${col} * $2, 2) END`;
+    await conn.query(
+      `WITH x AS (
+         SELECT id, rate_status, CASE WHEN $3 THEN amount ELSE group_amount END AS g, ${converted('amount')} AS na
+           FROM account_movements WHERE account_id = $1)
+       UPDATE account_movements m
+          SET amount = x.na,
+              rate = CASE WHEN $4 OR x.g IS NULL OR x.g = 0 THEN NULL ELSE round(x.g / x.na, 10) END,
+              rate_status = CASE WHEN $4 THEN NULL WHEN x.g IS NULL OR x.g = 0 THEN 'pending'
+                                 WHEN x.rate_status = 'manual' THEN 'manual' ELSE 'auto' END,
+              rate_at = CASE WHEN $4 THEN NULL ELSE m.rate_at END
+         FROM x WHERE m.id = x.id`,
+      [accountId, factor, oldIsGroup, newIsGroup],
+    );
+    await conn.query(`UPDATE savings_entries SET amount = ${converted('amount')} WHERE account_id = $1`, [accountId, factor]);
+    await conn.query(`UPDATE scheduled_movements SET amount = ${converted('amount')}, updated_at = now() WHERE account_id = $1`, [accountId, factor]);
+    await conn.query(
+      `UPDATE accounts SET credit_limit = round(credit_limit * $2, 2), low_balance_threshold = round(low_balance_threshold * $2, 2),
+              updated_at = now() WHERE id = $1`,
+      [accountId, factor],
+    );
+  },
+
+  /**
+   * Cambiar la moneda sin convertir (los montos ya estaban en la moneda nueva): solo cambian las tasas.
+   * En la moneda del grupo no llevan; en otra, quedan con la tasa de hoy pendientes de la de su día
+   * (la trae el envío de cada hora; mientras tanto el equivalente es aproximado).
+   */
+  relabelCurrency: (accountId: string, newIsGroup: boolean, todayRate: number | null, conn: Db) =>
+    conn.query(
+      `UPDATE account_movements
+          SET rate = CASE WHEN $2 THEN NULL ELSE $3::numeric END,
+              rate_status = CASE WHEN $2 THEN NULL ELSE 'pending' END,
+              rate_at = CASE WHEN $2 THEN NULL ELSE now() END
+        WHERE account_id = $1`,
+      [accountId, newIsGroup, todayRate],
+    ),
 
   removeOpening: (accountId: string, conn: Db) =>
     conn.query("DELETE FROM account_movements WHERE account_id = $1 AND kind = 'opening'", [accountId]),

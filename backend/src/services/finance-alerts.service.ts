@@ -4,6 +4,7 @@ import { runInBackground } from '../lib/background.js';
 import { emailTemplates, type Locale } from '../lib/email-templates.js';
 import { mailer } from '../lib/mailer.js';
 import { todayIn } from '../lib/recurrence.js';
+import { ratesService } from './rates.service.js';
 import { savingsRepository } from '../repositories/savings.repository.js';
 import { cardPaymentsService } from './card-payments.service.js';
 
@@ -115,7 +116,10 @@ async function checkBudgets(familyId: string, actorId: string): Promise<void> {
 async function checkGoal(projectId: string, actorId: string): Promise<void> {
   const project = await savingsRepository.find(projectId);
   if (!project?.goal || project.closed_at || project.goal_notified_at) return;
-  const saved = (await savingsRepository.allocations(project.family_id)).filter((x) => x.project_id === projectId).reduce((s, x) => s + x.amount, 0);
+  // Moneda por cuenta: lo apartado en cada cuenta, en la moneda del grupo con la tasa de hoy
+  const own = (await savingsRepository.allocations(project.family_id)).filter((x) => x.project_id === projectId);
+  const toGroup = await ratesService.todayConverter(own);
+  const saved = Math.round(own.reduce((s, x) => s + x.amount * toGroup(x), 0) * 100) / 100;
   if (saved < project.goal) return;
   if (!(await savingsRepository.markGoalNotified(projectId))) return;
   const family = await familyInfo(project.family_id);

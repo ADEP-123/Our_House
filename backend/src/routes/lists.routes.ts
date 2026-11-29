@@ -194,6 +194,7 @@ list.post(
         .max(10)
         .optional(),
       total: z.number('AMOUNT_INVALID').positive('AMOUNT_INVALID').max(10_000_000, 'AMOUNT_INVALID').nullable().optional(),
+      accountAmount: z.number('AMOUNT_INVALID').positive('AMOUNT_INVALID').max(10_000_000, 'AMOUNT_INVALID').nullable().optional(),
     }),
   ),
   itemsController.registerPayment,

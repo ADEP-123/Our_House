@@ -19,7 +19,11 @@ export interface SavingsProjectRow {
 export interface AllocationRow {
   project_id: string;
   account_id: string;
+  /** En la moneda de la cuenta */
   amount: number;
+  /** Moneda de la cuenta y la del grupo (moneda por cuenta: el avance del proyecto se convierte con la tasa de hoy) */
+  currency: string;
+  group_currency: string;
 }
 
 export interface SavingsHistoryRow {
@@ -45,7 +49,7 @@ export interface BudgetRow {
 
 const PROJECT_SELECT = `
   SELECT p.*, u.nickname AS created_by_nickname,
-         COALESCE((SELECT sum(m.amount) FROM account_movements m WHERE m.savings_project_id = p.id AND m.deleted_at IS NULL), 0) AS spent
+         COALESCE((SELECT sum(COALESCE(m.group_amount, m.amount)) FROM account_movements m WHERE m.savings_project_id = p.id AND m.deleted_at IS NULL), 0) AS spent
     FROM savings_projects p LEFT JOIN users u ON u.id = p.created_by`;
 
 /**
@@ -53,7 +57,8 @@ const PROJECT_SELECT = `
  * $1 = grupo
  */
 const ALLOCATIONS = `
-  SELECT x.project_id, x.account_id, GREATEST(0, sum(x.amount)) AS amount
+  SELECT x.project_id, x.account_id, GREATEST(0, sum(x.amount)) AS amount,
+         COALESCE(a.currency, f.currency) AS currency, f.currency AS group_currency
     FROM (
       SELECT e.project_id, e.account_id, CASE WHEN e.kind = 'set_aside' THEN e.amount ELSE -e.amount END AS amount
         FROM savings_entries e
@@ -63,8 +68,10 @@ const ALLOCATIONS = `
        WHERE m.savings_project_id IS NOT NULL AND m.deleted_at IS NULL
     ) x
     JOIN savings_projects p ON p.id = x.project_id
+    JOIN accounts a ON a.id = x.account_id
+    JOIN families f ON f.id = a.family_id
    WHERE p.family_id = $1 AND p.closed_at IS NULL
-   GROUP BY x.project_id, x.account_id
+   GROUP BY x.project_id, x.account_id, a.currency, f.currency
   HAVING sum(x.amount) > 0`;
 
 export const savingsRepository = {

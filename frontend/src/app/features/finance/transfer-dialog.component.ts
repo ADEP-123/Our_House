@@ -277,7 +277,7 @@ export class TransferDialogComponent {
     const rate = direct ? toAmount / amount : amount / toAmount;
     return this.i18n.t('finance.currency.transferRate', {
       from: direct ? from.currency : to.currency,
-      rate: rate.toLocaleString(this.i18n.locale(), { maximumFractionDigits: 4 }),
+      rate: rate.toLocaleString(this.i18n.locale(), { maximumSignificantDigits: 6 }),
       to: direct ? to.currency : from.currency,
     });
   });

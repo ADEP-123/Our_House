@@ -32,7 +32,8 @@ export interface ListPaymentsData {
   /** Última cuenta usada en la lista (si la persona todavía puede registrar en ella) */
   accountId: string | null;
   categoryId: string | null;
-  accounts: { id: string; name: string; kind: string }[];
+  /** Moneda por cuenta: en una cuenta en otra moneda se escribe lo que salió de ella */
+  accounts: { id: string; name: string; kind: string; currency?: string; groupCurrency?: string }[];
   categories: { id: string; name: string; icon: string }[];
   /** Artículos que están en un pago con movimiento: desmarcarlos lo descuenta */
   paidItems: string[];
@@ -50,6 +51,8 @@ export interface RegisterPaymentInput {
   extras?: { label: string; amount: number }[];
   /** Total del recibo (la diferencia queda como adicional) */
   total?: number | null;
+  /** Cuenta en otra moneda: lo que salió de la cuenta en su moneda */
+  accountAmount?: number | null;
 }
 
 /**

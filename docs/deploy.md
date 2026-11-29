@@ -291,7 +291,7 @@ Cómo funciona: cada tarea con fecha aparece en el calendario "Our House" de su 
 
 ### 16.4 Moneda por cuenta
 
-- **Moneda de la cuenta:** se elige al crearla (empieza en la del grupo). Solo se puede cambiar mientras la cuenta no tenga movimientos, aparte del saldo inicial.
+- **Moneda de la cuenta:** se elige al crearla (empieza en la del grupo) y se puede cambiar después (sección 16.5).
 - **Cada movimiento guarda:**
   - el monto en la moneda de la cuenta;
   - la tasa a la moneda del grupo;
@@ -308,7 +308,7 @@ Cómo funciona: cada tarea con fecha aparece en el calendario "Our House" de su 
 - **Si no hay tasa** (sin conexión o el servicio no responde):
   - El dispositivo usa la última tasa guardada y la marca "⏳ Tasa sin confirmar", con la fecha y hora en que se obtuvo.
   - Si el servidor tampoco la consigue, el movimiento queda pendiente, sin equivalente.
-  - El envío de cada hora (sección 7.1) trae la tasa de ese día para todo lo pendiente.
+  - El envío de cada hora (sección 7.1) trae la tasa de ese día para lo pendiente: una consulta por moneda y día, hasta 30 días distintos por envío (lo demás queda para el siguiente), y para en cuanto el servicio no responde.
   - Si el workflow **Recordatorios** no está configurado, cada movimiento se confirma la próxima vez que alguien lo edite, o todos los de la cuenta al guardar la cuenta.
 - **Dónde se ve:**
   - Las pestañas llevan el código de la moneda.
@@ -319,7 +319,8 @@ Cómo funciona: cada tarea con fecha aparece en el calendario "Our House" de su 
   - Resumen: ingresos y gastos con la tasa de cada movimiento; saldos y deuda con la tasa de hoy.
   - Deudas: una tarjeta en otra moneda se muestra en su moneda y suma convertida con la tasa de hoy.
   - Presupuestos: suman el equivalente de cada gasto.
-  - Ahorros, abonos de deudas y pagos de listas solo usan cuentas en la moneda del grupo.
+  - Ahorros: lo apartado en una cuenta en otra moneda queda en su moneda (su disponible lo resta en esa moneda), y el proyecto lo suma con la tasa de hoy. Lo gastado del ahorro suma el equivalente de cada gasto.
+  - Abonos de deudas y "Registrar pago" de las listas desde una cuenta en otra moneda: la deuda o la lista reciben el monto en la moneda del grupo, y se escribe lo que salió de la cuenta (se sugiere con la tasa del día). El movimiento guarda la tasa que deja su equivalente igual al abono o al pago. Al desmarcar un artículo pagado, se descuenta del movimiento en la moneda de la cuenta.
 - **Correos y avisos** de una cuenta en otra moneda (pago de la tarjeta, disponible bajo, programados): van en la moneda de la cuenta.
 - **Cambiar la moneda del grupo:** la página del grupo avisa antes de guardar. Al guardar:
   - las cuentas sin moneda propia pasan a la nueva moneda (no se convierten sus montos, como antes);
@@ -332,6 +333,16 @@ Cómo funciona: cada tarea con fecha aparece en el calendario "Our House" de su 
   - Una transferencia entre monedas distintas no se importa (lleva dos montos): se registra en la app.
   - Los archivos de antes se siguen importando igual.
 - **Tutorial de Finanzas:** las cuentas de práctica van en la moneda del grupo.
+
+### 16.5 Cambiar la moneda de una cuenta
+
+- **Sin movimientos** (aparte del saldo inicial): se cambia al guardar la cuenta, y las tasas se vuelven a traer.
+- **Con movimientos:** al guardar se abre una ventana con el antes y el después, y se elige una de dos opciones:
+  - **Convertir los montos con la tasa de hoy.** Se convierten todos los movimientos (también los borrados, por si se restauran), el saldo inicial, lo apartado para ahorros, los programados de la cuenta, el cupo y el aviso de disponible bajo. Cada movimiento conserva su equivalente en la moneda del grupo, así que el Resumen de meses pasados no cambia. Si la moneda nueva es la del grupo, los movimientos quedan con el monto convertido y dejan de llevar tasa. Un monto que se haría 0 queda en 0,01.
+  - **Solo cambiar la moneda**, para cuando la cuenta se creó en la moneda equivocada y los montos ya estaban en la nueva. Los montos quedan iguales. Cada movimiento queda con la tasa de hoy marcada pendiente, y la de su día llega con el envío de cada hora (sección 7.1).
+- Hace falta conexión: la ventana pide la tasa de hoy (`GET /api/accounts/:id/currency-change?to=USD`). Sin tasa solo se puede elegir "Solo cambiar la moneda".
+- La API exige elegir: `PUT /api/accounts/:id` con otra moneda en una cuenta con movimientos y sin `currencyMode` (`convert` o `relabel`) responde 409 `ACCOUNT_CURRENCY_MODE_REQUIRED`.
+- Los movimientos no registran el cambio en su historial, uno por uno.
 - **Pruebas:** las del backend simulan el servicio de tasas (`backend/tests/currency.test.ts`), así que no necesitan internet. En desarrollo local se puede apuntar `RATES_URLS` a un servicio falso.
 
 ## Desarrollo local

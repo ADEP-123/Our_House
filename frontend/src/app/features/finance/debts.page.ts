@@ -147,10 +147,8 @@ export class DebtsPage implements OnInit {
       (detail?.members ?? []).map((m) => ({ userId: m.userId, nickname: m.nickname })),
     );
     this.accounts.set(
-      // Los abonos van en la moneda del grupo: solo cuentas de esa moneda
-      (accounts?.accounts ?? []).filter(
-        (a) => a.permissions.canEdit && !a.archivedAt && a.currency === a.groupCurrency,
-      ),
+      // Una cuenta en otra moneda abona su equivalente (se escribe lo que sale de la cuenta)
+      (accounts?.accounts ?? []).filter((a) => a.permissions.canEdit && !a.archivedAt),
     );
     // Una categoría de deudas o préstamos primero, si existe
     const usable = (categories?.categories ?? []).filter((c) => !c.disabled);
