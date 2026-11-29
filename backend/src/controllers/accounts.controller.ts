@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { badRequest } from '../lib/http-error.js';
 import { currentUserId } from '../middlewares/auth.js';
 import { accountsService } from '../services/accounts.service.js';
 
@@ -16,6 +17,13 @@ export const accountsController = {
 
   async detail(req: Request, res: Response): Promise<void> {
     res.json({ account: await accountsService.detail(accountId(req), currentUserId(req), req.query.supervision === 'true') });
+  },
+
+  /** Vista previa de cambiar la moneda: ?to=USD */
+  async currencyPreview(req: Request, res: Response): Promise<void> {
+    const to = String(req.query.to ?? '');
+    if (!/^[A-Z]{3}$/.test(to)) throw badRequest('CURRENCY_INVALID');
+    res.json(await accountsService.currencyPreview(accountId(req), currentUserId(req), to));
   },
 
   async update(req: Request, res: Response): Promise<void> {
