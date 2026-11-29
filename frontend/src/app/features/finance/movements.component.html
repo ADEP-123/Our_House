@@ -176,7 +176,7 @@
 
   @if (movements(); as all) {
     @if (rows().length) {
-      <div class="table-wrap" data-tour="movements-table">
+      <div class="table-wrap" #tableWrap [class.wide]="wide()" data-tour="movements-table">
         <table>
           <thead>
             <tr>
