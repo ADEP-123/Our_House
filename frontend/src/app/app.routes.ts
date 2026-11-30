@@ -90,6 +90,14 @@ export const routes: Routes = [
         loadComponent: () => import('./features/finance/account-edit.page').then((m) => m.AccountEditPage),
       },
       {
+        path: 'bienestar',
+        loadComponent: () => import('./features/wellness/wellness.page').then((m) => m.WellnessPage),
+      },
+      {
+        path: 'bienestar/perfil',
+        loadComponent: () => import('./features/wellness/profile-edit.page').then((m) => m.ProfileEditPage),
+      },
+      {
         path: 'familias',
         loadComponent: () => import('./features/families/families.page').then((m) => m.FamiliesPage),
       },
