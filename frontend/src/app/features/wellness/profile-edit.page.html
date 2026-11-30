@@ -1,0 +1,474 @@
+<a class="back" routerLink="/bienestar">← {{ 'wellness.form.back' | t }}</a>
+
+<div class="page">
+  <header class="head">
+    <h1>{{ (creating() ? 'wellness.form.createTitle' : 'wellness.form.editTitle') | t }}</h1>
+    <p class="oh-muted">{{ 'wellness.form.intro' | t }}</p>
+  </header>
+
+  @if (loadError(); as e) {
+    <p class="oh-alert is-error" role="alert">{{ e }}</p>
+  } @else if (!me()) {
+    <p class="oh-muted" role="status">{{ 'common.loading' | t }}</p>
+  } @else if (me()!.offline) {
+    <p class="oh-alert" role="status">{{ 'wellness.offline' | t }}</p>
+  } @else {
+    <form class="form" (submit)="$event.preventDefault(); save()" novalidate>
+      <!-- Unidades -->
+      <section class="oh-panel">
+        <fieldset>
+          <legend>{{ 'wellness.form.units' | t }}</legend>
+          <div class="segmented">
+            <label [class.on]="units() === 'metric'">
+              <input
+                type="radio"
+                class="oh-sr-only"
+                name="units"
+                [checked]="units() === 'metric'"
+                (change)="setUnits('metric')"
+              />
+              {{ 'wellness.form.metric' | t }}
+            </label>
+            <label [class.on]="units() === 'imperial'">
+              <input
+                type="radio"
+                class="oh-sr-only"
+                name="units"
+                [checked]="units() === 'imperial'"
+                (change)="setUnits('imperial')"
+              />
+              {{ 'wellness.form.imperial' | t }}
+            </label>
+          </div>
+        </fieldset>
+      </section>
+
+      <!-- Sobre ti -->
+      <section class="oh-panel">
+        <h2>{{ 'wellness.form.aboutYou' | t }}</h2>
+        <fieldset>
+          <legend>{{ 'wellness.form.sex' | t }}</legend>
+          <div class="segmented">
+            <label [class.on]="sex() === 'female'">
+              <input
+                type="radio"
+                class="oh-sr-only"
+                name="sex"
+                [checked]="sex() === 'female'"
+                (change)="sex.set('female')"
+              />
+              {{ 'wellness.form.female' | t }}
+            </label>
+            <label [class.on]="sex() === 'male'">
+              <input
+                type="radio"
+                class="oh-sr-only"
+                name="sex"
+                [checked]="sex() === 'male'"
+                (change)="sex.set('male')"
+              />
+              {{ 'wellness.form.male' | t }}
+            </label>
+          </div>
+          <p class="oh-hint">{{ 'wellness.form.sexHint' | t }}</p>
+          @if (fieldError('sex'); as e) {
+            <p class="oh-error">{{ e }}</p>
+          }
+        </fieldset>
+
+        <div class="row">
+          <div class="oh-field">
+            <label for="fit-birth">{{ 'wellness.form.birthDate' | t }}</label>
+            <input
+              id="fit-birth"
+              class="oh-input"
+              type="date"
+              [max]="today()"
+              [value]="birthDate()"
+              [attr.aria-invalid]="!!fieldError('birthDate')"
+              (change)="birthDate.set(value($event))"
+            />
+            @if (fieldError('birthDate'); as e) {
+              <p class="oh-error">{{ e }}</p>
+            }
+          </div>
+
+          @if (units() === 'metric') {
+            <div class="oh-field">
+              <label for="fit-height">{{ 'wellness.form.height' | t }} (cm)</label>
+              <input
+                id="fit-height"
+                class="oh-input"
+                inputmode="decimal"
+                autocomplete="off"
+                [value]="heightText()"
+                [attr.aria-invalid]="!!fieldError('heightCm')"
+                (input)="heightText.set(value($event))"
+              />
+              @if (fieldError('heightCm'); as e) {
+                <p class="oh-error">{{ e }}</p>
+              }
+            </div>
+          } @else {
+            <fieldset class="oh-field">
+              <legend>{{ 'wellness.form.height' | t }}</legend>
+              <div class="pair">
+                <label>
+                  <input
+                    class="oh-input"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    [value]="feet()"
+                    (input)="feet.set(value($event))"
+                  />
+                  <span>{{ 'wellness.form.feet' | t }}</span>
+                </label>
+                <label>
+                  <input
+                    class="oh-input"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    [value]="inches()"
+                    (input)="inches.set(value($event))"
+                  />
+                  <span>{{ 'wellness.form.inches' | t }}</span>
+                </label>
+              </div>
+              @if (fieldError('heightCm'); as e) {
+                <p class="oh-error">{{ e }}</p>
+              }
+            </fieldset>
+          }
+
+          <div class="oh-field">
+            <label for="fit-weight">{{ 'wellness.form.weight' | t }} ({{ wUnit() }})</label>
+            <input
+              id="fit-weight"
+              class="oh-input"
+              inputmode="decimal"
+              autocomplete="off"
+              aria-describedby="fit-weight-hint"
+              [value]="weightText()"
+              [attr.aria-invalid]="!!fieldError('weightKg')"
+              (input)="weightText.set(value($event))"
+            />
+            <p id="fit-weight-hint" class="oh-hint">{{ 'wellness.form.weightHint' | t }}</p>
+            @if (fieldError('weightKg'); as e) {
+              <p class="oh-error">{{ e }}</p>
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- Actividad -->
+      <section class="oh-panel">
+        <fieldset>
+          <legend class="h2">{{ 'wellness.form.activity' | t }}</legend>
+          <div class="options">
+            @for (a of activities; track a.id) {
+              <label class="option" [class.on]="activity() === a.id">
+                <input
+                  type="radio"
+                  class="oh-sr-only"
+                  name="activity"
+                  [checked]="activity() === a.id"
+                  (change)="activity.set(a.id)"
+                />
+                <strong>{{ a.name | t }}</strong>
+                <span>{{ a.hint | t }}</span>
+              </label>
+            }
+          </div>
+        </fieldset>
+      </section>
+
+      <!-- Objetivo -->
+      <section class="oh-panel">
+        @if (habits(); as reason) {
+          <h2>{{ 'wellness.energy.habitsTitle' | t }}</h2>
+          <p>
+            {{
+              (reason === 'minor'
+                ? 'wellness.energy.habitsMinor'
+                : 'wellness.energy.habitsSupervised'
+              ) | t
+            }}
+          </p>
+        } @else {
+          <fieldset>
+            <legend class="h2">{{ 'wellness.form.goal' | t }}</legend>
+            <div class="options goals">
+              @for (g of goals; track g) {
+                <label class="option" [class.on]="goal() === g">
+                  <input
+                    type="radio"
+                    class="oh-sr-only"
+                    name="goal"
+                    [checked]="goal() === g"
+                    (change)="setGoal(g)"
+                  />
+                  <strong>{{ goalName(g) }}</strong>
+                  <span>{{ goalHint(g) }}</span>
+                </label>
+              }
+            </div>
+          </fieldset>
+
+          @if (withTarget()) {
+            <div class="row">
+              <div class="oh-field">
+                <label for="fit-target">{{ 'wellness.form.target' | t }} ({{ wUnit() }})</label>
+                <input
+                  id="fit-target"
+                  class="oh-input"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  [value]="targetText()"
+                  [attr.aria-invalid]="!!fieldError('targetWeightKg')"
+                  (input)="targetText.set(value($event))"
+                />
+                @if (fieldError('targetWeightKg'); as e) {
+                  <p class="oh-error">{{ e }}</p>
+                }
+              </div>
+              <div class="oh-field">
+                <label for="fit-target-date">{{ 'wellness.form.targetDate' | t }}</label>
+                <input
+                  id="fit-target-date"
+                  class="oh-input"
+                  type="date"
+                  aria-describedby="fit-target-date-hint"
+                  [min]="today()"
+                  [value]="targetDate()"
+                  (change)="targetDate.set(value($event))"
+                />
+                <p id="fit-target-date-hint" class="oh-hint">
+                  {{ 'wellness.form.targetDateHint' | t }}
+                </p>
+                @if (fieldError('targetDate'); as e) {
+                  <p class="oh-error">{{ e }}</p>
+                }
+              </div>
+            </div>
+          }
+
+          @if (goal() !== 'maintain' && !(withTarget() && targetDate())) {
+            <div class="oh-field">
+              <label for="fit-pace">{{ 'wellness.form.pace' | t }}</label>
+              <div class="pace">
+                <input
+                  id="fit-pace"
+                  type="range"
+                  min="-30"
+                  max="30"
+                  step="5"
+                  [value]="shownPct()"
+                  (input)="adjustPct.set(+value($event))"
+                />
+                <output for="fit-pace">{{ pct(shownPct()) }}</output>
+              </div>
+              <p class="oh-hint">
+                {{
+                  'wellness.form.paceHint'
+                    | t: { pct: pct(shownPct()), recommended: pct(recommendedPct()) }
+                }}
+                @if (adjustPct() !== null && adjustPct() !== recommendedPct()) {
+                  <button type="button" class="link" (click)="adjustPct.set(null)">
+                    {{ 'wellness.form.paceReset' | t }}
+                  </button>
+                }
+              </p>
+            </div>
+          }
+        }
+
+        <!-- Vista previa -->
+        <div class="preview" aria-live="polite">
+          <h3>{{ 'wellness.form.preview' | t }}</h3>
+          @if (preview(); as e) {
+            <dl>
+              <div>
+                <dt>{{ 'wellness.energy.maintenance' | t }}</dt>
+                <dd>{{ 'wellness.energy.kcal' | t: { n: num(e.maintenance) } }}</dd>
+              </div>
+              @if (e.target; as t) {
+                <div class="main">
+                  <dt>{{ 'wellness.energy.target' | t }}</dt>
+                  <dd>{{ 'wellness.energy.kcal' | t: { n: num(t.kcal) } }}</dd>
+                </div>
+                @if (t.weeklyKg !== 0) {
+                  <div>
+                    <dt>&nbsp;</dt>
+                    <dd class="weekly">
+                      {{ 'wellness.energy.weekly' | t: { amount: delta(t.weeklyKg) } }}
+                    </dd>
+                  </div>
+                }
+              }
+            </dl>
+            @if (e.target; as t) {
+              @if (t.floored) {
+                <p class="oh-alert">{{ 'wellness.energy.floored' | t: { kcal: num(t.floor) } }}</p>
+              }
+              @if (t.fast) {
+                <p class="oh-alert">{{ 'wellness.energy.fast' | t }}</p>
+              }
+              @if (t.dateUnreachable && t.etaDate) {
+                <p class="oh-alert">
+                  {{ 'wellness.energy.unreachable' | t: { date: dateLabel(t.etaDate) } }}
+                </p>
+              }
+            }
+          } @else {
+            <p class="oh-muted">{{ 'wellness.form.previewNoWeight' | t }}</p>
+          }
+        </div>
+      </section>
+
+      <!-- Recordatorio de pesaje -->
+      <section class="oh-panel">
+        <fieldset>
+          <legend class="h2">{{ 'wellness.form.reminder' | t }}</legend>
+          <div class="chips">
+            @for (w of weighPresets; track w.days) {
+              <button
+                type="button"
+                class="chip"
+                [attr.aria-pressed]="!customEvery() && weighEveryDays() === w.days"
+                (click)="setPreset(w.days)"
+              >
+                {{ w.label | t }}
+              </button>
+            }
+            <button
+              type="button"
+              class="chip"
+              [attr.aria-pressed]="customEvery()"
+              (click)="customEvery.set(true)"
+            >
+              {{ 'wellness.form.custom' | t }}
+            </button>
+          </div>
+          <div class="row">
+            @if (customEvery()) {
+              <div class="oh-field">
+                <label for="fit-every">{{ 'wellness.form.everyDays' | t }}</label>
+                <input
+                  id="fit-every"
+                  class="oh-input"
+                  type="number"
+                  min="1"
+                  max="30"
+                  [value]="weighEveryDays()"
+                  (input)="weighEveryDays.set(+value($event) || 1)"
+                />
+              </div>
+            }
+            @if (weighEveryDays() === 7) {
+              <div class="oh-field">
+                <label for="fit-weekday">{{ 'wellness.form.weekday' | t }}</label>
+                <select
+                  id="fit-weekday"
+                  class="oh-input"
+                  (change)="weighWeekday.set(value($event) === '' ? null : +value($event))"
+                >
+                  <option value="" [selected]="weighWeekday() === null">
+                    {{ 'wellness.form.anyDay' | t }}
+                  </option>
+                  @for (d of weekdays; track d) {
+                    <option [value]="d" [selected]="weighWeekday() === d">
+                      {{ weekdayName(d) }}
+                    </option>
+                  }
+                </select>
+              </div>
+            }
+            <div class="oh-field">
+              <label for="fit-hour">{{ 'wellness.form.hour' | t }}</label>
+              <select id="fit-hour" class="oh-input" (change)="weighHour.set(+value($event))">
+                @for (h of hours; track h) {
+                  <option [value]="h" [selected]="weighHour() === h">{{ hourName(h) }}</option>
+                }
+              </select>
+            </div>
+          </div>
+          <p class="oh-hint">{{ 'wellness.form.reminderHint' | t }}</p>
+        </fieldset>
+      </section>
+
+      <!-- Privacidad -->
+      <section class="oh-panel">
+        <fieldset>
+          <legend class="h2">{{ 'wellness.form.privacy' | t }}</legend>
+          <div class="segmented three">
+            @for (m of ['private', 'groups', 'members']; track m) {
+              <label [class.on]="shareMode() === m">
+                <input
+                  type="radio"
+                  class="oh-sr-only"
+                  name="share"
+                  [checked]="shareMode() === m"
+                  (change)="shareMode.set($any(m))"
+                />
+                {{
+                  (m === 'private'
+                    ? 'wellness.form.private'
+                    : m === 'groups'
+                      ? 'wellness.form.groups'
+                      : 'wellness.form.members'
+                  ) | t
+                }}
+              </label>
+            }
+          </div>
+          <p class="oh-hint">{{ 'wellness.form.privacyHint' | t }}</p>
+        </fieldset>
+
+        @if (shareMode() === 'members') {
+          <fieldset>
+            <legend>{{ 'wellness.form.pick' | t }}</legend>
+            @if (me()!.contacts.length) {
+              <div class="contacts">
+                @for (c of me()!.contacts; track c.id) {
+                  <label class="check">
+                    <input
+                      type="checkbox"
+                      [checked]="viewers().has(c.id)"
+                      (change)="toggleViewer(c.id)"
+                    />
+                    {{ c.nickname }}
+                  </label>
+                }
+              </div>
+            } @else {
+              <p class="oh-muted">{{ 'wellness.form.noContacts' | t }}</p>
+            }
+          </fieldset>
+        }
+        @if (shareMode() !== 'private') {
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="shareNumbers()"
+              (change)="shareNumbers.set(!shareNumbers())"
+            />
+            <span>
+              {{ 'wellness.form.numbers' | t }}
+              <span class="oh-hint block">{{ 'wellness.form.numbersHint' | t }}</span>
+            </span>
+          </label>
+        }
+      </section>
+
+      @if (error(); as e) {
+        <p class="oh-alert is-error" role="alert">{{ e }}</p>
+      }
+      <p class="disclaimer">{{ 'wellness.disclaimer' | t }}</p>
+      <div class="actions">
+        <button type="submit" class="oh-btn oh-btn--filled" [disabled]="busy()">
+          {{ (busy() ? 'wellness.form.saving' : 'wellness.form.save') | t }}
+        </button>
+      </div>
+    </form>
+  }
+</div>

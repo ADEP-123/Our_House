@@ -1,0 +1,414 @@
+<div class="page">
+  <header class="head">
+    <div class="title">
+      <h1>{{ 'wellness.title' | t }}</h1>
+      <p class="intro">{{ 'wellness.intro' | t }}</p>
+    </div>
+    @if (profile() && !viewing() && !me()?.offline) {
+      <div class="head-actions">
+        <a class="oh-btn oh-btn--outline" routerLink="/bienestar/perfil">{{
+          'wellness.editProfile' | t
+        }}</a>
+        <button type="button" class="oh-btn oh-btn--filled" (click)="openMeasure()">
+          {{ 'wellness.addMeasurement' | t }}
+        </button>
+      </div>
+    }
+  </header>
+
+  @if (people().length) {
+    <div class="people" role="group" [attr.aria-label]="'wellness.people' | t">
+      <button
+        type="button"
+        class="person"
+        [attr.aria-pressed]="viewing() === null"
+        (click)="view(null)"
+      >
+        {{ 'wellness.me' | t }}
+      </button>
+      @for (p of people(); track p.id) {
+        <button
+          type="button"
+          class="person"
+          [attr.aria-pressed]="viewing() === p.id"
+          (click)="view(p.id)"
+        >
+          <oh-avatar
+            [name]="p.nickname"
+            [url]="p.avatarUrl"
+            [presetId]="p.avatarPreset"
+            [size]="24"
+          />
+          {{ p.nickname }}
+        </button>
+      }
+    </div>
+  }
+
+  @if (me()?.offline) {
+    <p class="oh-alert" role="status">{{ 'wellness.offline' | t }}</p>
+  }
+  @if (error(); as e) {
+    <p class="oh-alert is-error" role="alert">{{ e }}</p>
+  }
+
+  @if (viewing()) {
+    <!-- ======== Otra persona ======== -->
+    @if (other(); as o) {
+      <section class="oh-panel hero shared" aria-labelledby="shared-name">
+        <div class="shared-head">
+          <oh-avatar
+            [name]="o.person.nickname"
+            [url]="o.person.avatarUrl"
+            [presetId]="o.person.avatarPreset"
+            [size]="44"
+          />
+          <div>
+            <h2 id="shared-name">{{ o.person.nickname }}</h2>
+            <p class="oh-muted">
+              {{
+                (o.person.level === 'numbers'
+                  ? 'wellness.shared.numbers'
+                  : 'wellness.shared.progress'
+                ) | t
+              }}
+            </p>
+          </div>
+        </div>
+        @if (o.habits === 'supervised') {
+          <p class="oh-hint">{{ 'wellness.shared.supervised' | t }}</p>
+        }
+        <p class="goal-name">{{ goalLabel(o.goal) }}</p>
+        @if (o.progress; as pr) {
+          <div
+            class="track"
+            role="img"
+            [attr.aria-label]="'wellness.shared.pct' | t: { n: pr.pct }"
+          >
+            <div class="fill" [style.width.%]="pr.pct"></div>
+            <div class="marker" [style.left.%]="pr.pct"></div>
+          </div>
+          <p class="track-caption">
+            {{
+              pr.reached
+                ? ('wellness.shared.reached' | t)
+                : ('wellness.shared.pct' | t: { n: pr.pct })
+            }}
+          </p>
+        } @else {
+          <p class="oh-muted">{{ 'wellness.shared.noTarget' | t }}</p>
+        }
+        <dl class="facts">
+          <div>
+            <dt>{{ 'wellness.chart.trend' | t }}</dt>
+            <dd>{{ directionLabel(o.direction) }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'wellness.chart.weight' | t }}</dt>
+            <dd>
+              @if (o.lastWeighIn) {
+                {{ 'wellness.shared.lastWeighIn' | t: { date: date(o.lastWeighIn) } }}
+              } @else {
+                {{ 'wellness.shared.never' | t }}
+              }
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      @if (o.person.level === 'numbers') {
+        <ng-container *ngTemplateOutlet="numbersBlock; context: { readonly: true }" />
+      }
+      <button type="button" class="oh-btn oh-btn--text back-me" (click)="view(null)">
+        {{ 'wellness.shared.back' | t }}
+      </button>
+    } @else if (!error()) {
+      <p class="oh-muted" role="status">{{ 'common.loading' | t }}</p>
+    }
+  } @else if (!me()) {
+    @if (!error()) {
+      <p class="oh-muted" role="status">{{ 'common.loading' | t }}</p>
+    }
+  } @else if (!profile()) {
+    <!-- ======== Sin perfil ======== -->
+    <section class="oh-panel empty">
+      <svg class="empty-art" viewBox="0 0 120 80" aria-hidden="true">
+        <path d="M6 64h108" />
+        <path class="climb" d="M10 60 C34 58 40 40 60 36 S92 18 110 14" />
+        <circle cx="110" cy="14" r="5" />
+      </svg>
+      <h2>{{ 'wellness.empty.title' | t }}</h2>
+      <p class="oh-muted">{{ 'wellness.empty.body' | t }}</p>
+      <a class="oh-btn oh-btn--filled" routerLink="/bienestar/perfil">{{
+        'wellness.empty.create' | t
+      }}</a>
+    </section>
+  } @else {
+    <!-- ======== Mi perfil ======== -->
+    @if (me()!.weigh; as w) {
+      @if (w.due && !me()?.offline) {
+        <div class="weigh-due" role="status">
+          <span>{{
+            (w.next < today() ? 'wellness.weigh.late' : 'wellness.weigh.due')
+              | t: { date: date(w.next) }
+          }}</span>
+          <button type="button" class="oh-btn oh-btn--tonal" (click)="openMeasure()">
+            {{ 'wellness.logWeight' | t }}
+          </button>
+        </div>
+      }
+    }
+
+    <section class="oh-panel hero" aria-labelledby="hero-title">
+      <h2 id="hero-title" class="goal-name">{{ goalLabel(profile()!.goal) }}</h2>
+      @if (plan()?.currentKg; as current) {
+        <div class="hero-numbers">
+          <div class="now">
+            <span class="big">{{ weight(current) }}</span>
+            <span class="oh-muted">{{ 'wellness.progress.current' | t }}</span>
+          </div>
+          @if (plan()!.progress; as pr) {
+            <div class="left">
+              @if (pr.reached) {
+                <strong>{{ 'wellness.progress.reached' | t }}</strong>
+                <span class="oh-muted">{{ 'wellness.progress.reachedBody' | t }}</span>
+              } @else {
+                <strong>{{
+                  'wellness.progress.remaining' | t: { amount: weight(pr.remainingKg) }
+                }}</strong>
+                <span class="oh-muted">{{
+                  'wellness.progress.toTarget' | t: { target: weight(pr.targetKg) }
+                }}</span>
+              }
+            </div>
+          } @else if (recentChange() !== null) {
+            <div class="left">
+              <strong>{{
+                'wellness.progress.change4w' | t: { amount: delta(recentChange()!) }
+              }}</strong>
+            </div>
+          }
+        </div>
+
+        @if (plan()!.progress; as pr) {
+          <div class="track-wrap">
+            <div
+              class="track"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-valuenow]="pr.pct"
+            >
+              <div class="fill" [class.done]="pr.reached" [style.width.%]="pr.pct"></div>
+              <div class="marker" [style.left.%]="pr.pct">
+                <span>{{ pr.pct }} %</span>
+              </div>
+            </div>
+            <div class="ends">
+              <span>{{ 'wellness.progress.start' | t }} · {{ weight(pr.startKg) }}</span>
+              <span>{{ 'wellness.progress.target' | t }} · {{ weight(pr.targetKg) }}</span>
+            </div>
+          </div>
+          @if (!pr.reached && plan()!.energy?.target?.etaDate; as eta) {
+            <p class="eta">{{ 'wellness.progress.eta' | t: { date: date(eta) } }}</p>
+          }
+        }
+        <p class="oh-hint">{{ 'wellness.progress.trendNote' | t }}</p>
+      } @else {
+        <p class="oh-muted">{{ 'wellness.progress.noWeight' | t }}</p>
+        <button type="button" class="oh-btn oh-btn--tonal" (click)="openMeasure()">
+          {{ 'wellness.logWeight' | t }}
+        </button>
+      }
+    </section>
+
+    <section class="oh-panel energy" aria-labelledby="energy-title">
+      <h2 id="energy-title">
+        {{ (me()!.habits ? 'wellness.energy.habitsTitle' : 'wellness.energy.title') | t }}
+      </h2>
+      @if (me()!.habits; as reason) {
+        <p>
+          {{
+            (reason === 'minor'
+              ? 'wellness.energy.habitsMinor'
+              : 'wellness.energy.habitsSupervised'
+            ) | t
+          }}
+        </p>
+      } @else if (plan()?.energy; as e) {
+        @if (e.target; as t) {
+          <div class="kcal">
+            <div>
+              <span class="oh-muted">{{ 'wellness.energy.target' | t }}</span>
+              <strong class="big">{{ 'wellness.energy.kcal' | t: { n: num(t.kcal) } }}</strong>
+              @if (t.weeklyKg !== 0) {
+                <span class="oh-muted">{{
+                  'wellness.energy.weekly' | t: { amount: delta(t.weeklyKg) }
+                }}</span>
+              }
+            </div>
+            <div>
+              <span class="oh-muted">{{ 'wellness.energy.maintenance' | t }}</span>
+              <strong>{{ 'wellness.energy.kcal' | t: { n: num(e.maintenance) } }}</strong>
+            </div>
+          </div>
+          @if (macros(); as parts) {
+            <div class="macro-bar" role="img" [attr.aria-label]="'wellness.energy.macrosLabel' | t">
+              @for (p of parts; track p.key) {
+                <span [class]="p.key" [style.flex-grow]="p.kcal"></span>
+              }
+            </div>
+            <ul class="macro-legend">
+              @for (p of parts; track p.key) {
+                <li>
+                  <i [class]="p.key" aria-hidden="true"></i>
+                  <span>{{ p.label | t }}</span>
+                  <strong>{{ 'wellness.energy.grams' | t: { n: num(p.grams) } }}</strong>
+                  <span class="oh-muted">{{ p.pct }} %</span>
+                </li>
+              }
+            </ul>
+          }
+          @if (t.floored) {
+            <p class="oh-alert">{{ 'wellness.energy.floored' | t: { kcal: num(t.floor) } }}</p>
+          }
+          @if (t.fast) {
+            <p class="oh-alert">{{ 'wellness.energy.fast' | t }}</p>
+          }
+          @if (t.dateUnreachable && t.etaDate) {
+            <p class="oh-alert">
+              {{ 'wellness.energy.unreachable' | t: { date: date(t.etaDate) } }}
+            </p>
+          }
+        }
+        <p class="oh-hint">
+          {{
+            (e.formula === 'katch'
+              ? 'wellness.energy.formulaKatch'
+              : 'wellness.energy.formulaMifflin'
+            ) | t
+          }}
+        </p>
+      } @else {
+        <p class="oh-muted">{{ 'wellness.progress.noWeight' | t }}</p>
+      }
+    </section>
+
+    <ng-container *ngTemplateOutlet="numbersBlock; context: { readonly: false }" />
+
+    <p class="disclaimer">{{ 'wellness.disclaimer' | t }}</p>
+
+    <oh-measurement-dialog
+      [units]="units()"
+      [sex]="profile()!.sex"
+      [heightCm]="profile()!.heightCm"
+      [measurements]="me()!.measurements"
+      [today]="today()"
+      (saved)="onSaved($event)"
+    />
+  }
+</div>
+
+<!-- Medidas, gráfica e historial: los míos o los de quien comparte sus cifras -->
+<ng-template #numbersBlock let-readonly="readonly">
+  <section class="oh-panel body" aria-labelledby="body-title">
+    <h2 id="body-title">{{ 'wellness.body.title' | t }}</h2>
+    <div class="body-grid">
+      <oh-body-figure [measures]="measures()" [units]="units()" />
+      <dl class="facts">
+        @if (!readonly && profile(); as p) {
+          <div>
+            <dt>{{ 'wellness.body.height' | t }}</dt>
+            <dd>{{ height(p.heightCm) }}</dd>
+          </div>
+        }
+        <div>
+          <dt>{{ 'wellness.body.fat' | t }}</dt>
+          @if (shownPlan()?.bodyFat; as f) {
+            <dd>
+              <strong class="fat">{{ num(f.pct, 1) }} %</strong>
+              <span class="oh-muted">
+                {{
+                  f.source === 'measured'
+                    ? ('wellness.body.fatMeasured' | t: { date: date(f.date!) })
+                    : ('wellness.body.fatEstimated' | t)
+                }}
+              </span>
+            </dd>
+          } @else {
+            <dd class="oh-muted">{{ 'wellness.body.noFat' | t }}</dd>
+          }
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="oh-panel chart" aria-labelledby="chart-title">
+    <div class="section-head">
+      <h2 id="chart-title">{{ 'wellness.chart.title' | t }}</h2>
+      <div class="ranges" role="group" [attr.aria-label]="'wellness.chart.title' | t">
+        @for (r of ranges; track r.id) {
+          <button
+            type="button"
+            class="chip"
+            [attr.aria-pressed]="activeRange() === r.id"
+            (click)="range.set(r.id)"
+          >
+            {{ rangeLabel(r.id) }}
+          </button>
+        }
+      </div>
+    </div>
+    @if (chartPoints().length >= 2) {
+      <oh-weight-chart
+        [points]="chartPoints()"
+        [units]="units()"
+        [target]="readonly ? null : (plan()?.progress?.targetKg ?? null)"
+      />
+    } @else {
+      <p class="oh-muted">{{ 'wellness.chart.empty' | t }}</p>
+    }
+  </section>
+
+  @if (shownMeasurements().length) {
+    <section class="oh-panel history" aria-labelledby="history-title">
+      <h2 id="history-title">{{ 'wellness.history.title' | t }}</h2>
+      <ul>
+        @for (m of history(); track m.id) {
+          <li>
+            <button
+              type="button"
+              class="row"
+              [disabled]="readonly || me()?.offline"
+              [attr.aria-label]="'wellness.history.edit' | t: { date: date(m.date) }"
+              (click)="openMeasure(m)"
+            >
+              <span class="when">{{ date(m.date) }}</span>
+              <span class="w">{{ m.weightKg !== null ? weight(m.weightKg) : '—' }}</span>
+              <span class="extra">
+                @if (fatOf(m); as f) {
+                  <span>{{ 'wellness.history.fat' | t: { n: num(f, 1) } }}</span>
+                }
+                @if (tapeSummary(m); as tape) {
+                  <span>{{ tape }}</span>
+                }
+                @if (m.note) {
+                  <span class="note">{{ m.note }}</span>
+                }
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+      @if (shownMeasurements().length > 8) {
+        <button type="button" class="oh-btn oh-btn--text" (click)="showAll.set(!showAll())">
+          {{
+            showAll()
+              ? ('wellness.history.showLess' | t)
+              : ('wellness.history.showAll' | t: { n: shownMeasurements().length })
+          }}
+        </button>
+      }
+    </section>
+  }
+</ng-template>

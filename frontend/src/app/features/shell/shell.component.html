@@ -12,19 +12,38 @@
     </span>
     <ul>
       @for (item of nav; track item.path) {
-        <li>
+        <li [class.more-item]="item.more">
           <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
             <span class="pill"><oh-icon [name]="item.icon" /></span>
             <span class="label">{{ item.label | t }}</span>
           </a>
         </li>
       }
+      <li class="more-btn">
+        <button type="button" [class.active]="moreActive()" aria-haspopup="dialog" (click)="openMore()">
+          <span class="pill"><oh-icon name="more" /></span>
+          <span class="label">{{ 'shell.more' | t }}</span>
+        </button>
+      </li>
     </ul>
     <button type="button" class="rail-logout" (click)="logout()">
       <span class="pill"><oh-icon name="logout" /></span>
       <span class="label">{{ 'shell.logout' | t }}</span>
     </button>
   </nav>
+
+  <dialog #moreSheet class="more-sheet" [attr.aria-label]="'shell.more' | t" (click)="backdrop($event)">
+    <ul>
+      @for (item of moreItems; track item.path) {
+        <li>
+          <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMore()">
+            <oh-icon [name]="item.icon" />
+            <span>{{ item.label | t }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+  </dialog>
 
   <main class="main">
     <oh-sync-banner />
