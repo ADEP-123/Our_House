@@ -27,6 +27,7 @@ import {
 } from './wellness-logic';
 import { FitnessMe, Measurement, PersonView, SharedPerson, Units } from './wellness.models';
 import { WellnessService } from './wellness.service';
+import { WellnessNavComponent } from './wellness-nav.component';
 
 const HISTORY_ROWS = 8;
 
@@ -44,6 +45,7 @@ const HISTORY_ROWS = 8;
     BodyFigureComponent,
     WeightChartComponent,
     MeasurementDialogComponent,
+    WellnessNavComponent,
   ],
   templateUrl: './wellness.page.html',
   styleUrls: ['./wellness.page.scss', './wellness-hero.scss'],

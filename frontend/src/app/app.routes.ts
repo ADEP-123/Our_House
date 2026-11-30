@@ -94,6 +94,14 @@ export const routes: Routes = [
         loadComponent: () => import('./features/wellness/wellness.page').then((m) => m.WellnessPage),
       },
       {
+        path: 'bienestar/ejercicios',
+        loadComponent: () => import('./features/wellness/exercises/exercises.page').then((m) => m.ExercisesPage),
+      },
+      {
+        path: 'bienestar/ejercicios/:id',
+        loadComponent: () => import('./features/wellness/exercises/exercise.page').then((m) => m.ExercisePage),
+      },
+      {
         path: 'bienestar/perfil',
         loadComponent: () => import('./features/wellness/profile-edit.page').then((m) => m.ProfileEditPage),
       },

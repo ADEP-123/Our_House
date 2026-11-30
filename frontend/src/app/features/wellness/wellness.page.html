@@ -2,6 +2,7 @@
   <header class="head">
     <div class="title">
       <h1>{{ 'wellness.title' | t }}</h1>
+      <oh-wellness-nav />
       <p class="intro">{{ 'wellness.intro' | t }}</p>
     </div>
     @if (profile() && !viewing() && !me()?.offline) {
