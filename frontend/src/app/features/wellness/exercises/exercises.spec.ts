@@ -44,10 +44,49 @@ describe('figura de los ejercicios', () => {
   });
 });
 
+describe('equipo de poleas, máquinas y bandas', () => {
+  const lines = (id: string, tone: string) =>
+    poseShapes(DRAWINGS[id]!, DRAWINGS[id]!.poses[0]!).shapes.filter(
+      (s): s is Extract<typeof s, { kind: 'line' }> => s.kind === 'line' && s.tone === tone,
+    );
+
+  it('el cable va de la roldana a la mano (o a cada mano) y la columna llega al piso', () => {
+    const d = DRAWINGS['cable_crossover']!;
+    const { joints } = poseShapes(d, d.poses[0]!);
+    const cables = lines('cable_crossover', 'cable');
+    expect(cables.map((c) => c.a)).toEqual([
+      [14, -30],
+      [246, -30],
+    ]);
+    expect(dist(cables[0]!.b, joints.hands[0]!)).toBeLessThan(0.2);
+    expect(dist(cables[1]!.b, joints.hands[1]!)).toBeLessThan(0.2);
+    expect(lines('cable_crossover', 'frame').every((f) => f.b[1] === 184)).toBe(true);
+  });
+
+  it('la banda une los tobillos y el rodillo queda pegado a la canilla', () => {
+    const d = DRAWINGS['band_lateral_walk']!;
+    const { joints } = poseShapes(d, d.poses[1]!);
+    const [band] = poseShapes(d, d.poses[1]!).shapes.filter(
+      (s) => s.kind === 'line' && s.tone === 'band',
+    ) as {
+      a: Pt;
+      b: Pt;
+    }[];
+    expect(dist(band!.a, joints.ankles[0]!)).toBeLessThan(0.2);
+    expect(dist(band!.b, joints.ankles[1]!)).toBeLessThan(0.2);
+    const ext = DRAWINGS['leg_extension']!;
+    for (const p of ext.poses) {
+      const out = poseShapes(ext, p);
+      const pad = out.shapes.find((s) => s.kind === 'pad') as { c: Pt };
+      expect(dist(pad.c, out.joints.ankles[0]!)).toBeLessThan(16);
+    }
+  });
+});
+
 describe('catálogo de ejercicios', () => {
-  it('40 ejercicios, cada uno con su dibujo, sin ids repetidos', () => {
-    expect(EXERCISES).toHaveLength(40);
-    expect(new Set(EXERCISES.map((e) => e.id)).size).toBe(40);
+  it('65 ejercicios, cada uno con su dibujo, sin ids repetidos', () => {
+    expect(EXERCISES).toHaveLength(65);
+    expect(new Set(EXERCISES.map((e) => e.id)).size).toBe(65);
     expect(Object.keys(DRAWINGS).sort()).toEqual(EXERCISES.map((e) => e.id).sort());
   });
 

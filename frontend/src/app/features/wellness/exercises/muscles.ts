@@ -18,7 +18,16 @@ export const MUSCLES = [
 ] as const;
 export type Muscle = (typeof MUSCLES)[number];
 
-export const EQUIPMENT = ['bodyweight', 'dumbbell', 'barbell', 'bench', 'pullup_bar'] as const;
+export const EQUIPMENT = [
+  'bodyweight',
+  'dumbbell',
+  'barbell',
+  'bench',
+  'pullup_bar',
+  'cable',
+  'machine',
+  'band',
+] as const;
 export type EquipmentId = (typeof EQUIPMENT)[number];
 
 /** Una zona del mapa: elipse o polígono, en el lienzo de la silueta (140 × 300, centro x = 70) */

@@ -97,12 +97,25 @@ const MAX_TOP = 60;
             }
             @case ('line') {
               <line
-                class="bar"
+                [class]="s.tone ?? 'bar'"
                 [attr.x1]="s.a[0]"
                 [attr.y1]="s.a[1]"
                 [attr.x2]="s.b[0]"
                 [attr.y2]="s.b[1]"
                 [attr.stroke-width]="s.w"
+              />
+            }
+            @case ('pad') {
+              <circle class="pad" [attr.cx]="s.c[0]" [attr.cy]="s.c[1]" [attr.r]="s.r" />
+            }
+            @case ('block') {
+              <rect
+                class="block"
+                [attr.x]="s.x"
+                [attr.y]="s.y"
+                [attr.width]="s.w"
+                [attr.height]="s.h"
+                rx="3"
               />
             }
           }
@@ -162,8 +175,20 @@ const MAX_TOP = 60;
       stroke: var(--oh-text-muted);
       stroke-width: 4;
     }
-    .bar {
+    .bar,
+    .cable {
       stroke: var(--oh-text-muted);
+    }
+    .frame {
+      stroke: var(--oh-border-strong);
+    }
+    /* Banda elástica: rojiza, como las de verdad */
+    .band {
+      stroke: color-mix(in srgb, var(--oh-error) 70%, var(--oh-surface));
+    }
+    .pad,
+    .block {
+      fill: var(--oh-border-strong);
     }
     .steps {
       display: grid;

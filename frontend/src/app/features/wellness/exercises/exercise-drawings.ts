@@ -588,4 +588,415 @@ export const DRAWINGS: Record<string, Drawing> = {
       },
     ],
   },
+  // ---------- Poleas ----------
+  lat_pulldown: {
+    view: 'side',
+    work: ['torso', 'ua'],
+    equipment: [
+      { type: 'bench', x: 82, y: 142, w: 56 },
+      { type: 'cable', pulley: [124, -44], to: 'hand', column: 52 },
+      { type: 'roller', at: 'knee', dx: -6, dy: -12 },
+    ],
+    poses: [
+      { hip: [110, 132], torso: 0, arm: { a: 8, b: 4 }, leg: { a: 90, b: 180 } },
+      { hip: [110, 132], torso: -10, neck: -4, arm: { a: 168, b: 22 }, leg: { a: 90, b: 180 } },
+    ],
+  },
+  seated_cable_row: {
+    view: 'side',
+    work: ['torso', 'ua'],
+    equipment: [
+      { type: 'bench', x: 56, y: 160, w: 66 },
+      { type: 'cable', pulley: [222, 128], to: 'hand' },
+      { type: 'platform', incline: -80, w: 30 },
+    ],
+    poses: [
+      {
+        hip: [92, 150],
+        torso: 16,
+        arm: { to: [172, 130], bend: 'back' },
+        leg: { to: [176, 160], bend: 'up' },
+        foot: 10,
+      },
+      {
+        hip: [92, 150],
+        torso: -8,
+        neck: 0,
+        arm: { to: [118, 126], bend: 'back' },
+        leg: { to: [176, 160], bend: 'up' },
+        foot: 10,
+      },
+    ],
+  },
+  cable_crossover: {
+    view: 'front',
+    work: ['torso'],
+    equipment: [
+      { type: 'cable', pulley: [14, -30], to: 'hand' },
+      { type: 'cable', pulley: [246, -30], to: 'hand2' },
+    ],
+    poses: [
+      front({ armL: { to: [62, 2], bend: 'up' }, armR: { to: [198, 2], bend: 'up' } }),
+      front({ armL: { to: [123, 84], bend: 'up' }, armR: { to: [137, 84], bend: 'up' } }),
+    ],
+  },
+  triceps_pushdown: {
+    view: 'side',
+    work: ['ua'],
+    equipment: [{ type: 'cable', pulley: [176, -40], to: 'hand' }],
+    poses: [
+      stand(118, { torso: 8, arm: { a: 175, b: 22 } }),
+      stand(118, { torso: 8, arm: { a: 175, b: 176 } }),
+    ],
+  },
+  face_pull: {
+    view: 'side',
+    work: ['ua'],
+    equipment: [{ type: 'cable', pulley: [232, 22], to: 'hand' }],
+    poses: [
+      stand(108, { torso: -5, arm: { a: 86, b: 88 } }),
+      stand(108, { torso: -5, arm: { a: -75, b: 60 } }),
+    ],
+  },
+  cable_curl: {
+    view: 'side',
+    work: ['ua'],
+    equipment: [{ type: 'cable', pulley: [182, 176], to: 'hand' }],
+    poses: [stand(118, { arm: { a: 176, b: 172 } }), stand(118, { arm: { a: 170, b: 24 } })],
+  },
+  cable_glute_kickback: {
+    view: 'side',
+    work: ['thigh'],
+    equipment: [{ type: 'cable', pulley: [204, 176], to: 'foot' }],
+    poses: [
+      {
+        hip: [112, 88],
+        torso: 35,
+        neck: 50,
+        arm: { to: [203, 52], bend: 'down' },
+        leg: { a: 182, b: 182 },
+        farLeg: plantedAt(116),
+        foot: 110,
+      },
+      {
+        hip: [112, 88],
+        torso: 38,
+        neck: 50,
+        arm: { to: [203, 52], bend: 'down' },
+        leg: { a: -128, b: -122 },
+        farLeg: plantedAt(116),
+        foot: -40,
+      },
+    ],
+  },
+  cable_woodchop: {
+    view: 'front',
+    work: ['torso'],
+    equipment: [{ type: 'cable', pulley: [238, -35], to: 'hands' }],
+    poses: [
+      front({
+        torso: 14,
+        armL: { to: [190, -14], bend: 'up' },
+        armR: { to: [198, -10], bend: 'up' },
+      }),
+      front({
+        torso: -14,
+        armL: { to: [78, 118], bend: 'up' },
+        armR: { to: [86, 122], bend: 'up' },
+      }),
+    ],
+  },
+  cable_lateral_raise: {
+    view: 'front',
+    work: ['shoulders', 'ua'],
+    equipment: [{ type: 'cable', pulley: [34, 176], to: 'hand2' }],
+    poses: [
+      front({ armL: { a: 200, b: 205 }, armR: { a: 178, b: 182 } }),
+      front({ armL: { a: 200, b: 205 }, armR: { a: 96, b: 92 } }),
+    ],
+  },
+  straight_arm_pulldown: {
+    view: 'side',
+    work: ['torso'],
+    equipment: [{ type: 'cable', pulley: [206, -40], to: 'hand' }],
+    poses: [
+      { hip: [104, 88], torso: 22, neck: 30, arm: { a: 42, b: 42 }, leg: plantedAt(112) },
+      { hip: [104, 88], torso: 22, neck: 30, arm: { a: 168, b: 168 }, leg: plantedAt(112) },
+    ],
+  },
+  cable_hip_adduction: {
+    view: 'front',
+    work: ['thigh'],
+    equipment: [{ type: 'cable', pulley: [30, 174], to: 'foot' }],
+    poses: [
+      front({
+        armL: { to: [42, 62], bend: 'down' },
+        legL: { a: 204, b: 204 },
+        legR: { a: 178, b: 180 },
+      }),
+      front({
+        armL: { to: [42, 62], bend: 'down' },
+        legL: { a: 172, b: 172 },
+        legR: { a: 178, b: 180 },
+      }),
+    ],
+  },
+
+  // ---------- Máquinas ----------
+  leg_press: {
+    view: 'side',
+    work: ['thigh'],
+    equipment: [
+      { type: 'bench', x: 70, y: 152, w: 56 },
+      { type: 'bench', x: 80, y: 152, w: 78, incline: 150 },
+      { type: 'platform', incline: -52, w: 40 },
+    ],
+    poses: [
+      {
+        hip: [100, 140],
+        torso: -60,
+        neck: -50,
+        arm: { a: 150, b: 120 },
+        leg: { to: [154, 100], bend: 'up' },
+        foot: 40,
+      },
+      {
+        hip: [100, 140],
+        torso: -60,
+        neck: -50,
+        arm: { a: 150, b: 120 },
+        leg: { to: [172, 78], bend: 'up' },
+        foot: 40,
+      },
+    ],
+  },
+  leg_extension: {
+    view: 'side',
+    work: ['thigh'],
+    equipment: [
+      { type: 'bench', x: 70, y: 142, w: 62 },
+      { type: 'bench', x: 74, y: 142, w: 72, incline: 100 },
+      { type: 'roller', at: 'ankle', side: -1 },
+    ],
+    poses: [
+      { hip: [100, 132], torso: -8, arm: { a: 176, b: 160 }, leg: { a: 90, b: 180 }, foot: 90 },
+      { hip: [100, 132], torso: -8, arm: { a: 176, b: 160 }, leg: { a: 90, b: 94 }, foot: 10 },
+    ],
+  },
+  lying_leg_curl: {
+    view: 'side',
+    work: ['thigh'],
+    equipment: [
+      { type: 'bench', x: 40, y: 152, w: 158 },
+      { type: 'roller', at: 'ankle', side: 1 },
+    ],
+    poses: [
+      {
+        hip: [110, 141],
+        torso: 90,
+        neck: 84,
+        arm: { a: 125, b: 150 },
+        leg: { a: -90, b: -90 },
+        foot: -95,
+      },
+      {
+        hip: [110, 141],
+        torso: 90,
+        neck: 84,
+        arm: { a: 125, b: 150 },
+        leg: { a: -90, b: -2 },
+        foot: -85,
+      },
+    ],
+  },
+  chest_press_machine: {
+    view: 'side',
+    work: ['torso', 'ua'],
+    equipment: [
+      { type: 'bench', x: 66, y: 142, w: 62 },
+      { type: 'bench', x: 70, y: 142, w: 86, incline: 95 },
+      { type: 'stack', x: 196, y: 40, w: 26, h: 144 },
+    ],
+    poses: [
+      {
+        hip: [92, 132],
+        torso: -3,
+        neck: 0,
+        arm: { to: [130, 68], bend: 'down' },
+        leg: { to: [150, ANKLE], bend: 'up' },
+      },
+      {
+        hip: [92, 132],
+        torso: -3,
+        neck: 0,
+        arm: { to: [150, 68], bend: 'down' },
+        leg: { to: [150, ANKLE], bend: 'up' },
+      },
+    ],
+  },
+  shoulder_press_machine: {
+    view: 'side',
+    work: ['ua'],
+    equipment: [
+      { type: 'bench', x: 66, y: 142, w: 62 },
+      { type: 'bench', x: 70, y: 142, w: 86, incline: 95 },
+    ],
+    poses: [
+      {
+        hip: [92, 132],
+        torso: -3,
+        neck: 0,
+        arm: { a: 158, b: -4 },
+        leg: { to: [150, ANKLE], bend: 'up' },
+      },
+      {
+        hip: [92, 132],
+        torso: -3,
+        neck: 0,
+        arm: { a: 8, b: 2 },
+        leg: { to: [150, ANKLE], bend: 'up' },
+      },
+    ],
+  },
+  calf_raise_machine: {
+    view: 'side',
+    work: ['shin'],
+    equipment: [
+      { type: 'stack', x: 112, y: 172, w: 34, h: 12 },
+      { type: 'roller', at: 'shoulder', dx: -2, dy: -9 },
+    ],
+    poses: [
+      stand(120, { hip: [120, 78], arm: { a: 150, b: 20 }, leg: down, foot: 100 }),
+      stand(120, { hip: [120, 68], arm: { a: 150, b: 20 }, leg: down, foot: 128 }),
+    ],
+  },
+  back_extension: {
+    view: 'side',
+    work: ['torso', 'thigh'],
+    equipment: [
+      { type: 'bench', x: 106, y: 106, w: 38, incline: 35 },
+      { type: 'stack', x: 22, y: 155, w: 40, h: 8 },
+      { type: 'roller', at: 'ankle', side: 1 },
+    ],
+    poses: [
+      {
+        hip: [120, 88],
+        torso: 160,
+        neck: 170,
+        arm: { a: 200, b: 60 },
+        leg: { to: [44, 148], bend: 'down' },
+        foot: -100,
+      },
+      {
+        hip: [120, 88],
+        torso: 62,
+        neck: 70,
+        arm: { a: 130, b: -20 },
+        leg: { to: [44, 148], bend: 'down' },
+        foot: -100,
+      },
+    ],
+  },
+  knee_raise: {
+    view: 'side',
+    work: ['torso'],
+    equipment: [
+      { type: 'bench', x: 96, y: 18, w: 96, incline: -90 },
+      { type: 'bench', x: 106, y: 51, w: 40 },
+    ],
+    poses: [
+      { hip: [110, 72], torso: 0, arm: { a: 180, b: 90 }, leg: { a: 180, b: 180 }, foot: 140 },
+      { hip: [110, 72], torso: 0, arm: { a: 180, b: 90 }, leg: { a: 88, b: 178 }, foot: 140 },
+    ],
+  },
+  assisted_pull_up: {
+    view: 'side',
+    work: ['torso', 'ua'],
+    equipment: [
+      { type: 'bar', at: [132, -32] },
+      { type: 'roller', at: 'knee', dx: -14, dy: 9 },
+    ],
+    poses: [
+      {
+        hip: [126, 82],
+        torso: 2,
+        arm: { to: [132, -32], bend: 'down' },
+        leg: { a: 180, b: -90 },
+        foot: -90,
+      },
+      {
+        hip: [123, 44],
+        torso: 4,
+        neck: 0,
+        arm: { to: [132, -32], bend: 'down' },
+        leg: { a: 180, b: -90 },
+        foot: -90,
+      },
+    ],
+  },
+
+  // ---------- Bandas ----------
+  band_pull_apart: {
+    view: 'front',
+    work: ['shoulders', 'ua'],
+    equipment: [{ type: 'band', between: 'hands' }],
+    poses: [
+      front({ armL: { to: [121, 46], bend: 'down' }, armR: { to: [139, 46], bend: 'down' } }),
+      front({ armL: { to: [56, 30], bend: 'down' }, armR: { to: [204, 30], bend: 'down' } }),
+    ],
+  },
+  band_row: {
+    view: 'side',
+    work: ['torso', 'ua'],
+    equipment: [{ type: 'band', from: 'foot', to: 'hand' }],
+    poses: [
+      {
+        hip: [70, 170],
+        torso: 12,
+        arm: { to: [150, 142], bend: 'back' },
+        leg: { a: 92, b: 92 },
+        foot: 10,
+      },
+      {
+        hip: [70, 170],
+        torso: -10,
+        neck: -4,
+        arm: { to: [92, 140], bend: 'back' },
+        leg: { a: 92, b: 92 },
+        foot: 10,
+      },
+    ],
+  },
+  band_lateral_walk: {
+    view: 'front',
+    work: ['thigh'],
+    equipment: [{ type: 'band', between: 'feet' }],
+    poses: [
+      front({
+        hip: [128, 94],
+        legL: { to: [114, ANKLE], bend: 'back' },
+        legR: { to: [142, ANKLE], bend: 'fwd' },
+      }),
+      front({
+        hip: [140, 94],
+        legL: { to: [114, ANKLE], bend: 'back' },
+        legR: { to: [170, ANKLE], bend: 'fwd' },
+      }),
+    ],
+  },
+  band_curl: {
+    view: 'side',
+    work: ['ua'],
+    equipment: [{ type: 'band', from: 'foot', to: 'hand' }],
+    poses: [stand(120, { arm: { a: 178, b: 178 } }), stand(120, { arm: { a: 172, b: 25 } })],
+  },
+  band_squat: {
+    view: 'side',
+    work: ['thigh'],
+    equipment: [{ type: 'band', from: 'foot', to: 'hand' }],
+    poses: [
+      stand(120, { arm: { a: 160, b: 10 }, leg: plantedAt(124) }),
+      { hip: [98, 128], torso: 32, neck: 22, arm: { a: 170, b: 30 }, leg: plantedAt(124) },
+    ],
+  },
 };
