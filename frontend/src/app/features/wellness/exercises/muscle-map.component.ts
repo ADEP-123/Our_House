@@ -1,0 +1,150 @@
+import { Component, computed, inject, input } from '@angular/core';
+import { I18n } from '../../../core/i18n/i18n.service';
+import { TPipe } from '../../../core/i18n/t.pipe';
+import { MAP_BACK, MAP_BODY, MAP_FRONT, Muscle, Region, mirror } from './muscles';
+
+interface Zone {
+  muscle: Muscle;
+  region: Region;
+  level: 'primary' | 'secondary' | 'off';
+}
+
+/**
+ * Mapa del cuerpo (frente y espalda) con los grupos que trabaja un ejercicio: principales en el color
+ * secundario de la paleta, secundarios más suaves. Es la misma pieza que usará el aviso de grupos desatendidos.
+ */
+@Component({
+  selector: 'oh-muscle-map',
+  imports: [TPipe],
+  template: `
+    <div class="maps">
+      @for (side of sides(); track side.id) {
+        <figure>
+          <svg viewBox="18 6 104 290" role="img" [attr.aria-label]="side.label">
+            <circle class="body" cx="70" cy="27" r="16" />
+            <path class="body" [attr.d]="body" />
+            @for (z of side.zones; track $index) {
+              @if ('e' in z.region) {
+                <ellipse
+                  [class]="z.level"
+                  [attr.cx]="z.region.e[0]"
+                  [attr.cy]="z.region.e[1]"
+                  [attr.rx]="z.region.e[2]"
+                  [attr.ry]="z.region.e[3]"
+                />
+              } @else {
+                <polygon [class]="z.level" [attr.points]="z.region.p" />
+              }
+            }
+          </svg>
+          <figcaption>{{ side.label }}</figcaption>
+        </figure>
+      }
+    </div>
+    <ul class="legend">
+      <li><i class="primary"></i>{{ 'wellness.exercises.primary' | t }}</li>
+      @if (secondary().length) {
+        <li><i class="secondary"></i>{{ 'wellness.exercises.secondary' | t }}</li>
+      }
+    </ul>
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
+    .maps {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    figure {
+      display: grid;
+      justify-items: center;
+      gap: 4px;
+      margin: 0;
+    }
+    svg {
+      width: 100%;
+      max-width: 130px;
+      height: auto;
+    }
+    .body {
+      fill: var(--oh-background);
+      stroke: var(--oh-border-strong);
+      stroke-width: 1.5;
+      stroke-linejoin: round;
+    }
+    .off {
+      fill: color-mix(in srgb, var(--oh-text) 7%, var(--oh-surface));
+    }
+    .primary {
+      fill: var(--oh-secondary);
+    }
+    .secondary {
+      fill: color-mix(in srgb, var(--oh-secondary) 35%, var(--oh-surface));
+    }
+    figcaption {
+      font-size: 0.8125rem;
+      color: var(--oh-text-muted);
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px 16px;
+      margin: 8px 0 0;
+      padding: 0;
+      list-style: none;
+      font-size: 0.8125rem;
+      color: var(--oh-text-muted);
+    }
+    .legend li {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend i {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+    .legend i.primary {
+      background: var(--oh-secondary);
+    }
+    .legend i.secondary {
+      background: color-mix(in srgb, var(--oh-secondary) 35%, var(--oh-surface));
+    }
+  `,
+})
+export class MuscleMapComponent {
+  readonly primary = input<Muscle[]>([]);
+  readonly secondary = input<Muscle[]>([]);
+
+  private readonly i18n = inject(I18n);
+  protected readonly body = MAP_BODY;
+
+  protected readonly sides = computed(() => [
+    {
+      id: 'front',
+      label: this.i18n.t('wellness.exercises.frontView'),
+      zones: this.zones(MAP_FRONT),
+    },
+    { id: 'back', label: this.i18n.t('wellness.exercises.backView'), zones: this.zones(MAP_BACK) },
+  ]);
+
+  private zones(map: Partial<Record<Muscle, Region[]>>): Zone[] {
+    const p = new Set(this.primary());
+    const s = new Set(this.secondary());
+    const out: Zone[] = [];
+    for (const [muscle, regions] of Object.entries(map) as [Muscle, Region[]][]) {
+      const level = p.has(muscle) ? 'primary' : s.has(muscle) ? 'secondary' : 'off';
+      for (const r of regions) {
+        out.push({ muscle, region: r, level });
+        const m = mirror(r);
+        if (m) out.push({ muscle, region: m, level });
+      }
+    }
+    return out;
+  }
+}
