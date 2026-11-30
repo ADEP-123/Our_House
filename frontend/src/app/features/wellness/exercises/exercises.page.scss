@@ -106,3 +106,31 @@
   border-radius: var(--oh-radius);
   background: var(--oh-surface);
 }
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+/* "Propios" se distingue de los filtros de equipo */
+.chip.own {
+  border-style: dashed;
+}
+
+.owner {
+  justify-self: start;
+  margin-top: 2px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--oh-secondary-soft);
+  color: var(--oh-secondary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+oh-muscle-map {
+  justify-self: center;
+}

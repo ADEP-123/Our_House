@@ -15,6 +15,7 @@ interface Zone {
  */
 @Component({
   selector: 'oh-muscle-map',
+  host: { '[class.compact]': 'compact()' },
   imports: [TPipe],
   template: `
     <div class="maps">
@@ -37,16 +38,20 @@ interface Zone {
               }
             }
           </svg>
-          <figcaption>{{ side.label }}</figcaption>
+          @if (!compact()) {
+            <figcaption>{{ side.label }}</figcaption>
+          }
         </figure>
       }
     </div>
-    <ul class="legend">
-      <li><i class="primary"></i>{{ 'wellness.exercises.primary' | t }}</li>
-      @if (secondary().length) {
-        <li><i class="secondary"></i>{{ 'wellness.exercises.secondary' | t }}</li>
-      }
-    </ul>
+    @if (!compact()) {
+      <ul class="legend">
+        <li><i class="primary"></i>{{ 'wellness.exercises.primary' | t }}</li>
+        @if (secondary().length) {
+          <li><i class="secondary"></i>{{ 'wellness.exercises.secondary' | t }}</li>
+        }
+      </ul>
+    }
   `,
   styles: `
     :host {
@@ -67,6 +72,11 @@ interface Zone {
       width: 100%;
       max-width: 130px;
       height: auto;
+    }
+    /* Miniatura (tarjeta del catálogo): del mismo alto que los dibujos */
+    :host(.compact) svg {
+      height: 128px;
+      width: auto;
     }
     .body {
       fill: var(--oh-background);
@@ -120,6 +130,8 @@ interface Zone {
 export class MuscleMapComponent {
   readonly primary = input<Muscle[]>([]);
   readonly secondary = input<Muscle[]>([]);
+  /** Sin leyenda ni rótulos, del alto de las miniaturas */
+  readonly compact = input(false);
 
   private readonly i18n = inject(I18n);
   protected readonly body = MAP_BODY;
