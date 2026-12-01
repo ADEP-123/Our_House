@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { todayIn } from '../src/lib/recurrence.js';
 import {
   deloadSets,
+  rampWeek,
   routineMinutes,
+  scaleSets,
+  weekFactor,
   volumeStatus,
   warmupWeight,
   weeklyVolume,
@@ -48,7 +51,7 @@ describe('cálculos del plan (lib/training.ts)', () => {
     const plan = { routines: [a], days: { 1: 'a', 2: null, 3: null, 4: 'a', 5: null, 6: null, 7: null } as const };
     const v = weeklyVolume(plan, (i) => muscles[i.exerciseId] ?? null);
     expect(v).toEqual({ chest: 8, triceps: 4, shoulders: 4, lats: 6, biceps: 3 });
-    expect(weeklyVolume(plan, (i) => muscles[i.exerciseId] ?? null, true)).toEqual({
+    expect(weeklyVolume(plan, (i) => muscles[i.exerciseId] ?? null, 0.5)).toEqual({
       chest: 4,
       triceps: 2,
       shoulders: 2,
@@ -63,6 +66,19 @@ describe('cálculos del plan (lib/training.ts)', () => {
       'high',
       'ok',
     ]);
+  });
+
+  it('recuperación: 60 % dos semanas, 80 % la tercera; la descarga manda', () => {
+    expect([rampWeek('2026-11-30', '2026-11-30'), rampWeek('2026-11-30', '2026-12-13'), rampWeek('2026-11-30', '2026-12-14')]).toEqual([
+      0, 1, 2,
+    ]);
+    expect(rampWeek('2026-11-30', '2026-12-21')).toBeNull();
+    expect(rampWeek(null, '2026-12-01')).toBeNull();
+    expect(weekFactor({ deloadUntil: null, rampStart: '2026-11-30' }, '2026-12-01')).toBe(0.6);
+    expect(weekFactor({ deloadUntil: null, rampStart: '2026-11-30' }, '2026-12-15')).toBe(0.8);
+    expect(weekFactor({ deloadUntil: '2026-12-02', rampStart: '2026-11-30' }, '2026-12-01')).toBe(0.5);
+    expect(weekFactor({ deloadUntil: '2026-11-29', rampStart: null }, '2026-12-01')).toBe(1);
+    expect([scaleSets(3, 0.6), scaleSets(4, 0.6), scaleSets(1, 0.6), scaleSets(4, 0.8), scaleSets(4, 1)]).toEqual([2, 2, 1, 3, 4]);
   });
 
   it('duración estimada y peso del calentamiento', () => {
