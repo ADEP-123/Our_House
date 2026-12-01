@@ -1,0 +1,249 @@
+.page {
+  display: grid;
+  gap: 14px;
+  max-width: 760px;
+
+  /* Con el descanso abierto, que no tape las últimas series */
+  &.resting {
+    padding-bottom: 96px;
+  }
+}
+
+.back {
+  justify-self: start;
+  text-decoration: none;
+  font-size: 0.9375rem;
+}
+
+.head {
+  display: grid;
+  gap: 8px;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  > div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  h1 {
+    font-size: 1.375rem;
+    line-height: 1.2;
+  }
+}
+
+.meta {
+  font-size: 0.875rem;
+  color: var(--oh-text-muted);
+}
+
+.clock {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--oh-text);
+}
+
+.sound {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--oh-border);
+  border-radius: 999px;
+  background: var(--oh-surface);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.progress {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--oh-text) 8%, var(--oh-surface));
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    background: var(--oh-success);
+    transition: width 0.3s ease;
+  }
+}
+
+.factor {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--oh-secondary);
+}
+
+/* Los ejercicios de la sesión, en fila (se desplaza de lado) */
+.strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+
+  button {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 180px;
+    min-height: 38px;
+    padding: 0 12px 0 6px;
+    border: 1px solid var(--oh-border);
+    border-radius: 999px;
+    background: var(--oh-surface);
+    color: var(--oh-text);
+    font: inherit;
+    font-size: 0.8125rem;
+    cursor: pointer;
+
+    &[aria-current='step'] {
+      border-color: var(--oh-primary);
+      box-shadow: inset 0 0 0 1px var(--oh-primary);
+      font-weight: 600;
+    }
+
+    &.complete .num {
+      background: var(--oh-success);
+      color: #fff;
+    }
+
+    &.add {
+      padding: 0 12px;
+      border-style: dashed;
+      color: var(--oh-primary);
+    }
+  }
+
+  .num {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--oh-text) 8%, var(--oh-surface));
+    font-weight: 700;
+  }
+
+  .nm {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.current {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+.visual {
+  display: grid;
+  justify-items: center;
+
+  /* En el celular más chico: las series tienen que verse sin mucho desplazamiento */
+  oh-exercise-figure,
+  .frames {
+    width: 100%;
+    max-width: 280px;
+
+    @media (min-width: 700px) {
+      max-width: 420px;
+    }
+  }
+}
+
+/* Fotos de inicio y final alternándose */
+.frames {
+  display: grid;
+
+  img {
+    grid-area: 1 / 1;
+    width: 100%;
+    height: auto;
+    border-radius: var(--oh-radius-sm);
+  }
+
+  img:last-child {
+    animation: swap 2.2s steps(1) infinite;
+  }
+}
+
+@keyframes swap {
+  0% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frames img:last-child {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+.ex-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+
+  h2 {
+    font-size: 1.25rem;
+  }
+}
+
+.info {
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.warmup {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: var(--oh-radius-sm);
+  background: var(--oh-secondary-soft);
+  font-size: 0.875rem;
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--oh-primary);
+  }
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 18px;
+}
+
+.danger {
+  color: var(--oh-error);
+}

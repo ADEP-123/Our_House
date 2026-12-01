@@ -1,0 +1,209 @@
+@if (!loaded()) {
+  <p class="oh-muted" role="status">{{ 'common.loading' | t }}</p>
+} @else if (s(); as s) {
+  <div class="page" [class.resting]="!!s.restUntil">
+    <header class="head">
+      <a class="back" routerLink="/bienestar/entrenamiento">← {{ 'wellness.training.back' | t }}</a>
+      <div class="title-row">
+        <div>
+          <h1>{{ s.routineName || ('wellness.training.session.free' | t) }}</h1>
+          <p class="meta">
+            <span class="clock" [attr.aria-label]="'wellness.training.session.elapsed' | t">{{
+              elapsed()
+            }}</span>
+            ·
+            {{
+              'wellness.training.session.progress' | t: { done: count().done, total: count().total }
+            }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="sound"
+          [attr.aria-pressed]="sound()"
+          [attr.aria-label]="'wellness.training.session.sound' | t"
+          [title]="'wellness.training.session.sound' | t"
+          (click)="toggleSound()"
+        >
+          {{ sound() ? '🔔' : '🔕' }}
+        </button>
+        <button type="button" class="oh-btn oh-btn--filled" (click)="openFinish()">
+          {{ 'wellness.training.session.finish' | t }}
+        </button>
+      </div>
+      <div class="progress" aria-hidden="true">
+        <i [style.width.%]="count().total ? (count().done / count().total) * 100 : 0"></i>
+      </div>
+      @if (s.factor < 1) {
+        <p class="factor">{{ 'wellness.training.session.factor' | t: { pct: s.factor * 100 } }}</p>
+      }
+    </header>
+
+    <!-- Ejercicios de la sesión -->
+    @if (s.exercises.length) {
+      <nav class="strip" [attr.aria-label]="'wellness.training.session.exercises' | t">
+        @for (e of s.exercises; track e.id; let n = $index) {
+          <button
+            type="button"
+            [attr.aria-current]="n === s.current ? 'step' : null"
+            [class.complete]="allDone(e)"
+            (click)="go(n)"
+          >
+            <span class="num">{{ allDone(e) ? '✓' : n + 1 }}</span>
+            <span class="nm">{{ name(e) }}</span>
+          </button>
+        }
+        <button type="button" class="add" (click)="addExercise()">
+          + {{ 'wellness.training.edit.addExercise' | t }}
+        </button>
+      </nav>
+    }
+
+    @if (current(); as c) {
+      @let e = entry(c);
+      <section class="oh-panel current" [attr.aria-labelledby]="'ex-' + c.id">
+        <div class="visual">
+          @if (e?.drawing; as d) {
+            <oh-exercise-figure [drawing]="d" mode="anim" [label]="name(c)" />
+          } @else if (e?.photo; as p) {
+            <div class="frames">
+              <img [src]="p" alt="" width="600" height="400" crossorigin="anonymous" />
+              <img
+                [src]="p.replace('/0.jpg', '/1.jpg')"
+                alt=""
+                width="600"
+                height="400"
+                crossorigin="anonymous"
+              />
+            </div>
+          }
+        </div>
+        <div class="ex-head">
+          <h2 [id]="'ex-' + c.id">{{ name(c) }}</h2>
+          @if (e) {
+            <a class="info" [routerLink]="e.link">{{ 'wellness.training.session.howTo' | t }}</a>
+          }
+        </div>
+
+        @if (warmupText(); as w) {
+          <div class="warmup">
+            <strong>{{ 'wellness.training.session.warmup' | t }}</strong>
+            @for (line of w; track $index) {
+              <label>
+                <input
+                  type="checkbox"
+                  [checked]="s.warmup[$index]"
+                  (change)="toggleWarmup($any($index))"
+                />
+                {{ line }}
+              </label>
+            }
+          </div>
+        }
+
+        <oh-session-exercise
+          [exercise]="c"
+          [last]="last()[c.source + ':' + c.exerciseId]?.sets ?? null"
+          [units]="units()"
+          [note]="noteOf(c)"
+          (changed)="changed($event)"
+          (setDone)="setDone(c)"
+          (noteChange)="saveNote(c, $event)"
+        />
+
+        <div class="pager">
+          <button
+            type="button"
+            class="oh-btn oh-btn--text"
+            [disabled]="s.current === 0"
+            (click)="go(s.current - 1)"
+          >
+            ← {{ 'wellness.training.session.prev' | t }}
+          </button>
+          <button type="button" class="oh-btn oh-btn--text danger" (click)="removeCurrent()">
+            {{ 'wellness.training.session.removeExercise' | t }}
+          </button>
+          @if (s.current < s.exercises.length - 1) {
+            <button type="button" class="oh-btn oh-btn--tonal" (click)="go(s.current + 1)">
+              {{ 'wellness.training.session.next' | t }} →
+            </button>
+          } @else {
+            <button type="button" class="oh-btn oh-btn--tonal" (click)="openFinish()">
+              {{ 'wellness.training.session.finish' | t }}
+            </button>
+          }
+        </div>
+      </section>
+    } @else {
+      <section class="oh-panel empty">
+        <p>{{ 'wellness.training.session.emptyFree' | t }}</p>
+        <button type="button" class="oh-btn oh-btn--filled" (click)="addExercise()">
+          + {{ 'wellness.training.edit.addExercise' | t }}
+        </button>
+      </section>
+    }
+  </div>
+
+  <oh-rest-timer
+    [until]="s.restUntil"
+    [total]="s.restTotal"
+    [sound]="sound()"
+    (add)="live.addRest($event)"
+    (skip)="live.stopRest()"
+    (ended)="live.stopRest()"
+  />
+
+  <dialog #finishDialog aria-labelledby="finish-title">
+    <h2 id="finish-title">{{ 'wellness.training.session.finishTitle' | t }}</h2>
+    @if (pending()) {
+      <p>{{ 'wellness.training.session.pending' | t: { n: pending() } }}</p>
+      <div class="choices">
+        <button
+          type="button"
+          class="oh-btn oh-btn--filled"
+          [disabled]="busy()"
+          (click)="finish('completeAll')"
+        >
+          {{ 'wellness.training.session.completeAll' | t }}
+        </button>
+        <p class="oh-hint">{{ 'wellness.training.session.completeAllHint' | t }}</p>
+        <button
+          type="button"
+          class="oh-btn oh-btn--tonal"
+          [disabled]="busy()"
+          (click)="finish('save')"
+        >
+          {{ 'wellness.training.session.savePartial' | t }}
+        </button>
+        <button type="button" class="oh-btn oh-btn--text" (click)="closeFinish()">
+          {{ 'wellness.training.session.keepGoing' | t }}
+        </button>
+      </div>
+    } @else {
+      <p>{{ 'wellness.training.session.allDone' | t: { n: count().total } }}</p>
+      <div class="choices">
+        <button
+          type="button"
+          class="oh-btn oh-btn--filled"
+          [disabled]="busy()"
+          (click)="finish('save')"
+        >
+          {{ 'wellness.training.session.save' | t }}
+        </button>
+        <button type="button" class="oh-btn oh-btn--text" (click)="closeFinish()">
+          {{ 'wellness.training.session.keepGoing' | t }}
+        </button>
+      </div>
+    }
+    <button type="button" class="oh-btn oh-btn--text danger discard" (click)="discard()">
+      {{ 'wellness.training.session.discard' | t }}
+    </button>
+  </dialog>
+} @else {
+  <div class="page">
+    <a class="back" routerLink="/bienestar/entrenamiento">← {{ 'wellness.training.back' | t }}</a>
+    <p class="oh-alert">{{ 'wellness.training.session.none' | t }}</p>
+  </div>
+}
+
+<oh-exercise-picker (picked)="picked($event)" />
