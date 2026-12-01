@@ -41,7 +41,7 @@ describe('ejercicios propios', () => {
     const ana = users.ana!;
     expect((await create(ana, { primary: [] }).expect(400)).body.fields).toEqual({ primary: 'EXERCISE_PRIMARY_REQUIRED' });
     expect((await create(ana, { primary: ['wings'] }).expect(400)).body.fields).toEqual({ 'primary.0': 'EXERCISE_MUSCLE_INVALID' });
-    expect((await create(ana, { equipment: ['kettlebell'] }).expect(400)).body.fields).toEqual({ 'equipment.0': 'EXERCISE_EQUIPMENT_INVALID' });
+    expect((await create(ana, { equipment: ['trampoline'] }).expect(400)).body.fields).toEqual({ 'equipment.0': 'EXERCISE_EQUIPMENT_INVALID' });
     expect((await create(ana, { name: '  ' }).expect(400)).body.fields).toEqual({ name: 'EXERCISE_NAME_REQUIRED' });
     expect((await create(ana, { secondary: ['lats'] }).expect(400)).body.error).toBe('EXERCISE_MUSCLE_REPEATED');
     expect((await create(ana, { figureId: 'no_existe' }).expect(400)).body.error).toBe('EXERCISE_FIGURE_INVALID');
