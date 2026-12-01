@@ -1,0 +1,193 @@
+.back {
+  display: inline-block;
+  margin-bottom: 16px;
+  text-decoration: none;
+  font-size: 0.9375rem;
+}
+
+.page {
+  display: grid;
+  gap: 16px;
+  max-width: 960px;
+}
+
+.head p {
+  max-width: 62ch;
+}
+
+.form {
+  display: grid;
+  gap: 22px;
+}
+
+.step {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: 10px;
+    font-size: 1.0625rem;
+    font-weight: 700;
+  }
+}
+
+/* Tarjetas que se eligen (radio escondido; el foco del teclado se ve en la tarjeta) */
+.card,
+.goal {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--oh-border);
+  border-radius: var(--oh-radius);
+  background: var(--oh-surface);
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--oh-focus);
+    outline-offset: 2px;
+  }
+
+  &.on {
+    border-color: var(--oh-primary);
+    box-shadow: inset 0 0 0 1px var(--oh-primary);
+  }
+}
+
+.cards {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+}
+
+.card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.level {
+  font-size: 0.8125rem;
+  color: var(--oh-text-muted);
+}
+
+.desc {
+  font-size: 0.875rem;
+  color: var(--oh-text-muted);
+}
+
+/* La semana del programa: los días de entrenamiento rellenos */
+.week {
+  display: flex;
+  gap: 4px;
+
+  i {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 26px;
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--oh-text) 6%, var(--oh-surface));
+    color: var(--oh-text-muted);
+    font-size: 0.75rem;
+    font-style: normal;
+    font-weight: 700;
+  }
+
+  i.train {
+    background: var(--oh-primary);
+    color: var(--oh-on-primary);
+  }
+}
+
+.goals {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+
+  span {
+    font-size: 0.875rem;
+    color: var(--oh-text-muted);
+  }
+}
+
+.seg {
+  justify-self: start;
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--oh-border-strong);
+  border-radius: 999px;
+
+  button {
+    min-height: 34px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--oh-text);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      background: var(--oh-primary);
+      color: var(--oh-on-primary);
+    }
+  }
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9375rem;
+
+  input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--oh-primary);
+  }
+}
+
+.note {
+  padding: 10px 14px;
+  border-radius: var(--oh-radius-sm);
+  background: var(--oh-secondary-soft);
+  font-size: 0.875rem;
+}
+
+.actions {
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  top: auto;
+  display: grid;
+  gap: 8px;
+  box-shadow: 0 -1px 0 var(--oh-border);
+
+  @media (min-width: 840px) {
+    bottom: 0;
+  }
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 16px;
+}
+
+.hint {
+  font-size: 0.8125rem;
+}

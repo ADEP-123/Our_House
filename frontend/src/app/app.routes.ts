@@ -130,6 +130,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/wellness/training/plan-edit.page').then((m) => m.PlanEditPage),
       },
       {
+        path: 'bienestar/entrenamiento/programas',
+        loadComponent: () => import('./features/wellness/training/programs.page').then((m) => m.ProgramsPage),
+      },
+      {
         path: 'bienestar/entrenamiento/plan/:planId',
         loadComponent: () => import('./features/wellness/training/plan-edit.page').then((m) => m.PlanEditPage),
       },

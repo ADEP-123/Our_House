@@ -11,7 +11,13 @@ export interface TrainingPlan {
   name: string;
   place: Place;
   warmup: boolean;
+  /** Lo ven las personas de mis grupos */
+  shared: boolean;
+  /** Programa con el que se creó */
+  program: ProgramId | null;
   active: boolean;
+  /** Recuperación en curso: desde cuándo sube el volumen */
+  rampStart: string | null;
   /** Semana de descarga hasta esta fecha (incluida); null = semana normal */
   deloadUntil: string | null;
   routines: PlanRoutine[];
@@ -19,7 +25,33 @@ export interface TrainingPlan {
   updatedAt: string;
 }
 
-export type PlanInput = Pick<TrainingPlan, 'name' | 'place' | 'warmup' | 'routines' | 'days'> & {
+export type ProgramId = 'first_time' | 'recovery' | 'upper_lower' | 'ppl3' | 'ppl6';
+export type ProgramGoal = 'keep' | 'lose' | 'gain_clean' | 'gain_dirty';
+
+/** Plan que comparte alguien de mis grupos */
+export interface SharedPlan extends TrainingPlan {
+  owner: { id: string; nickname: string };
+}
+
+export interface ProgramResult {
+  plan: TrainingPlan;
+  /** Qué pasó con las calorías del perfil (null si no se pidió) */
+  profile:
+    | { applied: true; goal: 'lose' | 'gain'; adjustPct: number; targetCleared: boolean }
+    | { applied: false; reason: 'no_profile' | 'habits' }
+    | null;
+}
+
+export interface TrainingSettings {
+  calendar: boolean;
+  reminderHour: number;
+  google: { available: boolean; connected: boolean };
+}
+
+export type PlanInput = Pick<
+  TrainingPlan,
+  'name' | 'place' | 'warmup' | 'shared' | 'routines' | 'days'
+> & {
   id?: string;
 };
 
@@ -98,6 +130,35 @@ export class TrainingService {
     return this.plan(
       this.http.put<{ plan: TrainingPlan }>(`/api/training/plans/${id}/deload`, { on }),
     );
+  }
+
+  async shared(): Promise<SharedPlan[]> {
+    return (await firstValueFrom(this.http.get<{ plans: SharedPlan[] }>('/api/training/shared')))
+      .plans;
+  }
+
+  copy(id: string): Promise<{ plan: TrainingPlan; skipped: number }> {
+    return firstValueFrom(
+      this.http.post<{ plan: TrainingPlan; skipped: number }>(`/api/training/plans/${id}/copy`, {}),
+    );
+  }
+
+  applyProgram(input: {
+    id: string;
+    program: ProgramId;
+    place: Place;
+    goal: ProgramGoal;
+    adjustCalories: boolean;
+  }): Promise<ProgramResult> {
+    return firstValueFrom(this.http.post<ProgramResult>('/api/training/programs', input));
+  }
+
+  settings(): Promise<TrainingSettings> {
+    return firstValueFrom(this.http.get<TrainingSettings>('/api/training/settings'));
+  }
+
+  setSettings(input: { calendar: boolean; reminderHour: number }): Promise<TrainingSettings> {
+    return firstValueFrom(this.http.put<TrainingSettings>('/api/training/settings', input));
   }
 
   async setMinimums(minimums: Partial<Record<Muscle, number>>): Promise<Record<Muscle, number>> {
