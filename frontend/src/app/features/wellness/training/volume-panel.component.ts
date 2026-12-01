@@ -46,8 +46,8 @@ interface Row {
         {{ 'wellness.training.volume.alertHigh' | t: { list: high().join(', ') } }}
       </p>
     }
-    @if (deload()) {
-      <p class="oh-muted note">{{ 'wellness.training.volume.deloadNote' | t }}</p>
+    @if (note(); as n) {
+      <p class="oh-muted note">{{ n }}</p>
     }
 
     <div class="body">
@@ -70,7 +70,8 @@ interface Row {
 export class VolumePanelComponent {
   readonly volume = input.required<Record<string, number>>();
   readonly minimums = input.required<Record<Muscle, number>>();
-  readonly deload = input(false);
+  /** Aviso cuando la semana no es completa (descarga o recuperación) */
+  readonly note = input<string | null>(null);
   readonly editable = input(true);
   readonly headingId = input('volume-title');
   readonly editMinimums = output();

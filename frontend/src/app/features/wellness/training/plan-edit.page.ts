@@ -105,6 +105,7 @@ export class PlanEditPage {
   protected readonly name = signal('');
   protected readonly place = signal<Place>('gym');
   protected readonly warmup = signal(true);
+  protected readonly shared = signal(false);
   protected readonly routines = signal<PlanRoutine[]>([]);
   protected readonly days = signal<Record<Weekday, string | null>>(emptyDays());
   protected readonly openId = signal<string | null>(null);
@@ -148,6 +149,7 @@ export class PlanEditPage {
         this.name.set(plan.name);
         this.place.set(plan.place);
         this.warmup.set(plan.warmup);
+        this.shared.set(plan.shared);
         this.routines.set(plan.routines);
         this.days.set({ ...plan.days });
         this.openId.set(plan.routines[0]?.id ?? null);
@@ -400,6 +402,7 @@ export class PlanEditPage {
       name: this.name().trim(),
       place: this.place(),
       warmup: this.warmup(),
+      shared: this.shared(),
       routines: this.routines().map((r) => ({ ...r, name: r.name.trim() })),
       days: this.days(),
     };

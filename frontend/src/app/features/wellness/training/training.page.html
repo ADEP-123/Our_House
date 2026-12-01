@@ -18,9 +18,14 @@
         <h2>{{ 'wellness.training.emptyTitle' | t }}</h2>
         <p class="oh-muted">{{ 'wellness.training.emptyBody' | t }}</p>
         @if (!offline()) {
-          <a class="oh-btn oh-btn--filled" routerLink="/bienestar/entrenamiento/nuevo">
-            {{ 'wellness.training.create' | t }}
-          </a>
+          <div class="empty-actions">
+            <a class="oh-btn oh-btn--filled" routerLink="/bienestar/entrenamiento/programas">
+              {{ 'wellness.training.programs.open' | t }}
+            </a>
+            <a class="oh-btn oh-btn--tonal" routerLink="/bienestar/entrenamiento/nuevo">
+              {{ 'wellness.training.createOwn' | t }}
+            </a>
+          </div>
         }
       </section>
     } @else {
@@ -46,6 +51,10 @@
               </div>
             }
           </div>
+
+          @if (ramp() !== null) {
+            <p class="ramp" role="status">{{ rampText() }}</p>
+          }
 
           <!-- La semana -->
           <div class="week" role="tablist" [attr.aria-label]="'wellness.training.week' | t">
@@ -160,7 +169,7 @@
               [volume]="volume()"
               [minimums]="minimums()"
               [editable]="!offline()"
-              [deload]="deload()"
+              [note]="volumeNote()"
               (editMinimums)="openMinimums()"
             />
           </section>
@@ -176,9 +185,14 @@
             {{ (active() ? 'wellness.training.otherPlans' : 'wellness.training.plans') | t }}
           </h2>
           @if (!offline() && plans().length < 10) {
-            <a class="oh-btn oh-btn--text" routerLink="/bienestar/entrenamiento/nuevo"
-              >+ {{ 'wellness.training.create' | t }}</a
-            >
+            <span class="plans-links">
+              <a class="oh-btn oh-btn--text" routerLink="/bienestar/entrenamiento/programas">{{
+                'wellness.training.programs.open' | t
+              }}</a>
+              <a class="oh-btn oh-btn--text" routerLink="/bienestar/entrenamiento/nuevo"
+                >+ {{ 'wellness.training.create' | t }}</a
+              >
+            </span>
           }
         </div>
         @for (p of active() ? others() : plans(); track p.id) {
@@ -240,6 +254,11 @@
           }
         }
       </section>
+    }
+
+    @if (!offline()) {
+      <oh-calendar-reminders [hasActive]="!!active()" />
+      <oh-shared-plans (copied)="copied()" />
     }
   }
 </div>

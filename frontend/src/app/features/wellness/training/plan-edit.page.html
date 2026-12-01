@@ -64,6 +64,18 @@
             />
             {{ 'wellness.training.edit.warmup' | t }}
           </label>
+
+          <div class="share">
+            <label class="check">
+              <input
+                type="checkbox"
+                [checked]="shared()"
+                (change)="shared.set($any($event.target).checked)"
+              />
+              {{ 'wellness.training.edit.share' | t }}
+            </label>
+            <p class="oh-hint">{{ 'wellness.training.edit.shareHint' | t }}</p>
+          </div>
         </section>
 
         <!-- Rutinas -->

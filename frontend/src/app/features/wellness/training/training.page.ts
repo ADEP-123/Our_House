@@ -14,11 +14,14 @@ import { WellnessNavComponent } from '../wellness-nav.component';
 import { ExerciseIndexService } from './exercise-index.service';
 import { MinimumsDialogComponent } from './minimums-dialog.component';
 import {
+  RAMP,
   WARMUP,
   WEEKDAYS,
-  deloadSets,
+  rampWeek,
   routineMinutes,
+  scaleSets,
   warmupWeight,
+  weekFactor,
   weeklyVolume,
   type PlanItem,
   type PlanRoutine,
@@ -34,6 +37,8 @@ import {
 } from './training-format';
 import { TrainingPlan, TrainingService } from './training.service';
 import { VolumePanelComponent } from './volume-panel.component';
+import { SharedPlansComponent } from './shared-plans.component';
+import { CalendarRemindersComponent } from './calendar-reminders.component';
 
 /**
  * Entrenamiento: el plan activo (la semana, el detalle de cada día con calentamiento y descarga, el volumen
@@ -49,6 +54,8 @@ import { VolumePanelComponent } from './volume-panel.component';
     ExerciseFigureComponent,
     VolumePanelComponent,
     MinimumsDialogComponent,
+    SharedPlansComponent,
+    CalendarRemindersComponent,
   ],
   templateUrl: './training.page.html',
   styleUrls: ['./training.page.scss', './training-day.scss'],
@@ -84,11 +91,51 @@ export class TrainingPage implements OnInit {
   protected readonly shortDays = computed(() => weekdayNames(this.locale(), 'short'));
   protected readonly longDays = computed(() => weekdayNames(this.locale(), 'long'));
   protected readonly deload = computed(() => !!this.active()?.deloadUntil);
+  /** Volumen de esta semana: descarga (50 %), recuperación (60 / 80 %) o completo */
+  protected readonly factor = computed(() => {
+    const p = this.active();
+    return p && this.today() ? weekFactor(p, this.today()) : 1;
+  });
+  /** Semana de la recuperación (0 = primera) o null */
+  protected readonly ramp = computed(() => {
+    const p = this.active();
+    return p && this.today() ? rampWeek(p.rampStart, this.today()) : null;
+  });
 
   protected readonly volume = computed(() => {
     const p = this.active();
-    return p ? weeklyVolume(p, this.index.musclesOf) : {};
+    return p ? weeklyVolume(p, this.index.musclesOf, this.factor()) : {};
   });
+
+  /** Nota del panel de volumen cuando la semana no es completa */
+  protected readonly volumeNote = computed(() => {
+    if (this.deload()) return this.i18n.t('wellness.training.volume.deloadNote');
+    if (this.ramp() !== null) {
+      return this.i18n.t('wellness.training.volume.rampNote', {
+        pct: Math.round(this.factor() * 100),
+      });
+    }
+    return null;
+  });
+
+  protected rampText(): string {
+    const week = this.ramp();
+    const p = this.active();
+    if (week === null || !p?.rampStart) return '';
+    const end = new Date(`${p.rampStart}T12:00:00Z`);
+    end.setUTCDate(end.getUTCDate() + RAMP.length * 7);
+    return this.i18n.t('wellness.training.ramp', {
+      week: week + 1,
+      weeks: RAMP.length,
+      pct: Math.round(RAMP[week]! * 100),
+      date: shortDate(end.toISOString().slice(0, 10), this.locale()),
+    });
+  }
+
+  /** Al copiar un plan del grupo, recargar la lista */
+  protected copied(): Promise<void> {
+    return this.reload();
+  }
 
   /** Rutina del día elegido (null = descanso) */
   protected readonly dayRoutine = computed(() => this.routineOf(this.active(), this.selected()));
@@ -124,7 +171,7 @@ export class TrainingPage implements OnInit {
   }
 
   protected minutes(r: PlanRoutine): number {
-    return routineMinutes(r, !!this.active()?.warmup, this.deload());
+    return routineMinutes(r, !!this.active()?.warmup, this.factor());
   }
 
   protected placeName(p: TrainingPlan): string {
@@ -152,7 +199,7 @@ export class TrainingPage implements OnInit {
       }
       return parts.join(' · ');
     }
-    const sets = this.deload() ? deloadSets(i.sets ?? 0) : (i.sets ?? 0);
+    const sets = scaleSets(i.sets ?? 0, this.factor());
     parts.push(`${sets} × ${repsText(i)}`);
     if (i.weightKg) parts.push(this.weight(i.weightKg));
     parts.push(this.i18n.t('wellness.training.restLine', { time: restText(i.restS ?? 0) }));

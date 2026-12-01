@@ -79,6 +79,7 @@ h2 {
 
 .plans-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -108,4 +109,19 @@ h2 {
 
 .danger {
   color: var(--oh-error);
+}
+
+.empty-actions,
+.plans-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ramp {
+  padding: 10px 14px;
+  border-radius: var(--oh-radius-sm);
+  background: var(--oh-secondary-soft);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
