@@ -97,6 +97,63 @@ const minimums = z.strictObject({
   ),
 });
 
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'TRAINING_DATE_INVALID');
+const num = (min: number, max: number, code: string) => z.number(code).min(min, code).max(max, code);
+const optInt = (min: number, max: number, code: string) => z.int(code).min(min, code).max(max, code).nullable().default(null);
+
+const sessionSet = z.strictObject({
+  id: z.uuid(),
+  done: z.boolean(),
+  weightKg: num(0, 999.99, 'TRAINING_WEIGHT_INVALID')
+    .transform((v) => Math.round(v * 100) / 100)
+    .nullable()
+    .default(null),
+  reps: optInt(0, 500, 'TRAINING_REPS_INVALID'),
+  effort: optInt(1, 3, 'TRAINING_EFFORT_INVALID'),
+  minutes: num(0, 600, 'TRAINING_MINUTES_INVALID')
+    .transform((v) => Math.round(v * 10) / 10)
+    .nullable()
+    .default(null),
+  distanceKm: num(0, 999.99, 'TRAINING_DISTANCE_INVALID')
+    .transform((v) => Math.round(v * 100) / 100)
+    .nullable()
+    .default(null),
+});
+
+const sessionExercise = z.strictObject({
+  id: z.uuid(),
+  kind: z.enum(['strength', 'cardio']),
+  source: z.enum(['drawn', 'custom', 'library']),
+  exerciseId: z.string().min(1).max(80),
+  planItemId: z.uuid().nullable().default(null),
+  targetSets: optInt(1, 20, 'TRAINING_SETS_INVALID'),
+  targetRepsMin: optInt(1, 100, 'TRAINING_REPS_INVALID'),
+  targetRepsMax: optInt(1, 100, 'TRAINING_REPS_INVALID'),
+  restS: optInt(0, 600, 'TRAINING_REST_INVALID'),
+  sets: z.array(sessionSet).max(30, 'TRAINING_SETS_TOO_MANY'),
+});
+
+const session = z
+  .strictObject({
+    planId: z.uuid().nullable().default(null),
+    routineId: z.uuid().nullable().default(null),
+    routineName: z.string().trim().max(40).nullable().default(null),
+    date,
+    startedAt: z.iso.datetime({ offset: true }).nullable().default(null),
+    endedAt: z.iso.datetime({ offset: true }).nullable().default(null),
+    status: z.enum(['done', 'partial']),
+    loggedLater: z.boolean().default(false),
+    factor: z.number().min(0.1).max(1).default(1),
+    exercises: z.array(sessionExercise).max(30, 'TRAINING_ROUTINE_TOO_LONG'),
+  })
+  .refine(
+    (s) => {
+      const ids = [...s.exercises.map((e) => e.id), ...s.exercises.flatMap((e) => e.sets.map((t) => t.id))];
+      return new Set(ids).size === ids.length;
+    },
+    { path: ['exercises'], message: 'TRAINING_ID_REPEATED' },
+  );
+
 /** /api/training: planes de entrenamiento de la persona (varios, uno activo) y mínimos por grupo muscular */
 export const trainingRoutes = Router();
 trainingRoutes.use(requireAuth);
@@ -129,6 +186,31 @@ trainingRoutes.put(
   trainingController.setSettings,
 );
 trainingRoutes.put('/minimums', validateBody(minimums), trainingController.setMinimums);
+trainingRoutes.get('/sessions', trainingController.sessions);
+trainingRoutes.get('/last', trainingController.last);
+trainingRoutes.get('/notes', trainingController.notes);
+trainingRoutes.put(
+  '/notes',
+  validateBody(
+    z.strictObject({
+      source: z.enum(['drawn', 'custom', 'library']),
+      exerciseId: z.string().min(1).max(80),
+      note: z
+        .string()
+        .trim()
+        .max(200, 'TRAINING_NOTE_TOO_LONG')
+        .transform((v) => v || null)
+        .nullable(),
+    }),
+  ),
+  trainingController.setNote,
+);
+const oneSession = Router({ mergeParams: true });
+trainingRoutes.use('/sessions/:sessionId', checkIds, oneSession);
+oneSession.get('/', trainingController.session);
+oneSession.put('/', validateBody(session), trainingController.saveSession);
+oneSession.delete('/', trainingController.removeSession);
+
 const one = Router({ mergeParams: true });
 trainingRoutes.use('/plans/:planId', checkIds, one);
 one.get('/', trainingController.get);

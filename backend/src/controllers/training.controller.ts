@@ -1,6 +1,11 @@
 import type { Request, Response } from 'express';
 import { currentUserId } from '../middlewares/auth.js';
+import { trainingSessionsService } from '../services/training-sessions.service.js';
 import { trainingService } from '../services/training.service.js';
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const dateParam = (v: unknown) => (typeof v === 'string' && DATE.test(v) ? v : undefined);
+const sessionId = (req: Request) => String(req.params.sessionId);
 
 const id = (req: Request) => String(req.params.planId);
 
@@ -56,6 +61,37 @@ export const trainingController = {
 
   async setSettings(req: Request, res: Response): Promise<void> {
     res.json(await trainingService.setSettings(currentUserId(req), req.body));
+  },
+
+  async sessions(req: Request, res: Response): Promise<void> {
+    res.json(await trainingSessionsService.list(currentUserId(req), { from: dateParam(req.query.from), to: dateParam(req.query.to) }));
+  },
+
+  async session(req: Request, res: Response): Promise<void> {
+    res.json({ session: await trainingSessionsService.get(currentUserId(req), sessionId(req)) });
+  },
+
+  async saveSession(req: Request, res: Response): Promise<void> {
+    res.json({ session: await trainingSessionsService.save(currentUserId(req), sessionId(req), req.body) });
+  },
+
+  async removeSession(req: Request, res: Response): Promise<void> {
+    await trainingSessionsService.remove(currentUserId(req), sessionId(req));
+    res.status(204).end();
+  },
+
+  async last(req: Request, res: Response): Promise<void> {
+    const keys = typeof req.query.exercises === 'string' ? req.query.exercises.split(',').filter(Boolean) : [];
+    const except = typeof req.query.except === 'string' && /^[0-9a-f-]{36}$/i.test(req.query.except) ? req.query.except : null;
+    res.json({ last: await trainingSessionsService.last(currentUserId(req), keys, except) });
+  },
+
+  async notes(req: Request, res: Response): Promise<void> {
+    res.json({ notes: await trainingSessionsService.notes(currentUserId(req)) });
+  },
+
+  async setNote(req: Request, res: Response): Promise<void> {
+    res.json({ notes: await trainingSessionsService.setNote(currentUserId(req), req.body) });
   },
 
   async minimums(req: Request, res: Response): Promise<void> {
