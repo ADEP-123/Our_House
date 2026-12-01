@@ -125,3 +125,28 @@ h2 {
   font-size: 0.875rem;
   font-weight: 600;
 }
+
+/* Entrenamiento a medias */
+.resume {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--oh-primary);
+  border-radius: var(--oh-radius);
+  background: var(--oh-primary-soft);
+
+  p {
+    font-size: 0.9375rem;
+  }
+}
+
+.resume-actions,
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.start {
+  display: flex;
+}

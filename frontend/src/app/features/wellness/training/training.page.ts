@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { toApiError } from '../../../core/api/api-error';
 import { I18n } from '../../../core/i18n/i18n.service';
 import { TPipe } from '../../../core/i18n/t.pipe';
@@ -12,6 +12,8 @@ import type { Units } from '../wellness.models';
 import { WellnessService } from '../wellness.service';
 import { WellnessNavComponent } from '../wellness-nav.component';
 import { ExerciseIndexService } from './exercise-index.service';
+import { LiveSessionService } from './live-session.service';
+import { setsCount } from './session-logic';
 import { MinimumsDialogComponent } from './minimums-dialog.component';
 import {
   RAMP,
@@ -66,6 +68,8 @@ export class TrainingPage implements OnInit {
   private readonly index = inject(ExerciseIndexService);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
+  private readonly router = inject(Router);
+  protected readonly live = inject(LiveSessionService);
   protected readonly i18n = inject(I18n);
   protected readonly locale = this.i18n.locale;
 
@@ -132,6 +136,67 @@ export class TrainingPage implements OnInit {
     });
   }
 
+  // ---------- Entrenar ----------
+
+  /** Entrenamiento a medias: cuánto lleva y qué falta */
+  protected readonly liveInfo = computed(() => {
+    const s = this.live.session();
+    if (!s) return null;
+    const min = s.startedAt
+      ? Math.max(1, Math.round((Date.now() - Date.parse(s.startedAt)) / 60_000))
+      : 0;
+    return {
+      name: s.routineName || this.i18n.t('wellness.training.session.free'),
+      min,
+      ...setsCount(s.exercises),
+    };
+  });
+
+  protected async start(r: PlanRoutine): Promise<void> {
+    const p = this.active();
+    if (!p || this.live.session()) return;
+    this.busy.set(true);
+    try {
+      await this.live.startRoutine({
+        planId: p.id,
+        routine: r,
+        factor: this.factor(),
+        date: this.today(),
+        warmup: p.warmup,
+      });
+      await this.router.navigate(['/bienestar/entrenamiento/sesion']);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async startFree(): Promise<void> {
+    if (!this.live.session())
+      this.live.startFree(this.today(), this.i18n.t('wellness.training.session.free'));
+    await this.router.navigate(['/bienestar/entrenamiento/sesion']);
+  }
+
+  /** Desde el aviso del entrenamiento a medias: terminar así o marcar todo como completado */
+  protected async finishLive(mode: 'save' | 'completeAll'): Promise<void> {
+    this.busy.set(true);
+    try {
+      const res = await this.live.finish(mode);
+      if (res) {
+        this.toast.show(
+          this.i18n.t(
+            res.offline
+              ? 'wellness.training.session.savedOffline'
+              : 'wellness.training.session.saved',
+          ),
+        );
+      }
+    } catch (err) {
+      this.toast.show(this.i18n.error(toApiError(err).code));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   /** Al copiar un plan del grupo, recargar la lista */
   protected copied(): Promise<void> {
     return this.reload();
@@ -142,6 +207,7 @@ export class TrainingPage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     void this.index.load();
+    void this.live.ready;
     await this.reload();
     this.selected.set(this.todayDay() ?? 1);
   }
