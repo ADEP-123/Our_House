@@ -1,0 +1,430 @@
+<a class="back" routerLink="/bienestar/entrenamiento">← {{ 'wellness.training.back' | t }}</a>
+
+<div class="page">
+  <header class="head">
+    <h1>
+      {{
+        (editing() ? 'wellness.training.edit.editTitle' : 'wellness.training.edit.createTitle') | t
+      }}
+    </h1>
+  </header>
+
+  @if (loading()) {
+    <p class="oh-muted" role="status">{{ 'common.loading' | t }}</p>
+  } @else if (loadError(); as e) {
+    <p class="oh-alert is-error" role="alert">{{ e }}</p>
+  } @else {
+    <form class="layout" (submit)="$event.preventDefault(); save()" novalidate>
+      <div class="main">
+        <!-- Datos del plan -->
+        <section class="oh-panel basics">
+          <div class="oh-field">
+            <label for="plan-name">{{ 'wellness.training.edit.name' | t }}</label>
+            <input
+              id="plan-name"
+              class="oh-input"
+              maxlength="60"
+              autocomplete="off"
+              [placeholder]="'wellness.training.edit.namePlaceholder' | t"
+              [value]="name()"
+              [attr.aria-invalid]="!!fieldError('name')"
+              (input)="name.set(value($event))"
+            />
+            @if (fieldError('name'); as e) {
+              <p class="oh-error">{{ e }}</p>
+            }
+          </div>
+
+          <fieldset class="place">
+            <legend>{{ 'wellness.training.edit.place' | t }}</legend>
+            <div class="seg" role="group">
+              <button
+                type="button"
+                [attr.aria-pressed]="place() === 'gym'"
+                (click)="place.set('gym')"
+              >
+                {{ 'wellness.training.edit.gym' | t }}
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="place() === 'home'"
+                (click)="place.set('home')"
+              >
+                {{ 'wellness.training.edit.home' | t }}
+              </button>
+            </div>
+            <p class="oh-hint">{{ 'wellness.training.edit.placeHint' | t }}</p>
+          </fieldset>
+
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="warmup()"
+              (change)="warmup.set($any($event.target).checked)"
+            />
+            {{ 'wellness.training.edit.warmup' | t }}
+          </label>
+        </section>
+
+        <!-- Rutinas -->
+        <section class="routines" aria-labelledby="routines-title">
+          <div class="section-head">
+            <h2 id="routines-title">{{ 'wellness.training.edit.routines' | t }}</h2>
+            <p class="oh-muted">{{ 'wellness.training.edit.routinesHint' | t }}</p>
+          </div>
+
+          @for (r of routines(); track r.id; let ri = $index) {
+            <article
+              class="oh-panel routine"
+              [class.open]="openId() === r.id"
+              [class.has-error]="hasErrorsIn(ri)"
+            >
+              <header class="r-head">
+                <button
+                  type="button"
+                  class="r-toggle"
+                  [attr.aria-expanded]="openId() === r.id"
+                  [attr.aria-controls]="'r-body-' + r.id"
+                  (click)="toggle(r.id)"
+                >
+                  <strong>{{ r.name || ('wellness.training.edit.routineName' | t) }}</strong>
+                  <span class="r-meta">
+                    {{ 'wellness.training.exercisesCount' | t: { n: r.items.length } }}
+                    · {{ 'wellness.training.minutes' | t: { n: minutes(r) } }}
+                    @if (daysOf(r.id); as d) {
+                      · {{ d }}
+                    } @else {
+                      · {{ 'wellness.training.edit.routineUnassigned' | t }}
+                    }
+                  </span>
+                </button>
+                <span class="chev" aria-hidden="true">{{ openId() === r.id ? '▴' : '▾' }}</span>
+              </header>
+
+              @if (openId() === r.id) {
+                <div class="r-body" [id]="'r-body-' + r.id">
+                  <div class="r-name">
+                    <div class="oh-field">
+                      <label [for]="'r-name-' + r.id">{{
+                        'wellness.training.edit.routineName' | t
+                      }}</label>
+                      <input
+                        [id]="'r-name-' + r.id"
+                        class="oh-input"
+                        maxlength="40"
+                        autocomplete="off"
+                        [value]="r.name"
+                        [attr.aria-invalid]="!!fieldError('routines.' + ri + '.name')"
+                        (input)="renameRoutine(r.id, value($event))"
+                      />
+                      @if (fieldError('routines.' + ri + '.name'); as e) {
+                        <p class="oh-error">{{ e }}</p>
+                      }
+                    </div>
+                    <button
+                      type="button"
+                      class="oh-btn oh-btn--text danger"
+                      (click)="removeRoutine(r)"
+                    >
+                      {{ 'wellness.training.edit.removeRoutine' | t }}
+                    </button>
+                  </div>
+
+                  @if (warmupText(r); as w) {
+                    <p class="warmup">{{ w }}</p>
+                  }
+
+                  @if (r.items.length) {
+                    <ol
+                      class="items"
+                      cdkDropList
+                      [cdkDropListData]="r.items"
+                      (cdkDropListDropped)="drop(r.id, $event)"
+                    >
+                      @for (
+                        it of r.items;
+                        track it.id;
+                        let ii = $index, last = $last, first = $first
+                      ) {
+                        @let e = entry(it);
+                        @let at = 'routines.' + ri + '.items.' + ii;
+                        <li class="item" cdkDrag cdkDragLockAxis="y">
+                          <div class="i-head">
+                            <span
+                              class="handle"
+                              cdkDragHandle
+                              role="img"
+                              [attr.aria-label]="'wellness.training.edit.drag' | t"
+                            >
+                              <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />
+                              </svg>
+                            </span>
+                            <span class="thumb" aria-hidden="true">
+                              @if (e?.photo; as p) {
+                                <img
+                                  [src]="p"
+                                  alt=""
+                                  width="56"
+                                  height="42"
+                                  loading="lazy"
+                                  crossorigin="anonymous"
+                                />
+                              } @else if (e?.drawing; as d) {
+                                <oh-exercise-figure [drawing]="d" mode="still" [label]="''" />
+                              }
+                            </span>
+                            <span class="i-name">
+                              @if (e) {
+                                <strong>{{ e.name[locale()] }}</strong>
+                                <small>{{ musclesOf(e) }}</small>
+                              } @else {
+                                <strong class="gone">{{
+                                  'wellness.training.edit.deleted' | t
+                                }}</strong>
+                              }
+                              @if (fieldError(at + '.exerciseId'); as err) {
+                                <small class="oh-error">{{ err }}</small>
+                              }
+                            </span>
+                            <span class="i-actions">
+                              <button
+                                type="button"
+                                class="icon"
+                                [disabled]="first"
+                                (click)="move(r.id, ii, ii - 1)"
+                                [attr.aria-label]="'wellness.training.edit.moveUp' | t"
+                              >
+                                ↑
+                              </button>
+                              <button
+                                type="button"
+                                class="icon"
+                                [disabled]="last"
+                                (click)="move(r.id, ii, ii + 1)"
+                                [attr.aria-label]="'wellness.training.edit.moveDown' | t"
+                              >
+                                ↓
+                              </button>
+                            </span>
+                          </div>
+
+                          @if (it.kind === 'strength') {
+                            <div class="fields">
+                              <label>
+                                <span>{{ 'wellness.training.edit.sets' | t }}</span>
+                                <input
+                                  class="oh-input"
+                                  type="number"
+                                  inputmode="numeric"
+                                  min="1"
+                                  max="20"
+                                  [value]="it.sets ?? ''"
+                                  [attr.aria-invalid]="!!fieldError(at + '.sets')"
+                                  (input)="setNumber(r.id, it.id, 'sets', value($event))"
+                                />
+                              </label>
+                              <label class="reps">
+                                <span>{{ 'wellness.training.edit.reps' | t }}</span>
+                                <span class="range">
+                                  <input
+                                    class="oh-input"
+                                    type="number"
+                                    inputmode="numeric"
+                                    min="1"
+                                    max="100"
+                                    [value]="it.repsMin ?? ''"
+                                    [attr.aria-invalid]="!!fieldError(at + '.repsMin')"
+                                    (input)="setNumber(r.id, it.id, 'repsMin', value($event))"
+                                  />
+                                  <span aria-hidden="true">–</span>
+                                  <input
+                                    class="oh-input"
+                                    type="number"
+                                    inputmode="numeric"
+                                    min="1"
+                                    max="100"
+                                    [placeholder]="'wellness.training.edit.repsMaxPlaceholder' | t"
+                                    [attr.aria-label]="'wellness.training.edit.repsMax' | t"
+                                    [value]="it.repsMax ?? ''"
+                                    [attr.aria-invalid]="!!fieldError(at + '.repsMax')"
+                                    (input)="setNumber(r.id, it.id, 'repsMax', value($event))"
+                                  />
+                                </span>
+                              </label>
+                              <label>
+                                <span>{{
+                                  'wellness.training.edit.weight' | t: { unit: weightUnit() }
+                                }}</span>
+                                <input
+                                  class="oh-input"
+                                  type="number"
+                                  inputmode="decimal"
+                                  min="0"
+                                  step="0.5"
+                                  [placeholder]="'wellness.training.edit.optional' | t"
+                                  [value]="weightValue(it)"
+                                  (change)="setWeight(r.id, it.id, value($event))"
+                                />
+                              </label>
+                              <label>
+                                <span>{{ 'wellness.training.edit.rest' | t }}</span>
+                                <input
+                                  class="oh-input"
+                                  type="number"
+                                  inputmode="numeric"
+                                  min="0"
+                                  max="600"
+                                  step="15"
+                                  [value]="it.restS ?? ''"
+                                  (input)="setNumber(r.id, it.id, 'restS', value($event))"
+                                />
+                              </label>
+                            </div>
+                          } @else {
+                            <div class="fields">
+                              <label>
+                                <span>{{ 'wellness.training.edit.minutesLabel' | t }}</span>
+                                <input
+                                  class="oh-input"
+                                  type="number"
+                                  inputmode="numeric"
+                                  min="1"
+                                  max="600"
+                                  [value]="it.minutes ?? ''"
+                                  [attr.aria-invalid]="!!fieldError(at + '.minutes')"
+                                  (input)="setNumber(r.id, it.id, 'minutes', value($event))"
+                                />
+                              </label>
+                              <label>
+                                <span>{{
+                                  'wellness.training.edit.distance' | t: { unit: distanceUnit() }
+                                }}</span>
+                                <input
+                                  class="oh-input"
+                                  type="number"
+                                  inputmode="decimal"
+                                  min="0"
+                                  step="0.1"
+                                  [placeholder]="'wellness.training.edit.optional' | t"
+                                  [value]="distanceValue(it)"
+                                  (change)="setDistance(r.id, it.id, value($event))"
+                                />
+                              </label>
+                            </div>
+                          }
+                          @for (f of ['sets', 'repsMin', 'repsMax', 'minutes']; track f) {
+                            @if (fieldError(at + '.' + f); as err) {
+                              <p class="oh-error">{{ err }}</p>
+                            }
+                          }
+
+                          <div class="i-foot">
+                            @if (e) {
+                              <button
+                                type="button"
+                                class="oh-btn oh-btn--text"
+                                (click)="swap(r.id, it)"
+                              >
+                                {{ 'wellness.training.edit.swap' | t }}
+                              </button>
+                            }
+                            <button
+                              type="button"
+                              class="oh-btn oh-btn--text danger"
+                              (click)="removeItem(r.id, it.id)"
+                            >
+                              {{ 'wellness.training.edit.remove' | t }}
+                            </button>
+                          </div>
+                        </li>
+                      }
+                    </ol>
+                  } @else {
+                    <p class="oh-muted empty">{{ 'wellness.training.edit.routineEmpty' | t }}</p>
+                  }
+
+                  @if (r.items.length < maxItems) {
+                    <button
+                      type="button"
+                      class="oh-btn oh-btn--tonal add"
+                      (click)="addExercise(r.id)"
+                    >
+                      + {{ 'wellness.training.edit.addExercise' | t }}
+                    </button>
+                  } @else {
+                    <p class="oh-hint">{{ 'wellness.training.edit.tooManyItems' | t }}</p>
+                  }
+                </div>
+              }
+            </article>
+          }
+
+          @if (routines().length < maxRoutines) {
+            <button type="button" class="oh-btn oh-btn--outline" (click)="addRoutine()">
+              + {{ 'wellness.training.edit.addRoutine' | t }}
+            </button>
+          } @else {
+            <p class="oh-hint">{{ 'wellness.training.edit.tooManyRoutines' | t }}</p>
+          }
+        </section>
+
+        <!-- Semana -->
+        <section class="oh-panel week" aria-labelledby="week-title">
+          <h2 id="week-title">{{ 'wellness.training.edit.days' | t }}</h2>
+          <div class="days">
+            @for (d of weekdays; track d) {
+              <label>
+                <span>{{ dayNames()[d - 1] }}</span>
+                <select
+                  class="oh-input"
+                  [attr.aria-invalid]="!!fieldError('days.' + d)"
+                  (change)="setDay(d, value($event))"
+                >
+                  <option value="" [selected]="!days()[d]">
+                    {{ 'wellness.training.rest' | t }}
+                  </option>
+                  @for (r of routines(); track r.id) {
+                    <option [value]="r.id" [selected]="days()[d] === r.id">{{ r.name }}</option>
+                  }
+                </select>
+              </label>
+            }
+          </div>
+        </section>
+      </div>
+
+      <aside class="oh-panel side">
+        <oh-volume-panel
+          [volume]="volume()"
+          [minimums]="minimums()"
+          (editMinimums)="openMinimums()"
+          headingId="edit-volume"
+        />
+      </aside>
+
+      <div class="actions oh-sticky">
+        @if (error(); as e) {
+          <p class="oh-alert is-error" role="alert">{{ e }}</p>
+        }
+        <div class="buttons">
+          @if (editing()) {
+            <button type="button" class="oh-btn oh-btn--text danger" (click)="remove()">
+              {{ 'wellness.training.delete' | t }}
+            </button>
+          }
+          <span class="spacer"></span>
+          <a class="oh-btn oh-btn--text" routerLink="/bienestar/entrenamiento">{{
+            'wellness.training.minimums.cancel' | t
+          }}</a>
+          <button type="submit" class="oh-btn oh-btn--filled" [disabled]="busy()">
+            {{ 'wellness.training.edit.save' | t }}
+          </button>
+        </div>
+      </div>
+    </form>
+  }
+</div>
+
+<oh-exercise-picker (picked)="picked($event)" />
+<oh-minimums-dialog (saved)="minimums.set($event)" />
