@@ -4,6 +4,12 @@ import { ratesService } from '../src/services/rates.service.js';
 import { randomUUID } from 'node:crypto';
 import { createList, resetDb, setupFamily, type User } from './helpers.js';
 
+/** Primer día de dentro de dos meses: un programado que aún no se ejecuta, sea cual sea la fecha de hoy */
+function futureMonthStart(): string {
+  const d = new Date();
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 2, 1)).toISOString().slice(0, 10);
+}
+
 /**
  * Moneda por cuenta: el servicio de tasas se simula. 1 USD = 4000 COP el 2026-11-05 y 4200 COP hoy ("latest");
  * 1 EUR = 4500 COP. Con `down` el servicio no responde.
@@ -171,7 +177,7 @@ describe('moneda por cuenta', () => {
     await ana.agent.post(`/api/savings/${project}/move`).send({ accountId: cop.id, action: 'set_aside', amount: 84000 }).expect(200);
     await ana.agent
       .post(`/api/families/${familyId}/scheduled`)
-      .send({ accountId: cop.id, kind: 'out', amount: 21000, description: 'Netflix', categoryId: cat, rule: { freq: 'monthly', interval: 1, start: '2026-12-01' } })
+      .send({ accountId: cop.id, kind: 'out', amount: 21000, description: 'Netflix', categoryId: cat, rule: { freq: 'monthly', interval: 1, start: futureMonthStart() } })
       .expect(201);
     const before = (await ana.agent.get(`/api/families/${familyId}/summary?from=2026-11-01&to=2026-11-30&freq=month&accounts=${cop.id}`)).body;
 
