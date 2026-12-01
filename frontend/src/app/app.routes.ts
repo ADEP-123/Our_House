@@ -113,6 +113,11 @@ export const routes: Routes = [
           import('./features/wellness/exercises/custom-exercise-edit.page').then((m) => m.CustomExerciseEditPage),
       },
       {
+        path: 'bienestar/ejercicios/biblioteca/:libId',
+        loadComponent: () =>
+          import('./features/wellness/exercises/library-exercise.page').then((m) => m.LibraryExercisePage),
+      },
+      {
         path: 'bienestar/ejercicios/:id',
         loadComponent: () => import('./features/wellness/exercises/exercise.page').then((m) => m.ExercisePage),
       },

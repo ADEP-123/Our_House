@@ -27,6 +27,7 @@ export const EQUIPMENT = [
   'cable',
   'machine',
   'band',
+  'kettlebell',
 ] as const;
 export type EquipmentId = (typeof EQUIPMENT)[number];
 
