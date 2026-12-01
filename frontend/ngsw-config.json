@@ -24,6 +24,26 @@
       "resources": {
         "files": ["/**/*.(svg|cur|jpg|jpeg|png|apng|webp|avif|gif|otf|ttf|woff|woff2)"]
       }
+    },
+    {
+      "name": "exercise-library",
+      "installMode": "lazy",
+      "updateMode": "prefetch",
+      "resources": {
+        "files": ["/data/*.json"]
+      }
+    }
+  ],
+  "dataGroups": [
+    {
+      "name": "exercise-photos",
+      "urls": ["https://raw.githubusercontent.com/yuhonas/free-exercise-db/**"],
+      "cacheConfig": {
+        "strategy": "performance",
+        "maxSize": 500,
+        "maxAge": "365d",
+        "cacheOpaqueResponses": false
+      }
     }
   ]
 }
