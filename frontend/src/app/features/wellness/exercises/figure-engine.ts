@@ -50,7 +50,22 @@ export type Equipment =
   | { type: 'dumbbell'; at?: 'hand' | 'both' }
   | { type: 'barbell'; at: 'hand' | 'shoulder' | 'hip' }
   | { type: 'bench'; x: number; y: number; w: number; incline?: number }
-  | { type: 'bar'; at: Pt };
+  | { type: 'bar'; at: Pt }
+  /** Polea: columna, roldana en pulley y cable hasta la mano, las manos o el pie */
+  | { type: 'cable'; pulley: Pt; to: 'hand' | 'hand2' | 'hands' | 'foot'; column?: number }
+  /** Banda elástica: de un punto fijo (o el pie) a la mano o las manos, o entre las manos o los tobillos */
+  | { type: 'band'; from: Pt | 'foot'; to: 'hand' | 'hands' }
+  | { type: 'band'; between: 'hands' | 'feet' }
+  /**
+   * Rodillo acolchado de una máquina. En el tobillo va pegado a la pierna, adelante (side −1) o atrás (side 1)
+   * de la canilla; en la rodilla o el hombro, corrido dx, dy.
+   */
+  | { type: 'roller'; at: 'ankle'; side: 1 | -1 }
+  | { type: 'roller'; at: 'knee' | 'shoulder'; dx?: number; dy?: number }
+  /** Plataforma de la prensa: centrada en el pie, con su inclinación (grados, 0 = horizontal) */
+  | { type: 'platform'; incline: number; w: number }
+  /** Pila de pesas de una máquina */
+  | { type: 'stack'; x: number; y: number; w: number; h: number };
 
 export interface Drawing {
   view: 'side' | 'front';
@@ -66,7 +81,9 @@ export type Shape =
   | { kind: 'head'; c: Pt; r: number; far: boolean }
   | { kind: 'plate'; c: Pt; r: number; ring?: boolean }
   | { kind: 'disc'; c: Pt; w: number; h: number }
-  | { kind: 'line'; a: Pt; b: Pt; w: number }
+  | { kind: 'line'; a: Pt; b: Pt; w: number; tone?: 'frame' | 'cable' | 'band' }
+  | { kind: 'pad'; c: Pt; r: number }
+  | { kind: 'block'; x: number; y: number; w: number; h: number }
   | { kind: 'bench'; x: number; y: number; w: number; incline: number }
   | { kind: 'floor'; y: number };
 
@@ -132,6 +149,9 @@ export interface Joints {
   hands: Pt[];
   shoulders: Pt[];
   hip: Pt;
+  /** Tobillos y rodillas (la de adelante primero; de frente, izquierda y derecha) */
+  ankles: Pt[];
+  knees: Pt[];
 }
 
 /** Formas de una pose */
@@ -180,7 +200,13 @@ export function poseShapes(
     );
     shapes.push({ kind: 'head', c: round(head), r: LEN.head, far: false });
     for (const a of [armL, armR]) shapes.push(seg(a[0], a[1], 'ua'), seg(a[1], a[2], 'fa'));
-    joints = { hands: [armL[2], armR[2]], shoulders: [sL, sR], hip: pose.hip };
+    joints = {
+      hands: [armL[2], armR[2]],
+      shoulders: [sL, sR],
+      hip: pose.hip,
+      ankles: [legL[2], legR[2]],
+      knees: [legL[1], legR[1]],
+    };
   } else {
     const shoulder = add(pose.hip, dir(pose.torso, LEN.torso));
     const neckAngle = pose.neck ?? pose.torso;
@@ -209,7 +235,13 @@ export function poseShapes(
       seg(arm[0], arm[1], 'ua'),
       seg(arm[1], arm[2], 'fa'),
     );
-    joints = { hands: [arm[2], farArm[2]], shoulders: [shoulder], hip: pose.hip };
+    joints = {
+      hands: [arm[2], farArm[2]],
+      shoulders: [shoulder],
+      hip: pose.hip,
+      ankles: [leg[2], farLeg[2]],
+      knees: [leg[1], farLeg[1]],
+    };
   }
   return {
     shapes: [...equipmentBehind(drawing), ...shapes, ...equipmentFront(drawing, joints)],
@@ -224,6 +256,21 @@ function equipmentBehind(d: Drawing): Shape[] {
       out.push({ kind: 'bench', x: e.x, y: e.y, w: e.w, incline: e.incline ?? 0 });
     if (e.type === 'bar')
       out.push({ kind: 'line', a: [e.at[0] - 40, e.at[1]], b: [e.at[0] + 40, e.at[1]], w: 4 });
+    if (e.type === 'cable') {
+      // Columna detrás de la roldana, del techo al piso
+      // (column: la columna va en otro x y un brazo arriba llega a la roldana, como en el jalón)
+      const x = e.column ?? e.pulley[0] + (e.pulley[0] >= 130 ? 7 : -7);
+      out.push({ kind: 'line', a: [x, -50], b: [x, FLOOR], w: 8, tone: 'frame' });
+      if (e.column !== undefined)
+        out.push({
+          kind: 'line',
+          a: [x, e.pulley[1] - 6],
+          b: [e.pulley[0], e.pulley[1] - 6],
+          w: 6,
+          tone: 'frame',
+        });
+    }
+    if (e.type === 'stack') out.push({ kind: 'block', x: e.x, y: e.y, w: e.w, h: e.h });
   }
   return out;
 }
@@ -272,6 +319,65 @@ function equipmentFront(d: Drawing, j: Joints): Shape[] {
       }
     }
     if (e.type === 'bar') out.push({ kind: 'plate', c: e.at, r: 3 });
+    if (e.type === 'cable') {
+      const ends =
+        e.to === 'hand'
+          ? [j.hands[0]!]
+          : e.to === 'hand2'
+            ? [j.hands[1]!]
+            : e.to === 'hands'
+              ? j.hands
+              : [j.ankles[0]!];
+      for (const end of ends)
+        out.push({ kind: 'line', a: e.pulley, b: round(end), w: 1.6, tone: 'cable' });
+      out.push({ kind: 'plate', c: e.pulley, r: 5 });
+    }
+    if (e.type === 'band') {
+      if ('between' in e) {
+        const pair = e.between === 'hands' ? j.hands : j.ankles;
+        out.push({ kind: 'line', a: round(pair[0]!), b: round(pair[1]!), w: 3.5, tone: 'band' });
+      } else {
+        const from = e.from === 'foot' ? j.ankles[0]! : e.from;
+        const ends = e.to === 'hand' ? [j.hands[0]!] : j.hands;
+        for (const end of ends)
+          out.push({ kind: 'line', a: round(from), b: round(end), w: 3.5, tone: 'band' });
+      }
+    }
+    if (e.type === 'roller') {
+      if (e.at === 'ankle') {
+        // Pegado a la canilla, un poco arriba del tobillo
+        const ankle = j.ankles[0]!;
+        const knee = j.knees[0]!;
+        const len = Math.hypot(ankle[0] - knee[0], ankle[1] - knee[1]) || 1;
+        const u: Pt = [(ankle[0] - knee[0]) / len, (ankle[1] - knee[1]) / len];
+        const n: Pt = [-u[1], u[0]];
+        out.push({
+          kind: 'pad',
+          c: round([
+            ankle[0] - u[0] * 7 + n[0] * e.side * 12,
+            ankle[1] - u[1] * 7 + n[1] * e.side * 12,
+          ]),
+          r: 7,
+        });
+      } else {
+        const base = e.at === 'knee' ? j.knees[0]! : j.shoulders[0]!;
+        out.push({ kind: 'pad', c: round([base[0] + (e.dx ?? 0), base[1] + (e.dy ?? 0)]), r: 7 });
+      }
+    }
+    if (e.type === 'platform') {
+      const r = (e.incline * Math.PI) / 180;
+      const c = j.ankles[0]!;
+      const half: Pt = [(Math.cos(r) * e.w) / 2, (-Math.sin(r) * e.w) / 2];
+      // Un poco más allá del tobillo, donde apoya la planta
+      const off: Pt = [Math.sin(r) * 6, Math.cos(r) * 6];
+      out.push({
+        kind: 'line',
+        a: round([c[0] - half[0] + off[0], c[1] - half[1] + off[1]]),
+        b: round([c[0] + half[0] + off[0], c[1] + half[1] + off[1]]),
+        w: 8,
+        tone: 'frame',
+      });
+    }
   }
   return out;
 }

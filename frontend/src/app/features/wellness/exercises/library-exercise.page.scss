@@ -1,0 +1,86 @@
+/* Lo que cambia respecto a la ficha de un ejercicio dibujado (exercise.page.scss) */
+
+.original {
+  font-size: 0.875rem;
+  color: var(--oh-text-muted);
+}
+
+.photos {
+  padding: 12px;
+}
+
+.photos-head {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Animada: las dos fotos una sobre otra, se alterna la opacidad */
+.frames {
+  display: grid;
+  max-width: 600px;
+  width: 100%;
+  justify-self: center;
+
+  img {
+    grid-area: 1 / 1;
+    width: 100%;
+    height: auto;
+    border-radius: var(--oh-radius-sm);
+    opacity: 0;
+    transition: opacity 0.35s ease;
+
+    &.on {
+      opacity: 1;
+    }
+  }
+}
+
+/* Paso a paso: inicio y final lado a lado */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+
+  figure {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+  }
+
+  img {
+    width: 100%;
+    height: auto;
+    border-radius: var(--oh-radius-sm);
+  }
+
+  figcaption {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--oh-text-muted);
+    text-align: center;
+  }
+}
+
+.no-photos {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--oh-text-muted);
+}
+
+.notice {
+  padding: 10px 14px;
+  border-radius: var(--oh-radius-sm);
+  background: var(--oh-secondary-soft);
+  font-size: 0.9375rem;
+}
+
+.credit {
+  font-size: 0.8125rem;
+  color: var(--oh-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frames img {
+    transition: none;
+  }
+}

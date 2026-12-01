@@ -933,6 +933,575 @@ const E: Record<string, Entry> = {
       en: 'An incline of 30 to 45 degrees is enough.',
     },
   },
+
+  // ---------- Poleas ----------
+  lat_pulldown: {
+    name: { es: 'Jalón al pecho', en: 'Lat pulldown' },
+    primary: ['lats'],
+    secondary: ['biceps', 'traps'],
+    equipment: ['cable', 'machine'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Siéntate con los muslos bajo el rodillo y agarra la barra más abierto que los hombros.',
+        'Baja la barra hacia la parte alta del pecho llevando los codos hacia abajo.',
+        'Sube controlado hasta estirar los brazos.',
+      ],
+      en: [
+        'Sit with your thighs under the pad and grip the bar wider than your shoulders.',
+        'Pull the bar to your upper chest, driving your elbows down.',
+        'Return under control until your arms are straight.',
+      ],
+    },
+    tip: {
+      es: 'No te eches muy atrás: solo una leve inclinación.',
+      en: "Don't lean far back: just a slight recline.",
+    },
+  },
+  seated_cable_row: {
+    name: { es: 'Remo en polea baja', en: 'Seated cable row' },
+    primary: ['lats'],
+    secondary: ['biceps', 'traps', 'lower_back'],
+    equipment: ['cable'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Siéntate con los pies en la plataforma y las rodillas un poco dobladas.',
+        'Lleva el agarre hacia el abdomen juntando los omóplatos.',
+        'Estira los brazos despacio sin redondear la espalda.',
+      ],
+      en: [
+        'Sit with your feet on the platform and knees slightly bent.',
+        'Pull the handle to your belly, squeezing your shoulder blades together.',
+        'Extend your arms slowly without rounding your back.',
+      ],
+    },
+    tip: {
+      es: 'El torso se mueve poco: el trabajo es de la espalda.',
+      en: 'Keep your torso fairly still: your back does the work.',
+    },
+  },
+  cable_crossover: {
+    name: { es: 'Cruce de poleas', en: 'Cable crossover' },
+    primary: ['chest'],
+    secondary: ['shoulders'],
+    equipment: ['cable'],
+    level: 'intermediate',
+    steps: {
+      es: [
+        'Párate entre dos poleas altas con un agarre en cada mano y los brazos abiertos.',
+        'Junta las manos frente a ti en arco, con los codos un poco doblados.',
+        'Vuelve despacio hasta sentir el estiramiento en el pecho.',
+      ],
+      en: [
+        'Stand between two high pulleys holding a handle in each hand, arms open.',
+        'Bring your hands together in front of you in an arc, elbows slightly bent.',
+        'Return slowly until you feel a stretch in your chest.',
+      ],
+    },
+    tip: {
+      es: 'Los codos mantienen el mismo ángulo todo el tiempo.',
+      en: 'Keep the same elbow bend throughout.',
+    },
+  },
+  triceps_pushdown: {
+    name: { es: 'Extensión de tríceps en polea', en: 'Triceps pushdown' },
+    primary: ['triceps'],
+    secondary: [],
+    equipment: ['cable'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Frente a la polea alta, agarra la barra o la cuerda con los codos pegados al cuerpo.',
+        'Empuja hacia abajo hasta estirar los brazos.',
+        'Sube despacio hasta que los antebrazos queden horizontales.',
+      ],
+      en: [
+        'Facing a high pulley, grab the bar or rope with your elbows tucked in.',
+        'Push down until your arms are straight.',
+        'Let it come up slowly until your forearms are level.',
+      ],
+    },
+    tip: {
+      es: 'Los codos no se mueven de los costados.',
+      en: 'Keep your elbows pinned to your sides.',
+    },
+  },
+  face_pull: {
+    name: { es: 'Face pull', en: 'Face pull' },
+    primary: ['shoulders', 'traps'],
+    secondary: ['biceps'],
+    equipment: ['cable'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Pon la polea a la altura de la cara y agarra la cuerda con las palmas hacia abajo.',
+        'Tira de la cuerda hacia la cara abriendo los codos hacia afuera y arriba.',
+        'Vuelve despacio estirando los brazos.',
+      ],
+      en: [
+        'Set the pulley at face height and grab the rope with palms down.',
+        'Pull the rope toward your face, flaring your elbows out and up.',
+        'Return slowly until your arms are straight.',
+      ],
+    },
+    tip: {
+      es: 'Muy bueno para la postura; usa poco peso.',
+      en: 'Great for posture; keep the weight light.',
+    },
+  },
+  cable_curl: {
+    name: { es: 'Curl en polea', en: 'Cable curl' },
+    primary: ['biceps'],
+    secondary: ['forearms'],
+    equipment: ['cable'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Párate frente a la polea baja con la barra en las manos y los brazos estirados.',
+        'Sube doblando los codos, sin moverlos de los costados.',
+        'Baja despacio.',
+      ],
+      en: [
+        'Stand facing the low pulley holding the bar with your arms straight.',
+        'Curl up by bending your elbows, keeping them at your sides.',
+        'Lower slowly.',
+      ],
+    },
+    tip: {
+      es: 'La polea mantiene la tensión todo el recorrido.',
+      en: 'The cable keeps tension through the whole range.',
+    },
+  },
+  cable_glute_kickback: {
+    name: { es: 'Patada de glúteo en polea', en: 'Cable glute kickback' },
+    primary: ['glutes'],
+    secondary: ['hamstrings'],
+    equipment: ['cable'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Ponte la tobillera en la polea baja e inclínate un poco apoyando las manos en la máquina.',
+        'Lleva la pierna atrás apretando el glúteo.',
+        'Vuelve despacio. Haz las repeticiones y cambia de pierna.',
+      ],
+      en: [
+        'Attach the ankle strap to the low pulley and lean forward holding the machine.',
+        'Kick your leg back, squeezing your glute.',
+        'Return slowly. Finish your reps, then switch legs.',
+      ],
+    },
+    tip: {
+      es: 'No arquees la espalda para subir más la pierna.',
+      en: "Don't arch your back to lift the leg higher.",
+    },
+  },
+  cable_woodchop: {
+    name: { es: 'Leñador en polea', en: 'Cable woodchop' },
+    primary: ['obliques'],
+    secondary: ['abs', 'shoulders'],
+    equipment: ['cable'],
+    level: 'intermediate',
+    steps: {
+      es: [
+        'Párate de lado a la polea alta y agarra el mango con las dos manos.',
+        'Tira en diagonal hacia la cadera contraria girando el torso.',
+        'Vuelve controlado. Cambia de lado al terminar.',
+      ],
+      en: [
+        'Stand side-on to a high pulley and grab the handle with both hands.',
+        'Pull diagonally toward your opposite hip, rotating your torso.',
+        'Return under control. Switch sides when you finish.',
+      ],
+    },
+    tip: {
+      es: 'El giro sale del tronco; los brazos casi no se doblan.',
+      en: 'The twist comes from your trunk; your arms stay nearly straight.',
+    },
+  },
+  cable_lateral_raise: {
+    name: { es: 'Elevación lateral en polea', en: 'Cable lateral raise' },
+    primary: ['shoulders'],
+    secondary: ['traps'],
+    equipment: ['cable'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Párate de lado a la polea baja y agarra el mango con la mano más lejana.',
+        'Sube el brazo hacia el lado hasta la altura del hombro.',
+        'Baja despacio. Cambia de brazo al terminar.',
+      ],
+      en: [
+        'Stand side-on to the low pulley and grab the handle with your far hand.',
+        'Raise your arm out to the side to shoulder height.',
+        'Lower slowly. Switch arms when you finish.',
+      ],
+    },
+    tip: {
+      es: 'Con la otra mano agárrate de la máquina para no inclinarte.',
+      en: 'Hold the machine with your other hand so you do not lean.',
+    },
+  },
+  straight_arm_pulldown: {
+    name: { es: 'Jalón con brazos rectos', en: 'Straight-arm pulldown' },
+    primary: ['lats'],
+    secondary: ['triceps', 'abs'],
+    equipment: ['cable'],
+    level: 'intermediate',
+    steps: {
+      es: [
+        'Frente a la polea alta, inclínate un poco y agarra la barra con los brazos estirados.',
+        'Baja la barra en arco hasta los muslos sin doblar los codos.',
+        'Sube despacio hasta la altura de la cabeza.',
+      ],
+      en: [
+        'Facing a high pulley, hinge slightly and grab the bar with straight arms.',
+        'Sweep the bar down in an arc to your thighs without bending your elbows.',
+        'Let it rise slowly to head height.',
+      ],
+    },
+    tip: {
+      es: 'Siente cómo trabajan los dorsales, no los brazos.',
+      en: 'Feel your lats working, not your arms.',
+    },
+  },
+  cable_hip_adduction: {
+    name: { es: 'Aducción de cadera en polea', en: 'Cable hip adduction' },
+    primary: ['adductors'],
+    secondary: [],
+    equipment: ['cable'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Ponte la tobillera en la polea baja, de lado a la máquina, en la pierna más cercana.',
+        'Lleva esa pierna hacia la otra y un poco más allá.',
+        'Vuelve despacio. Cambia de pierna al terminar.',
+      ],
+      en: [
+        'Attach the ankle strap to the leg nearest the low pulley, standing side-on.',
+        'Sweep that leg toward and slightly past the other one.',
+        'Return slowly. Switch legs when you finish.',
+      ],
+    },
+    tip: {
+      es: 'Agárrate de la máquina para mantener el equilibrio.',
+      en: 'Hold the machine for balance.',
+    },
+  },
+
+  // ---------- Máquinas ----------
+  leg_press: {
+    name: { es: 'Prensa de piernas', en: 'Leg press' },
+    primary: ['quads', 'glutes'],
+    secondary: ['hamstrings', 'adductors'],
+    equipment: ['machine'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Siéntate con la espalda apoyada y los pies en la plataforma al ancho de los hombros.',
+        'Baja la plataforma doblando las rodillas hasta unos 90 grados.',
+        'Empuja hasta casi estirar las piernas, sin bloquear las rodillas.',
+      ],
+      en: [
+        'Sit with your back against the pad and feet shoulder-width on the platform.',
+        'Lower the platform by bending your knees to about 90 degrees.',
+        'Press until your legs are nearly straight, without locking your knees.',
+      ],
+    },
+    tip: {
+      es: 'La espalda baja no se despega del respaldo.',
+      en: 'Keep your lower back against the pad.',
+    },
+  },
+  leg_extension: {
+    name: { es: 'Extensión de piernas', en: 'Leg extension' },
+    primary: ['quads'],
+    secondary: [],
+    equipment: ['machine'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Siéntate con el rodillo sobre la parte baja de las canillas.',
+        'Estira las piernas hasta tenerlas rectas.',
+        'Baja despacio.',
+      ],
+      en: [
+        'Sit with the pad resting on your lower shins.',
+        'Straighten your legs fully.',
+        'Lower slowly.',
+      ],
+    },
+    tip: {
+      es: 'Agárrate de las manijas para no despegarte del asiento.',
+      en: 'Hold the handles so you stay seated.',
+    },
+  },
+  lying_leg_curl: {
+    name: { es: 'Curl de piernas acostado', en: 'Lying leg curl' },
+    primary: ['hamstrings'],
+    secondary: ['calves'],
+    equipment: ['machine'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Acuéstate boca abajo con el rodillo justo arriba de los talones.',
+        'Dobla las rodillas llevando los talones hacia los glúteos.',
+        'Baja despacio sin dejar caer el peso.',
+      ],
+      en: [
+        'Lie face down with the pad just above your heels.',
+        'Bend your knees, bringing your heels toward your glutes.',
+        'Lower slowly without dropping the weight.',
+      ],
+    },
+    tip: { es: 'La cadera se queda apoyada en el banco.', en: 'Keep your hips down on the bench.' },
+  },
+  chest_press_machine: {
+    name: { es: 'Press de pecho en máquina', en: 'Machine chest press' },
+    primary: ['chest'],
+    secondary: ['triceps', 'shoulders'],
+    equipment: ['machine'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Ajusta el asiento para que las manijas queden a la altura del pecho.',
+        'Empuja hacia adelante hasta estirar los brazos.',
+        'Vuelve despacio.',
+      ],
+      en: [
+        'Adjust the seat so the handles line up with your chest.',
+        'Press forward until your arms are straight.',
+        'Return slowly.',
+      ],
+    },
+    tip: {
+      es: 'Buena opción para empezar: la máquina guía el movimiento.',
+      en: 'A good starting point: the machine guides the movement.',
+    },
+  },
+  shoulder_press_machine: {
+    name: { es: 'Press de hombros en máquina', en: 'Machine shoulder press' },
+    primary: ['shoulders'],
+    secondary: ['triceps'],
+    equipment: ['machine'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Siéntate con la espalda apoyada y las manijas a la altura de los hombros.',
+        'Empuja hacia arriba hasta estirar los brazos.',
+        'Baja controlado.',
+      ],
+      en: [
+        'Sit with your back supported and the handles at shoulder height.',
+        'Press up until your arms are straight.',
+        'Lower under control.',
+      ],
+    },
+    tip: { es: 'No arquees la espalda al empujar.', en: "Don't arch your back as you press." },
+  },
+  calf_raise_machine: {
+    name: { es: 'Elevación de talones en máquina', en: 'Machine calf raise' },
+    primary: ['calves'],
+    secondary: [],
+    equipment: ['machine'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Apoya los hombros en las almohadillas y la punta de los pies en el escalón.',
+        'Sube en puntas de pie lo más alto que puedas.',
+        'Baja los talones por debajo del escalón despacio.',
+      ],
+      en: [
+        'Set your shoulders under the pads and the balls of your feet on the step.',
+        'Rise onto your toes as high as you can.',
+        'Lower your heels below the step slowly.',
+      ],
+    },
+    tip: {
+      es: 'Las rodillas quedan estiradas pero no bloqueadas.',
+      en: 'Keep your knees straight but not locked.',
+    },
+  },
+  back_extension: {
+    name: { es: 'Hiperextensiones', en: 'Back extension' },
+    primary: ['lower_back', 'glutes'],
+    secondary: ['hamstrings'],
+    equipment: ['machine'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Apoya la cadera en la almohadilla y los tobillos bajo el rodillo.',
+        'Baja el torso doblándote por la cadera.',
+        'Sube hasta que el cuerpo quede en línea recta, sin pasarte.',
+      ],
+      en: [
+        'Rest your hips on the pad and hook your ankles under the roller.',
+        'Lower your torso by bending at the hips.',
+        'Rise until your body is in a straight line, without overextending.',
+      ],
+    },
+    tip: {
+      es: 'Cruza los brazos sobre el pecho; con práctica, sostén un disco.',
+      en: 'Cross your arms over your chest; later you can hold a plate.',
+    },
+  },
+  knee_raise: {
+    name: { es: 'Elevación de rodillas en silla romana', en: "Captain's chair knee raise" },
+    primary: ['abs'],
+    secondary: ['obliques'],
+    equipment: ['machine'],
+    level: 'intermediate',
+    steps: {
+      es: [
+        'Apoya los antebrazos en las almohadillas y la espalda en el respaldo, con las piernas colgando.',
+        'Sube las rodillas hacia el pecho.',
+        'Baja despacio sin balancearte.',
+      ],
+      en: [
+        'Rest your forearms on the pads and your back on the backrest, legs hanging.',
+        'Raise your knees toward your chest.',
+        'Lower slowly without swinging.',
+      ],
+    },
+    tip: {
+      es: 'Al subir, enrolla un poco la cadera hacia arriba.',
+      en: 'Curl your hips up slightly at the top.',
+    },
+  },
+  assisted_pull_up: {
+    name: { es: 'Dominada asistida', en: 'Assisted pull-up' },
+    primary: ['lats', 'biceps'],
+    secondary: ['traps', 'forearms'],
+    equipment: ['machine'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Arrodíllate en la plataforma de la máquina y agarra las manijas de arriba.',
+        'Sube hasta que la barbilla pase las manos.',
+        'Baja controlado hasta estirar los brazos.',
+      ],
+      en: [
+        'Kneel on the machine pad and grab the top handles.',
+        'Pull up until your chin clears your hands.',
+        'Lower under control until your arms are straight.',
+      ],
+    },
+    tip: {
+      es: 'Más peso en la máquina es más ayuda; bájalo a medida que mejores.',
+      en: 'More weight on the stack means more help; lower it as you improve.',
+    },
+  },
+
+  // ---------- Bandas ----------
+  band_pull_apart: {
+    name: { es: 'Apertura con banda', en: 'Band pull-apart' },
+    primary: ['shoulders', 'traps'],
+    secondary: [],
+    equipment: ['band'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Sostén la banda frente al pecho con los brazos estirados.',
+        'Ábrela hacia los lados juntando los omóplatos.',
+        'Vuelve despacio.',
+      ],
+      en: [
+        'Hold the band in front of your chest with your arms straight.',
+        'Pull it apart to the sides, squeezing your shoulder blades.',
+        'Return slowly.',
+      ],
+    },
+    tip: { es: 'Buen calentamiento para los hombros.', en: 'A good shoulder warm-up.' },
+  },
+  band_row: {
+    name: { es: 'Remo con banda', en: 'Band row' },
+    primary: ['lats'],
+    secondary: ['biceps', 'traps'],
+    equipment: ['band'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Siéntate con las piernas estiradas y la banda alrededor de los pies.',
+        'Tira de la banda hacia el abdomen con los codos atrás.',
+        'Estira los brazos despacio.',
+      ],
+      en: [
+        'Sit with your legs straight and the band around your feet.',
+        'Pull the band to your belly with your elbows back.',
+        'Extend your arms slowly.',
+      ],
+    },
+    tip: { es: 'Siéntate derecho, sin echarte atrás.', en: 'Sit tall without leaning back.' },
+  },
+  band_lateral_walk: {
+    name: { es: 'Caminata lateral con banda', en: 'Band lateral walk' },
+    primary: ['glutes'],
+    secondary: ['quads'],
+    equipment: ['band'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Ponte la banda en los tobillos y flexiona un poco las rodillas.',
+        'Da pasos cortos hacia un lado manteniendo la banda tensa.',
+        'Vuelve hacia el otro lado con el mismo número de pasos.',
+      ],
+      en: [
+        'Place the band around your ankles and bend your knees slightly.',
+        'Take small steps to one side, keeping the band tight.',
+        'Walk back the other way with the same number of steps.',
+      ],
+    },
+    tip: {
+      es: 'Las rodillas apuntan afuera, no hacia adentro.',
+      en: 'Push your knees out, not in.',
+    },
+  },
+  band_curl: {
+    name: { es: 'Curl con banda', en: 'Band curl' },
+    primary: ['biceps'],
+    secondary: ['forearms'],
+    equipment: ['band'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Pisa la banda y agárrala con las palmas hacia adelante.',
+        'Sube las manos doblando los codos, sin moverlos de los costados.',
+        'Baja despacio.',
+      ],
+      en: [
+        'Stand on the band and hold it with palms forward.',
+        'Curl your hands up, keeping your elbows at your sides.',
+        'Lower slowly.',
+      ],
+    },
+    tip: {
+      es: 'Pisa con los pies más abiertos para más resistencia.',
+      en: 'Widen your stance on the band for more resistance.',
+    },
+  },
+  band_squat: {
+    name: { es: 'Sentadilla con banda', en: 'Band squat' },
+    primary: ['quads', 'glutes'],
+    secondary: ['hamstrings'],
+    equipment: ['band'],
+    level: 'beginner',
+    steps: {
+      es: [
+        'Pisa la banda y sostén los extremos a la altura de los hombros.',
+        'Baja en sentadilla con el pecho arriba.',
+        'Sube empujando con los talones contra la banda.',
+      ],
+      en: [
+        'Stand on the band and hold the ends at shoulder height.',
+        'Squat down with your chest up.',
+        'Drive up through your heels against the band.',
+      ],
+    },
+    tip: {
+      es: 'La banda pesa más arriba: termina de pie con fuerza.',
+      en: 'The band is hardest at the top: finish strong.',
+    },
+  },
 };
 
 /** Los ejercicios dibujados, en el orden del catálogo */

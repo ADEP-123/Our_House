@@ -16,6 +16,7 @@ import { familyMovementsRoutes, movementsRoutes, transfersRoutes } from './movem
 import { debtsRoutes, familyDebtsRoutes } from './debts.routes.js';
 import { ratesRoutes } from './rates.routes.js';
 import { fitnessRoutes } from './fitness.routes.js';
+import { exercisesRoutes } from './exercises.routes.js';
 
 /** Punto único donde se registran las rutas de cada módulo (tareas, calendario, finanzas...). */
 export const apiRouter = Router();
@@ -48,6 +49,7 @@ apiRouter.use('/transfers', transfersRoutes);
 apiRouter.use('/invitations', invitationsRoutes);
 apiRouter.use('/google', googleRoutes);
 apiRouter.use('/fitness', fitnessRoutes);
+apiRouter.use('/exercises', exercisesRoutes);
 
 // Tareas programadas (las dispara el workflow "Recordatorios" de GitHub cada hora)
 apiRouter.post('/cron/reminders', cronController.reminders);

@@ -106,3 +106,85 @@
   border-radius: var(--oh-radius);
   background: var(--oh-surface);
 }
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+/* "Propios" se distingue de los filtros de equipo */
+.chip.own {
+  border-style: dashed;
+}
+
+.owner {
+  justify-self: start;
+  margin-top: 2px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--oh-secondary-soft);
+  color: var(--oh-secondary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+oh-muscle-map {
+  justify-self: center;
+}
+
+/* Dibujados y propios | Biblioteca */
+.seg {
+  justify-self: start;
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--oh-border-strong);
+  border-radius: 999px;
+
+  button {
+    min-height: 34px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--oh-text);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      background: var(--oh-primary);
+      color: var(--oh-on-primary);
+    }
+  }
+}
+
+.lib-intro {
+  max-width: 62ch;
+  font-size: 0.875rem;
+  color: var(--oh-text-muted);
+}
+
+/* Foto de inicio de la biblioteca: misma altura que los dibujos para que la cuadrícula quede pareja */
+.photo {
+  display: block;
+  width: 100%;
+  height: 128px;
+  object-fit: cover;
+  border-radius: var(--oh-radius-sm);
+  background: var(--oh-background);
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  padding: 8px 0 4px;
+  font-size: 0.875rem;
+  color: var(--oh-text-muted);
+}
