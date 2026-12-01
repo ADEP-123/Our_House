@@ -61,9 +61,32 @@ export function defaultMinimum(muscle: string): number {
   return LARGE_MUSCLES.includes(muscle) ? LARGE_MIN : SMALL_MIN;
 }
 
+/** Series de la semana con un factor de volumen (redondeando, al menos 1) */
+export function scaleSets(sets: number, factor: number): number {
+  return factor >= 1 ? sets : Math.max(1, Math.round(sets * factor));
+}
+
 /** Semana de descarga: la mitad de las series (redondeando hacia arriba, al menos 1) */
 export function deloadSets(sets: number): number {
-  return Math.max(1, Math.ceil(sets / 2));
+  return scaleSets(sets, 0.5);
+}
+
+/** Recuperación: 60 % las semanas 1 y 2, 80 % la 3 y completo desde la 4 */
+export const RAMP = [0.6, 0.6, 0.8];
+
+/** Semana de la recuperación (0 = primera) o null si ya terminó o no hay */
+export function rampWeek(rampStart: string | null, today: string): number | null {
+  if (!rampStart) return null;
+  const days = Math.floor((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${rampStart}T12:00:00Z`)) / 86_400_000);
+  const week = Math.max(0, Math.floor(days / 7));
+  return week < RAMP.length ? week : null;
+}
+
+/** Factor de volumen de esta semana: la descarga manda sobre la recuperación */
+export function weekFactor(plan: { deloadUntil: string | null; rampStart: string | null }, today: string): number {
+  if (plan.deloadUntil && plan.deloadUntil >= today) return 0.5;
+  const week = rampWeek(plan.rampStart, today);
+  return week === null ? 1 : RAMP[week]!;
 }
 
 /**
@@ -73,7 +96,7 @@ export function deloadSets(sets: number): number {
 export function weeklyVolume(
   plan: Pick<PlanShape, 'routines' | 'days'>,
   musclesOf: (item: PlanItem) => ExerciseMuscles | null,
-  deload = false,
+  factor = 1,
 ): Record<string, number> {
   const byId = new Map(plan.routines.map((r) => [r.id, r]));
   const out: Record<string, number> = {};
@@ -84,7 +107,7 @@ export function weeklyVolume(
       if (item.kind !== 'strength' || !item.sets) continue;
       const m = musclesOf(item);
       if (!m) continue;
-      const sets = deload ? deloadSets(item.sets) : item.sets;
+      const sets = scaleSets(item.sets, factor);
       for (const p of m.primary) out[p] = (out[p] ?? 0) + sets;
       for (const s of m.secondary) if (!m.primary.includes(s)) out[s] = (out[s] ?? 0) + sets * 0.5;
     }
@@ -115,7 +138,7 @@ export function warmupWeight(weightKg: number | null, pct: number): number | nul
  * Duración estimada en minutos, redondeada a 5 (mínimo 5). Por serie: 3 s por repetición (promedio del rango);
  * descanso entre series; 1 min para cambiar de ejercicio; el cardio, sus minutos; el calentamiento, 3 min.
  */
-export function routineMinutes(routine: PlanRoutine, warmup: boolean, deload = false): number {
+export function routineMinutes(routine: PlanRoutine, warmup: boolean, factor = 1): number {
   let seconds = 0;
   let strength = false;
   for (const item of routine.items) {
@@ -123,7 +146,7 @@ export function routineMinutes(routine: PlanRoutine, warmup: boolean, deload = f
       seconds += (item.minutes ?? 0) * 60;
       continue;
     }
-    const sets = item.sets ? (deload ? deloadSets(item.sets) : item.sets) : 0;
+    const sets = item.sets ? scaleSets(item.sets, factor) : 0;
     if (!sets) continue;
     strength = true;
     const reps = item.repsMax ? (item.repsMin! + item.repsMax) / 2 : (item.repsMin ?? 10);

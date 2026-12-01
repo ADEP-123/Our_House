@@ -115,6 +115,21 @@ export const fitnessRepository = {
     );
   },
 
+  /** Objetivo y ajuste de calorías desde un programa de entrenamiento (con o sin borrar la meta de peso) */
+  async setGoal(
+    userId: string,
+    g: { goal: string; adjustPct: number; clearTarget: boolean; goalStartedOn: string },
+    conn: Db = db(),
+  ): Promise<void> {
+    await conn.query(
+      `UPDATE fitness_profiles SET goal = $2, adjust_pct = $3, goal_started_on = $4,
+              target_weight_kg = CASE WHEN $5 THEN NULL ELSE target_weight_kg END,
+              target_date = CASE WHEN $5 THEN NULL ELSE target_date END, updated_at = now()
+        WHERE user_id = $1`,
+      [userId, g.goal, g.adjustPct, g.goalStartedOn, g.clearTarget],
+    );
+  },
+
   async setViewers(userId: string, viewerIds: string[], conn: Db): Promise<void> {
     await conn.query('DELETE FROM fitness_viewers WHERE owner_id = $1', [userId]);
     if (viewerIds.length) {

@@ -9,7 +9,27 @@ export interface PlanRow {
   warmup: boolean;
   active: boolean;
   deload_until: string | null;
+  shared: boolean;
+  program: string | null;
+  ramp_start: string | null;
   updated_at: Date;
+}
+
+/** Plan compartido por alguien de mis grupos */
+export interface SharedPlanRow extends PlanRow {
+  owner_nickname: string;
+}
+
+export interface TrainingSettingsRow {
+  calendar: boolean;
+  reminder_hour: number;
+}
+
+export interface CalendarEventRow {
+  weekday: number;
+  event_id: string;
+  payload_hash: string;
+  start_date: string;
 }
 
 export interface PlanContent {
@@ -21,7 +41,12 @@ export interface PlanHeader {
   name: string;
   place: Place;
   warmup: boolean;
+  shared: boolean;
 }
+
+/** Personas que comparten algún grupo conmigo hoy ($1 = yo, p.owner_id = la otra persona) */
+const SAME_GROUP = `EXISTS (SELECT 1 FROM family_members a JOIN family_members b ON b.family_id = a.family_id
+   WHERE a.user_id = $1 AND b.user_id = p.owner_id)`;
 
 interface ItemRow {
   id: string;
@@ -94,19 +119,85 @@ export const trainingRepository = {
   /** false si el id ya existe o el nombre ya está usado por la persona */
   async create(client: Db, userId: string, id: string, h: PlanHeader): Promise<boolean> {
     const { rowCount } = await client.query(
-      `INSERT INTO training_plans (id, owner_id, name, place, warmup) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
-      [id, userId, h.name, h.place, h.warmup],
+      `INSERT INTO training_plans (id, owner_id, name, place, warmup, shared) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
+      [id, userId, h.name, h.place, h.warmup, h.shared],
     );
     return rowCount === 1;
   },
 
   async updateHeader(client: Db, id: string, h: PlanHeader): Promise<void> {
-    await client.query('UPDATE training_plans SET name = $2, place = $3, warmup = $4, updated_at = now() WHERE id = $1', [
+    await client.query('UPDATE training_plans SET name = $2, place = $3, warmup = $4, shared = $5, updated_at = now() WHERE id = $1', [
       id,
       h.name,
       h.place,
       h.warmup,
+      h.shared,
     ]);
+  },
+
+  /** Programa con el que se creó y, en la recuperación, desde cuándo sube el volumen */
+  async setProgram(client: Db, id: string, program: string, rampStart: string | null): Promise<void> {
+    await client.query('UPDATE training_plans SET program = $2, ramp_start = $3 WHERE id = $1', [id, program, rampStart]);
+  },
+
+  /** Planes que comparten las personas de mis grupos */
+  async sharedWithMe(userId: string): Promise<SharedPlanRow[]> {
+    const { rows } = await db().query<SharedPlanRow>(
+      `SELECT p.*, u.nickname AS owner_nickname FROM training_plans p JOIN users u ON u.id = p.owner_id
+        WHERE p.shared AND p.owner_id <> $1 AND ${SAME_GROUP}
+        ORDER BY lower(u.nickname), lower(p.name)`,
+      [userId],
+    );
+    return rows;
+  },
+
+  async findShared(userId: string, id: string): Promise<SharedPlanRow | null> {
+    const { rows } = await db().query<SharedPlanRow>(
+      `SELECT p.*, u.nickname AS owner_nickname FROM training_plans p JOIN users u ON u.id = p.owner_id
+        WHERE p.id = $2 AND p.shared AND p.owner_id <> $1 AND ${SAME_GROUP}`,
+      [userId, id],
+    );
+    return rows[0] ?? null;
+  },
+
+  async active(userId: string): Promise<PlanRow | null> {
+    const { rows } = await db().query<PlanRow>('SELECT * FROM training_plans WHERE owner_id = $1 AND active', [userId]);
+    return rows[0] ?? null;
+  },
+
+  async settings(userId: string): Promise<TrainingSettingsRow> {
+    const { rows } = await db().query<TrainingSettingsRow>('SELECT calendar, reminder_hour FROM training_settings WHERE user_id = $1', [
+      userId,
+    ]);
+    return rows[0] ?? { calendar: false, reminder_hour: 20 };
+  },
+
+  async setSettings(userId: string, s: TrainingSettingsRow): Promise<void> {
+    await db().query(
+      `INSERT INTO training_settings (user_id, calendar, reminder_hour) VALUES ($1, $2, $3)
+       ON CONFLICT (user_id) DO UPDATE SET calendar = EXCLUDED.calendar, reminder_hour = EXCLUDED.reminder_hour`,
+      [userId, s.calendar, s.reminder_hour],
+    );
+  },
+
+  async calendarEvents(userId: string): Promise<CalendarEventRow[]> {
+    const { rows } = await db().query<CalendarEventRow>(
+      'SELECT weekday, event_id, payload_hash, start_date FROM training_calendar_events WHERE user_id = $1',
+      [userId],
+    );
+    return rows;
+  },
+
+  async saveCalendarEvent(userId: string, e: CalendarEventRow): Promise<void> {
+    await db().query(
+      `INSERT INTO training_calendar_events (user_id, weekday, event_id, payload_hash, start_date) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (user_id, weekday) DO UPDATE SET event_id = EXCLUDED.event_id, payload_hash = EXCLUDED.payload_hash, start_date = EXCLUDED.start_date`,
+      [userId, e.weekday, e.event_id, e.payload_hash, e.start_date],
+    );
+  },
+
+  async deleteCalendarEvent(userId: string, weekday: number): Promise<void> {
+    await db().query('DELETE FROM training_calendar_events WHERE user_id = $1 AND weekday = $2', [userId, weekday]);
   },
 
   /** Reemplaza rutinas, ejercicios y días del plan */

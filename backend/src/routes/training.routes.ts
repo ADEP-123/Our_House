@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { trainingController } from '../controllers/training.controller.js';
 import { MUSCLES } from '../lib/exercises.js';
+import { PROGRAMS, PROGRAM_GOALS } from '../lib/programs.js';
 import { checkIds } from '../lib/route-ids.js';
 import { WEEKDAYS } from '../lib/training.js';
 import { requireAuth } from '../middlewares/auth.js';
@@ -71,6 +72,7 @@ const planFields = {
   name: z.string().trim().min(1, 'TRAINING_NAME_REQUIRED').max(60, 'TRAINING_NAME_TOO_LONG'),
   place: z.enum(['home', 'gym']).default('gym'),
   warmup: z.boolean().default(true),
+  shared: z.boolean().default(false),
   routines: z.array(routine).max(7, 'TRAINING_ROUTINES_TOO_MANY'),
   days: z
     .partialRecord(z.enum(WEEKDAYS.map(String) as ['1']), z.uuid().nullable())
@@ -101,6 +103,31 @@ trainingRoutes.use(requireAuth);
 trainingRoutes.get('/plans', trainingController.list);
 trainingRoutes.post('/plans', validateBody(newPlan), trainingController.create);
 trainingRoutes.get('/minimums', trainingController.minimums);
+trainingRoutes.get('/shared', trainingController.shared);
+trainingRoutes.post(
+  '/programs',
+  validateBody(
+    z.strictObject({
+      id: z.uuid().optional(),
+      program: z.enum(PROGRAMS, 'TRAINING_PROGRAM_INVALID'),
+      place: z.enum(['home', 'gym']),
+      goal: z.enum(PROGRAM_GOALS, 'TRAINING_GOAL_INVALID'),
+      adjustCalories: z.boolean().default(false),
+    }),
+  ),
+  trainingController.applyProgram,
+);
+trainingRoutes.get('/settings', trainingController.settings);
+trainingRoutes.put(
+  '/settings',
+  validateBody(
+    z.strictObject({
+      calendar: z.boolean(),
+      reminderHour: z.int('TRAINING_HOUR_INVALID').min(0, 'TRAINING_HOUR_INVALID').max(23, 'TRAINING_HOUR_INVALID'),
+    }),
+  ),
+  trainingController.setSettings,
+);
 trainingRoutes.put('/minimums', validateBody(minimums), trainingController.setMinimums);
 const one = Router({ mergeParams: true });
 trainingRoutes.use('/plans/:planId', checkIds, one);
@@ -109,4 +136,5 @@ one.put('/', validateBody(plan), trainingController.update);
 one.delete('/', trainingController.remove);
 one.post('/activate', trainingController.activate);
 one.post('/duplicate', trainingController.duplicate);
+one.post('/copy', trainingController.copy);
 one.put('/deload', validateBody(z.strictObject({ on: z.boolean() })), trainingController.deload);

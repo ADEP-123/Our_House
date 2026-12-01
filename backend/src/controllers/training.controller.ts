@@ -38,6 +38,26 @@ export const trainingController = {
     res.json({ plan: await trainingService.deload(currentUserId(req), id(req), req.body.on) });
   },
 
+  async shared(req: Request, res: Response): Promise<void> {
+    res.json({ plans: await trainingService.shared(currentUserId(req)) });
+  },
+
+  async copy(req: Request, res: Response): Promise<void> {
+    res.status(201).json(await trainingService.copy(currentUserId(req), id(req)));
+  },
+
+  async applyProgram(req: Request, res: Response): Promise<void> {
+    res.status(201).json(await trainingService.applyProgram(currentUserId(req), req.body));
+  },
+
+  async settings(req: Request, res: Response): Promise<void> {
+    res.json(await trainingService.settings(currentUserId(req)));
+  },
+
+  async setSettings(req: Request, res: Response): Promise<void> {
+    res.json(await trainingService.setSettings(currentUserId(req), req.body));
+  },
+
   async minimums(req: Request, res: Response): Promise<void> {
     res.json({ minimums: await trainingService.minimums(currentUserId(req)) });
   },
