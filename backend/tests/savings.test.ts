@@ -33,7 +33,8 @@ describe('ahorros y presupuesto', () => {
     const visa = await createAccount(users.ana!, familyId, { name: 'Visa', prefix: 'V', kind: 'credit', creditLimit: 500 });
     const viaje = (await users.ana!.agent.post(`/api/families/${familyId}/savings`).send({ name: 'Viaje', icon: '✈️', goal: 500 }).expect(201)).body
       .id as string;
-    const today = todayIn('America/Bogota');
+    // Los usuarios de prueba se registran en UTC y el presupuesto usa el mes de quien registra el gasto
+    const today = todayIn('UTC');
     return { familyId, users, mail: mail as Mail, cats, nu, visa, viaje, today };
   }
 
