@@ -1,0 +1,266 @@
+<div class="page">
+  <header class="head">
+    <h1>{{ 'wellness.title' | t }}</h1>
+    <oh-wellness-nav />
+  </header>
+
+  @if (loading()) {
+    <p class="oh-muted" role="status">{{ 'common.loading' | t }}</p>
+  } @else if (error(); as e) {
+    <p class="oh-alert is-error" role="alert">{{ e }}</p>
+  } @else {
+    @if (offline()) {
+      <p class="oh-alert" role="status">{{ 'wellness.training.offline' | t }}</p>
+    }
+
+    @if (!plans().length) {
+      <section class="oh-panel empty">
+        <h2>{{ 'wellness.training.emptyTitle' | t }}</h2>
+        <p class="oh-muted">{{ 'wellness.training.emptyBody' | t }}</p>
+        @if (!offline()) {
+          <div class="empty-actions">
+            <a class="oh-btn oh-btn--filled" routerLink="/bienestar/entrenamiento/programas">
+              {{ 'wellness.training.programs.open' | t }}
+            </a>
+            <a class="oh-btn oh-btn--tonal" routerLink="/bienestar/entrenamiento/nuevo">
+              {{ 'wellness.training.createOwn' | t }}
+            </a>
+          </div>
+        }
+      </section>
+    } @else {
+      @if (active(); as plan) {
+        <section class="plan" aria-labelledby="plan-title">
+          <div class="plan-head">
+            <div>
+              <p class="label">{{ 'wellness.training.active' | t }}</p>
+              <h2 id="plan-title">{{ plan.name }}</h2>
+              <p class="oh-muted meta">
+                {{ 'wellness.training.daysPerWeek' | t: { n: trainingDays(plan) } }} ·
+                {{ placeName(plan) }}
+              </p>
+            </div>
+            @if (!offline()) {
+              <div class="plan-actions">
+                <a
+                  class="oh-btn oh-btn--tonal"
+                  [routerLink]="['/bienestar/entrenamiento/plan', plan.id]"
+                >
+                  {{ 'wellness.training.editPlan' | t }}
+                </a>
+              </div>
+            }
+          </div>
+
+          @if (ramp() !== null) {
+            <p class="ramp" role="status">{{ rampText() }}</p>
+          }
+
+          <!-- La semana -->
+          <div class="week" role="tablist" [attr.aria-label]="'wellness.training.week' | t">
+            @for (d of weekdays; track d) {
+              @let r = routineOf(plan, d);
+              <button
+                type="button"
+                role="tab"
+                class="day"
+                [class.today]="todayDay() === d"
+                [class.rest]="!r"
+                [attr.aria-selected]="selected() === d"
+                (click)="selected.set(d)"
+              >
+                <span class="d-name">
+                  {{ shortDays()[d - 1] }}
+                  @if (todayDay() === d) {
+                    <em>{{ 'wellness.training.today' | t }}</em>
+                  }
+                </span>
+                <strong>{{ r ? r.name : ('wellness.training.rest' | t) }}</strong>
+                @if (r) {
+                  <small>{{ 'wellness.training.minutes' | t: { n: minutes(r) } }}</small>
+                }
+              </button>
+            }
+          </div>
+
+          <!-- Detalle del día -->
+          <section class="oh-panel detail" role="tabpanel" aria-labelledby="day-title">
+            <h3 id="day-title">
+              {{ longDays()[selected() - 1] }}
+              @if (dayRoutine(); as r) {
+                · {{ r.name }}
+              }
+            </h3>
+            @if (dayRoutine(); as r) {
+              <p class="oh-muted">
+                {{ 'wellness.training.exercisesCount' | t: { n: r.items.length } }} ·
+                {{ 'wellness.training.minutes' | t: { n: minutes(r) } }}
+              </p>
+              @if (warmupText(r); as w) {
+                <p class="warmup">{{ w }}</p>
+              }
+              <ol class="items">
+                @for (it of r.items; track it.id) {
+                  @let e = entry(it);
+                  <li>
+                    <span class="thumb" aria-hidden="true">
+                      @if (e?.photo; as p) {
+                        <img
+                          [src]="p"
+                          alt=""
+                          width="64"
+                          height="48"
+                          loading="lazy"
+                          crossorigin="anonymous"
+                        />
+                      } @else if (e?.drawing; as dr) {
+                        <oh-exercise-figure [drawing]="dr" mode="still" [label]="''" />
+                      }
+                    </span>
+                    <span class="text">
+                      @if (e) {
+                        <a [routerLink]="e.link">{{ e.name[locale()] }}</a>
+                      } @else {
+                        <span class="gone">{{ 'wellness.training.edit.deleted' | t }}</span>
+                      }
+                      <small>{{ itemLine(it) }}</small>
+                    </span>
+                  </li>
+                } @empty {
+                  <li class="oh-muted">{{ 'wellness.training.edit.routineEmpty' | t }}</li>
+                }
+              </ol>
+            } @else {
+              <p class="oh-muted">{{ 'wellness.training.restBody' | t }}</p>
+            }
+          </section>
+
+          <!-- Semana de descarga -->
+          @if (plan.deloadUntil) {
+            <div class="deload on" role="status">
+              <p>{{ 'wellness.training.deload.on' | t: { date: deloadDate() } }}</p>
+              @if (!offline()) {
+                <button
+                  type="button"
+                  class="oh-btn oh-btn--text"
+                  [disabled]="busy()"
+                  (click)="setDeload(false)"
+                >
+                  {{ 'wellness.training.deload.end' | t }}
+                </button>
+              }
+            </div>
+          } @else if (!offline()) {
+            <div class="deload">
+              <p class="oh-muted">{{ 'wellness.training.deload.hint' | t }}</p>
+              <button
+                type="button"
+                class="oh-btn oh-btn--outline"
+                [disabled]="busy()"
+                (click)="setDeload(true)"
+              >
+                {{ 'wellness.training.deload.button' | t }}
+              </button>
+            </div>
+          }
+
+          <section class="oh-panel">
+            <oh-volume-panel
+              [volume]="volume()"
+              [minimums]="minimums()"
+              [editable]="!offline()"
+              [note]="volumeNote()"
+              (editMinimums)="openMinimums()"
+            />
+          </section>
+        </section>
+      } @else {
+        <p class="oh-alert" role="status">{{ 'wellness.training.noActive' | t }}</p>
+      }
+
+      <!-- Planes -->
+      <section class="plans" aria-labelledby="plans-title">
+        <div class="plans-head">
+          <h2 id="plans-title">
+            {{ (active() ? 'wellness.training.otherPlans' : 'wellness.training.plans') | t }}
+          </h2>
+          @if (!offline() && plans().length < 10) {
+            <span class="plans-links">
+              <a class="oh-btn oh-btn--text" routerLink="/bienestar/entrenamiento/programas">{{
+                'wellness.training.programs.open' | t
+              }}</a>
+              <a class="oh-btn oh-btn--text" routerLink="/bienestar/entrenamiento/nuevo"
+                >+ {{ 'wellness.training.create' | t }}</a
+              >
+            </span>
+          }
+        </div>
+        @for (p of active() ? others() : plans(); track p.id) {
+          <article class="oh-panel other">
+            <div>
+              <strong>{{ p.name }}</strong>
+              <p class="oh-muted">
+                {{ 'wellness.training.routinesCount' | t: { n: p.routines.length } }} ·
+                {{ 'wellness.training.daysPerWeek' | t: { n: trainingDays(p) } }}
+              </p>
+            </div>
+            @if (!offline()) {
+              <div class="other-actions">
+                <button
+                  type="button"
+                  class="oh-btn oh-btn--tonal"
+                  [disabled]="busy()"
+                  (click)="activate(p)"
+                >
+                  {{ 'wellness.training.activate' | t }}
+                </button>
+                <a
+                  class="oh-btn oh-btn--text"
+                  [routerLink]="['/bienestar/entrenamiento/plan', p.id]"
+                  >{{ 'wellness.training.editPlan' | t }}</a
+                >
+                <button
+                  type="button"
+                  class="oh-btn oh-btn--text"
+                  [disabled]="busy()"
+                  (click)="duplicate(p)"
+                >
+                  {{ 'wellness.training.duplicate' | t }}
+                </button>
+                <button
+                  type="button"
+                  class="oh-btn oh-btn--text danger"
+                  [disabled]="busy()"
+                  (click)="remove(p)"
+                >
+                  {{ 'wellness.training.delete' | t }}
+                </button>
+              </div>
+            }
+          </article>
+        } @empty {
+          <p class="oh-muted">{{ 'wellness.training.noOthers' | t }}</p>
+        }
+        @if (active(); as plan) {
+          @if (!offline()) {
+            <button
+              type="button"
+              class="oh-btn oh-btn--text dup"
+              [disabled]="busy()"
+              (click)="duplicate(plan)"
+            >
+              {{ 'wellness.training.duplicateActive' | t: { name: plan.name } }}
+            </button>
+          }
+        }
+      </section>
+    }
+
+    @if (!offline()) {
+      <oh-calendar-reminders [hasActive]="!!active()" />
+      <oh-shared-plans (copied)="copied()" />
+    }
+  }
+</div>
+
+<oh-minimums-dialog (saved)="minimums.set($event)" />

@@ -1,0 +1,108 @@
+<a class="back" routerLink="/bienestar/entrenamiento">← {{ 'wellness.training.back' | t }}</a>
+
+<div class="page">
+  <header class="head">
+    <h1>{{ 'wellness.training.programs.title' | t }}</h1>
+    <p class="oh-muted">{{ 'wellness.training.programs.intro' | t }}</p>
+  </header>
+
+  <form class="form" (submit)="$event.preventDefault(); create()" novalidate>
+    <!-- Programa -->
+    <fieldset class="step">
+      <legend>{{ 'wellness.training.programs.stepProgram' | t }}</legend>
+      <div class="cards">
+        @for (p of programs; track p) {
+          <label class="card" [class.on]="program() === p">
+            <input
+              type="radio"
+              name="program"
+              [value]="p"
+              [checked]="program() === p"
+              (change)="choose(p)"
+            />
+            <span class="card-top">
+              <strong>{{ text('wellness.training.programs.names.' + p) }}</strong>
+              <span class="level">{{ text('wellness.training.programs.levels.' + p) }}</span>
+            </span>
+            <span class="week" aria-hidden="true">
+              @for (d of weekdays; track d) {
+                <i [class.train]="days(p).includes(d)">{{ letters()[d - 1] }}</i>
+              }
+            </span>
+            <span class="desc">{{ text('wellness.training.programs.descs.' + p) }}</span>
+          </label>
+        }
+      </div>
+    </fieldset>
+
+    <!-- Lugar -->
+    <fieldset class="step">
+      <legend>{{ 'wellness.training.programs.stepPlace' | t }}</legend>
+      <div class="seg" role="group">
+        <button type="button" [attr.aria-pressed]="place() === 'gym'" (click)="place.set('gym')">
+          {{ 'wellness.training.edit.gym' | t }}
+        </button>
+        <button type="button" [attr.aria-pressed]="place() === 'home'" (click)="place.set('home')">
+          {{ 'wellness.training.edit.home' | t }}
+        </button>
+      </div>
+      <p class="oh-hint">{{ text('wellness.training.programs.placeHint.' + place()) }}</p>
+    </fieldset>
+
+    <!-- Objetivo -->
+    <fieldset class="step">
+      <legend>{{ 'wellness.training.programs.stepGoal' | t }}</legend>
+      <div class="goals">
+        @for (g of goals(); track g) {
+          <label class="goal" [class.on]="goal() === g">
+            <input
+              type="radio"
+              name="goal"
+              [value]="g"
+              [checked]="goal() === g"
+              (change)="goal.set(g)"
+            />
+            <strong>{{ text('wellness.training.programs.goals.' + g) }}</strong>
+            <span>{{ text('wellness.training.programs.goalDescs.' + g) }}</span>
+          </label>
+        }
+      </div>
+      @if (goal() !== 'keep') {
+        @if (habits()) {
+          <p class="note">{{ 'wellness.training.programs.habitsNote' | t }}</p>
+        } @else if (!hasProfile()) {
+          <p class="note">
+            {{ 'wellness.training.programs.noProfile' | t }}
+            <a routerLink="/bienestar/perfil">{{
+              'wellness.training.programs.createProfile' | t
+            }}</a>
+          </p>
+        } @else {
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="adjust()"
+              (change)="adjust.set($any($event.target).checked)"
+            />
+            {{ text('wellness.training.programs.adjust.' + goal()) }}
+          </label>
+        }
+      }
+      @if (program() === 'first_time') {
+        <p class="oh-hint">{{ 'wellness.training.programs.firstTimeReps' | t }}</p>
+      }
+    </fieldset>
+
+    <div class="actions oh-sticky">
+      @if (error(); as e) {
+        <p class="oh-alert is-error" role="alert">{{ e }}</p>
+      }
+      <div class="buttons">
+        <span class="hint oh-muted">{{ 'wellness.training.programs.editable' | t }}</span>
+        <button type="submit" class="oh-btn oh-btn--filled" [disabled]="busy()">
+          {{ 'wellness.training.programs.create' | t }}
+        </button>
+      </div>
+    </div>
+  </form>
+</div>

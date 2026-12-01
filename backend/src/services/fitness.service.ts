@@ -124,6 +124,33 @@ const blankMeasurement = (date: string): MeasurementData => ({
 });
 
 export const fitnessService = {
+  /**
+   * Objetivo de un programa de entrenamiento: cambia el objetivo y el ajuste de calorías del perfil.
+   * No aplica sin perfil ni en modo hábitos. Si el objetivo cambia, la meta de peso anterior (de otra dirección) se quita
+   * y el progreso empieza hoy.
+   */
+  async applyProgramGoal(userId: string, goal: 'lose' | 'gain', adjustPct: number) {
+    const today = todayIn(await timezoneOf(userId));
+    const profile = await fitnessRepository.findProfile(userId);
+    if (!profile) return { applied: false as const, reason: 'no_profile' as const };
+    if (await habitsReason(userId, profile.birth_date, today)) return { applied: false as const, reason: 'habits' as const };
+    const changed = profile.goal !== goal;
+    const clearTarget = changed && profile.target_weight_kg != null;
+    await fitnessRepository.setGoal(userId, {
+      goal,
+      adjustPct,
+      clearTarget,
+      goalStartedOn: changed ? today : profile.goal_started_on,
+    });
+    return { applied: true as const, goal, adjustPct, targetCleared: clearTarget };
+  },
+
+  /** Modo hábitos (supervisado o menor): null si no aplica */
+  async habits(userId: string) {
+    const profile = await fitnessRepository.findProfile(userId);
+    return habitsReason(userId, profile?.birth_date ?? null, todayIn(await timezoneOf(userId)));
+  },
+
   /** Mi perfil físico con sus medidas, cálculos, recordatorio de pesaje y a quién se lo puedo compartir */
   async me(userId: string) {
     const timezone = await timezoneOf(userId);

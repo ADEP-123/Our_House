@@ -3,10 +3,13 @@ import { I18n } from '../../../core/i18n/i18n.service';
 import { TPipe } from '../../../core/i18n/t.pipe';
 import { MAP_BACK, MAP_BODY, MAP_FRONT, Muscle, Region, mirror } from './muscles';
 
+/** Estado del volumen semanal de un grupo (plan de entrenamiento) */
+export type MuscleStatus = 'low' | 'ok' | 'high';
+
 interface Zone {
   muscle: Muscle;
   region: Region;
-  level: 'primary' | 'secondary' | 'off';
+  level: 'primary' | 'secondary' | 'off' | MuscleStatus;
 }
 
 /**
@@ -44,7 +47,13 @@ interface Zone {
         </figure>
       }
     </div>
-    @if (!compact()) {
+    @if (status()) {
+      <ul class="legend">
+        <li><i class="low"></i>{{ 'wellness.training.volume.low' | t }}</li>
+        <li><i class="ok"></i>{{ 'wellness.training.volume.ok' | t }}</li>
+        <li><i class="high"></i>{{ 'wellness.training.volume.high' | t }}</li>
+      </ul>
+    } @else if (!compact()) {
       <ul class="legend">
         <li><i class="primary"></i>{{ 'wellness.exercises.primary' | t }}</li>
         @if (secondary().length) {
@@ -93,6 +102,16 @@ interface Zone {
     .secondary {
       fill: color-mix(in srgb, var(--oh-secondary) 35%, var(--oh-surface));
     }
+    /* Volumen del plan: gris = desatendido, verde = bien, rojo = exceso */
+    .low {
+      fill: color-mix(in srgb, var(--oh-text) 22%, var(--oh-surface));
+    }
+    .ok {
+      fill: var(--oh-success);
+    }
+    .high {
+      fill: var(--oh-error);
+    }
     figcaption {
       font-size: 0.8125rem;
       color: var(--oh-text-muted);
@@ -125,6 +144,15 @@ interface Zone {
     .legend i.secondary {
       background: color-mix(in srgb, var(--oh-secondary) 35%, var(--oh-surface));
     }
+    .legend i.low {
+      background: color-mix(in srgb, var(--oh-text) 22%, var(--oh-surface));
+    }
+    .legend i.ok {
+      background: var(--oh-success);
+    }
+    .legend i.high {
+      background: var(--oh-error);
+    }
   `,
 })
 export class MuscleMapComponent {
@@ -132,6 +160,8 @@ export class MuscleMapComponent {
   readonly secondary = input<Muscle[]>([]);
   /** Sin leyenda ni rótulos, del alto de las miniaturas */
   readonly compact = input(false);
+  /** Con estado por grupo, el mapa muestra el volumen del plan en lugar de principales y secundarios */
+  readonly status = input<Partial<Record<Muscle, MuscleStatus>> | null>(null);
 
   private readonly i18n = inject(I18n);
   protected readonly body = MAP_BODY;
@@ -148,9 +178,16 @@ export class MuscleMapComponent {
   private zones(map: Partial<Record<Muscle, Region[]>>): Zone[] {
     const p = new Set(this.primary());
     const s = new Set(this.secondary());
+    const status = this.status();
     const out: Zone[] = [];
     for (const [muscle, regions] of Object.entries(map) as [Muscle, Region[]][]) {
-      const level = p.has(muscle) ? 'primary' : s.has(muscle) ? 'secondary' : 'off';
+      const level = status
+        ? (status[muscle] ?? 'off')
+        : p.has(muscle)
+          ? 'primary'
+          : s.has(muscle)
+            ? 'secondary'
+            : 'off';
       for (const r of regions) {
         out.push({ muscle, region: r, level });
         const m = mirror(r);

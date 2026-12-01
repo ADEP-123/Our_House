@@ -43,6 +43,8 @@ export interface CalendarEvent {
   start: { date: string } | { dateTime: string; timeZone: string };
   end: { date: string } | { dateTime: string; timeZone: string };
   reminders: { useDefault: false; overrides: { method: 'popup'; minutes: number }[] };
+  /** Eventos que se repiten (p. ej. RRULE:FREQ=WEEKLY;BYDAY=MO) */
+  recurrence?: string[];
 }
 
 export const google = {
