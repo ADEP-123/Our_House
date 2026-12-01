@@ -1,4 +1,4 @@
-/** Bienestar: grupos musculares, equipo y ejercicios dibujados (los mismos que el frontend) */
+/** Bienestar: grupos musculares, equipo, ejercicios dibujados y de biblioteca (los mismos que el frontend) */
 export const MUSCLES = [
   'chest',
   'lats',
@@ -18,7 +18,7 @@ export const MUSCLES = [
 ] as const;
 export type Muscle = (typeof MUSCLES)[number];
 
-export const EQUIPMENT = ['bodyweight', 'dumbbell', 'barbell', 'bench', 'pullup_bar', 'cable', 'machine', 'band'] as const;
+export const EQUIPMENT = ['bodyweight', 'dumbbell', 'barbell', 'bench', 'pullup_bar', 'cable', 'machine', 'band', 'kettlebell'] as const;
 export type EquipmentId = (typeof EQUIPMENT)[number];
 
 export interface DrawnExercise {
@@ -28,3 +28,6 @@ export interface DrawnExercise {
   secondary: Muscle[];
   equipment: EquipmentId[];
 }
+
+/** Un ejercicio de la biblioteca (Free Exercise DB); mismas formas que los dibujados */
+export type LibraryExercise = DrawnExercise;
