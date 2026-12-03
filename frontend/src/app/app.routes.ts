@@ -159,6 +159,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/wellness/nutrition/nutrition-day.page').then((m) => m.NutritionDayPage),
       },
       {
+        path: 'bienestar/nutricion/menu',
+        loadComponent: () => import('./features/wellness/nutrition/menu.page').then((m) => m.MenuPage),
+      },
+      {
         path: 'bienestar/nutricion/ajustes',
         loadComponent: () =>
           import('./features/wellness/nutrition/nutrition-settings.page').then((m) => m.NutritionSettingsPage),

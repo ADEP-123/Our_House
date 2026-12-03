@@ -1,0 +1,112 @@
+// Ventana para agregar o cambiar un plato del menú
+.dish-dialog {
+  width: min(94vw, 480px);
+  max-height: 92vh;
+  padding: 20px;
+  border: 0;
+  border-radius: var(--oh-radius-lg);
+  background: var(--oh-surface);
+  color: var(--oh-text);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+
+  @media (max-width: 599px) {
+    width: 100vw;
+    max-width: 100vw;
+    max-height: 88vh;
+    margin: auto 0 0;
+    border-radius: var(--oh-radius-lg) var(--oh-radius-lg) 0 0;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+
+  &::backdrop {
+    background: rgb(0 0 0 / 0.4);
+  }
+
+  form {
+    display: grid;
+    gap: 12px;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 1.125rem;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .seg {
+    display: inline-flex;
+    justify-self: start;
+    padding: 3px;
+    border: 1px solid var(--oh-border-strong);
+    border-radius: 999px;
+
+    button {
+      min-height: 32px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--oh-text);
+      font: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+
+      &[aria-pressed='true'] {
+        background: var(--oh-primary);
+        color: var(--oh-on-primary);
+      }
+    }
+  }
+
+  .picked {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+  }
+
+  .options {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-height: 36vh;
+    overflow-y: auto;
+
+    button {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 12px 6px;
+      border: 0;
+      border-bottom: 1px solid var(--oh-border);
+      background: transparent;
+      color: var(--oh-text);
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    small {
+      flex: none;
+      color: var(--oh-text-muted);
+    }
+
+    .none {
+      padding: 12px 6px;
+      color: var(--oh-text-muted);
+    }
+  }
+
+  .actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+}
