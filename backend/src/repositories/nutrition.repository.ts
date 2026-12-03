@@ -40,7 +40,66 @@ export interface SavedMealItem extends Nutrients {
 const ENTRY = `id, to_char(date, 'YYYY-MM-DD') AS date, meal, kind, ref, name, amount, unit, label,
   kcal, protein, carbs, fat, fiber, sugar, sodium`;
 
+/** Lo que quien cocinó comparte: la receta con sus valores por porción */
+export interface SharedRecipe extends Nutrients {
+  ref: string;
+  name: string;
+  servings: number;
+  cookedG: number | null;
+}
+
+export interface MealShareRow {
+  id: string;
+  from_user: string;
+  from_nickname: string;
+  to_user: string;
+  date: string;
+  meal: string;
+  recipe: SharedRecipe;
+  answered: boolean;
+}
+
+const SHARE = `SELECT s.id, s.from_user, u.nickname AS from_nickname, s.to_user, to_char(s.date, 'YYYY-MM-DD') AS date, s.meal,
+  s.recipe, s.answered FROM meal_shares s JOIN users u ON u.id = s.from_user`;
+
 export const nutritionRepository = {
+  /** Las personas con las que comparto algún grupo hoy */
+  async companions(userId: string): Promise<{ id: string; nickname: string }[]> {
+    const { rows } = await db().query<{ id: string; nickname: string }>(
+      `SELECT DISTINCT u.id, u.nickname FROM family_members a
+         JOIN family_members b ON b.family_id = a.family_id AND b.user_id <> a.user_id
+         JOIN users u ON u.id = b.user_id
+        WHERE a.user_id = $1 ORDER BY u.nickname`,
+      [userId],
+    );
+    return rows;
+  },
+
+  async pendingShares(userId: string, date: string): Promise<MealShareRow[]> {
+    const { rows } = await db().query<MealShareRow>(
+      `${SHARE} WHERE s.to_user = $1 AND s.date = $2 AND NOT s.answered ORDER BY s.created_at`,
+      [userId, date],
+    );
+    return rows;
+  },
+
+  async createShares(fromUser: string, toUsers: string[], date: string, meal: string, recipe: SharedRecipe): Promise<void> {
+    await db().query(
+      `INSERT INTO meal_shares (from_user, to_user, date, meal, recipe) SELECT $1, unnest($2::uuid[]), $3, $4, $5
+       ON CONFLICT DO NOTHING`,
+      [fromUser, toUsers, date, meal, JSON.stringify(recipe)],
+    );
+  },
+
+  async findShare(id: string): Promise<MealShareRow | null> {
+    const { rows } = await db().query<MealShareRow>(`${SHARE} WHERE s.id = $1`, [id]);
+    return rows[0] ?? null;
+  },
+
+  async answerShare(id: string): Promise<void> {
+    await db().query('UPDATE meal_shares SET answered = true WHERE id = $1', [id]);
+  },
+
   async settings(userId: string): Promise<NutritionSettingsRow | null> {
     const { rows } = await db().query<NutritionSettingsRow>('SELECT * FROM nutrition_settings WHERE user_id = $1', [userId]);
     return rows[0] ?? null;

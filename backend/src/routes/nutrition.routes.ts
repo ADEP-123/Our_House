@@ -77,6 +77,32 @@ nutritionRoutes.put(
 );
 nutritionRoutes.put('/entries/:entryId', checkIds, validateBody(entry), nutritionController.saveEntry);
 nutritionRoutes.delete('/entries/:entryId', checkIds, nutritionController.removeEntry);
+nutritionRoutes.post(
+  '/shares',
+  validateBody(
+    z.strictObject({
+      date: z.iso.date('NUTRITION_DATE_INVALID'),
+      meal: z.string().trim().min(1).max(20),
+      recipeId: z.uuid('NUTRITION_REF_INVALID'),
+      to: z.array(z.uuid('NUTRITION_SHARE_PEOPLE')).min(1, 'NUTRITION_SHARE_PEOPLE').max(20),
+    }),
+  ),
+  nutritionController.share,
+);
+nutritionRoutes.post(
+  '/shares/:shareId',
+  checkIds,
+  validateBody(
+    z.union([
+      z.strictObject({ skip: z.literal(true) }),
+      z.strictObject({
+        amount: z.number().positive('NUTRITION_AMOUNT_INVALID').max(5000, 'NUTRITION_AMOUNT_INVALID'),
+        unit: z.enum(['serving', 'g']),
+      }),
+    ]),
+  ),
+  nutritionController.answerShare,
+);
 nutritionRoutes.get('/saved-meals', nutritionController.savedMeals);
 nutritionRoutes.put(
   '/saved-meals/:mealId',

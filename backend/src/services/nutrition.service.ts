@@ -1,8 +1,9 @@
-import { DEFAULT_MEALS, kcalOfMacros, sumNutrients, waterGoal } from '../lib/foods.js';
+import { DEFAULT_MEALS, kcalOfMacros, scaleNutrients, sumNutrients, waterGoal } from '../lib/foods.js';
 import { HttpError, badRequest } from '../lib/http-error.js';
 import { addDays } from '../lib/recurrence.js';
 import { foodsRepository } from '../repositories/foods.repository.js';
 import { nutritionRepository, type LogEntry, type MealDef, type SavedMealItem } from '../repositories/nutrition.repository.js';
+import { recipesRepository } from '../repositories/recipes.repository.js';
 import { usersRepository } from '../repositories/users.repository.js';
 import { fitnessService } from './fitness.service.js';
 
@@ -52,10 +53,12 @@ export const nutritionService = {
   /** El día: metas (más el entrenamiento si la persona lo pidió), lo anotado por comida, agua y si lo cerró */
   async day(userId: string, date: string) {
     const { base, settings, meals, target } = await context(userId);
-    const [entries, day, trainingKcal] = await Promise.all([
+    const [entries, day, trainingKcal, shares, companions] = await Promise.all([
       nutritionRepository.entries(userId, date),
       nutritionRepository.day(userId, date),
       base.addTrainingKcal && target ? nutritionRepository.trainingKcal(userId, date) : Promise.resolve(0),
+      nutritionRepository.pendingShares(userId, date),
+      nutritionRepository.companions(userId),
     ]);
     return {
       date,
@@ -72,6 +75,9 @@ export const nutritionService = {
       entries,
       totals: sumNutrients(entries),
       closed: day.closed,
+      // Comida familiar: lo que otra persona anotó que comimos juntos ("¿cuánto comiste?")
+      shares: shares.map((sh) => ({ id: sh.id, from: sh.from_nickname, meal: sh.meal, recipe: sh.recipe })),
+      companions,
     };
   },
 
@@ -148,6 +154,57 @@ export const nutritionService = {
       bottle_ml: s.bottleMl,
     });
     return this.settings(userId);
+  },
+
+  /** Quien cocinó avisa a quienes comieron con él (personas de sus grupos) */
+  async share(userId: string, input: { date: string; meal: string; recipeId: string; to: string[] }) {
+    checkDate(input.date, (await fitnessService.nutritionBase(userId)).today);
+    const [recipe, companions] = await Promise.all([
+      recipesRepository.findVisible(userId, input.recipeId),
+      nutritionRepository.companions(userId),
+    ]);
+    if (!recipe) throw badRequest('VALIDATION', { fields: { recipeId: 'NUTRITION_REF_INVALID' } });
+    const ids = new Set(companions.map((c) => c.id));
+    if (input.to.some((id) => !ids.has(id))) throw badRequest('VALIDATION', { fields: { to: 'NUTRITION_SHARE_PEOPLE' } });
+    await nutritionRepository.createShares(userId, input.to, input.date, input.meal, {
+      ref: `recipe:${recipe.id}`,
+      name: recipe.name,
+      servings: recipe.servings,
+      cookedG: recipe.cooked_g,
+      kcal: recipe.kcal,
+      protein: recipe.protein,
+      carbs: recipe.carbs,
+      fat: recipe.fat,
+      fiber: recipe.fiber,
+      sugar: recipe.sugar,
+      sodium: recipe.sodium,
+    });
+  },
+
+  /** "¿Cuánto comiste?": porciones o gramos de la receta cocinada; o "No comí". La entrada usa el id del aviso. */
+  async answerShare(userId: string, id: string, input: { skip: true } | { amount: number; unit: 'serving' | 'g' }) {
+    const sh = await nutritionRepository.findShare(id);
+    if (!sh || sh.to_user !== userId) throw new HttpError(404, 'NUTRITION_SHARE_NOT_FOUND');
+    if (!('skip' in input)) {
+      const r = sh.recipe;
+      if (input.unit === 'g' && !r.cookedG) throw badRequest('VALIDATION', { fields: { unit: 'NUTRITION_SHARE_GRAMS' } });
+      const factor = input.unit === 'g' ? ((r.servings * input.amount) / r.cookedG!) * 100 : input.amount * 100;
+      const { meals } = await context(userId);
+      await nutritionRepository.saveEntry(userId, {
+        id: sh.id,
+        date: sh.date,
+        meal: meals.some((m) => m.id === sh.meal) ? sh.meal : meals[0]!.id,
+        kind: 'recipe',
+        ref: r.ref,
+        name: r.name,
+        amount: input.amount,
+        unit: input.unit,
+        label: null,
+        ...scaleNutrients(r, factor),
+      });
+    }
+    await nutritionRepository.answerShare(id);
+    return this.day(userId, sh.date);
   },
 
   savedMeals(userId: string) {

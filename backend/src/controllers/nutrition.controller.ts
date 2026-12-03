@@ -39,6 +39,15 @@ export const nutritionController = {
     res.json(await nutritionService.saveSettings(currentUserId(req), req.body));
   },
 
+  async share(req: Request, res: Response): Promise<void> {
+    await nutritionService.share(currentUserId(req), req.body);
+    res.status(204).end();
+  },
+
+  async answerShare(req: Request, res: Response): Promise<void> {
+    res.json(await nutritionService.answerShare(currentUserId(req), String(req.params.shareId), req.body));
+  },
+
   async savedMeals(req: Request, res: Response): Promise<void> {
     res.json({ savedMeals: await nutritionService.savedMeals(currentUserId(req)) });
   },
