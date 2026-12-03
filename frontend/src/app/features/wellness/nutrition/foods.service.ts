@@ -59,6 +59,8 @@ export interface FoodCandidate extends Nutrients {
 export interface FoodsView {
   foods: Food[];
   favorites: string[];
+  /** Los últimos alimentos usados (en recetas; luego en el registro diario) */
+  recent: string[];
   /** Si el servidor tiene la llave de USDA */
   usda: boolean;
   offline: boolean;

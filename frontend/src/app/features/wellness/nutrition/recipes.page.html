@@ -1,0 +1,88 @@
+<div class="page">
+  <header class="head">
+    <h1>{{ 'wellness.title' | t }}</h1>
+    <oh-wellness-nav />
+  </header>
+
+  <oh-nutrition-tabs />
+
+  <div class="top">
+    <p class="intro">{{ 'wellness.recipes.intro' | t }}</p>
+    @if (!offline()) {
+      <a class="oh-btn oh-btn--tonal" routerLink="/bienestar/nutricion/recetas/nueva">
+        {{ 'wellness.recipes.create' | t }}
+      </a>
+    }
+  </div>
+
+  <label class="search">
+    <span class="oh-sr-only">{{ 'wellness.recipes.search' | t }}</span>
+    <input
+      class="oh-input"
+      type="search"
+      autocomplete="off"
+      [placeholder]="'wellness.recipes.search' | t"
+      [value]="query()"
+      (input)="query.set($any($event.target).value)"
+    />
+  </label>
+
+  <div class="chips" role="group" [attr.aria-label]="'wellness.recipes.filter' | t">
+    <button
+      type="button"
+      class="chip own"
+      [attr.aria-pressed]="onlyMine()"
+      (click)="onlyMine.set(!onlyMine())"
+    >
+      {{ 'wellness.recipes.mine' | t }}
+    </button>
+    @for (t of tags; track t) {
+      <button
+        type="button"
+        class="chip"
+        [attr.aria-pressed]="tag() === t"
+        (click)="tag.set(tag() === t ? null : t)"
+      >
+        {{ tagName(t) }}
+      </button>
+    }
+  </div>
+
+  @if (state() === 'error') {
+    <div class="none" role="alert">
+      <p>{{ 'wellness.recipes.loadError' | t }}</p>
+      <button type="button" class="oh-btn oh-btn--tonal" (click)="load()">
+        {{ 'wellness.library.retry' | t }}
+      </button>
+    </div>
+  } @else if (state() === 'loading') {
+    <p class="count" role="status">{{ 'wellness.recipes.loading' | t }}</p>
+  } @else if (!recipes().length) {
+    <div class="none">
+      <p>{{ 'wellness.recipes.empty' | t }}</p>
+    </div>
+  } @else {
+    <p class="count" role="status">{{ 'wellness.recipes.count' | t: { n: shown().length } }}</p>
+    @if (shown().length) {
+      <ul class="list">
+        @for (r of shown(); track r.id) {
+          <li>
+            <a class="row" [routerLink]="['/bienestar/nutricion/recetas', r.id]">
+              <span class="name">
+                <strong>{{ r.name }}</strong>
+                @if (!r.mine) {
+                  <span class="tag">{{ r.owner.nickname }}</span>
+                }
+                @for (t of r.tags; track t) {
+                  <span class="brand">{{ tagName(t) }}</span>
+                }
+              </span>
+              <span class="values">{{ line(r) }}</span>
+              <oh-macro-bar [value]="r" />
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  }
+</div>

@@ -4,6 +4,8 @@
     <oh-wellness-nav />
   </header>
 
+  <oh-nutrition-tabs />
+
   <p class="intro">{{ 'wellness.nutrition.intro' | t }}</p>
 
   <label class="search">
@@ -27,6 +29,16 @@
     >
       ★ {{ 'wellness.nutrition.favorites' | t }}
     </button>
+    @if (view()?.recent?.length) {
+      <button
+        type="button"
+        class="chip"
+        [attr.aria-pressed]="filter() === 'recent'"
+        (click)="setFilter('recent')"
+      >
+        {{ 'wellness.nutrition.recent' | t }}
+      </button>
+    }
     <button
       type="button"
       class="chip own"

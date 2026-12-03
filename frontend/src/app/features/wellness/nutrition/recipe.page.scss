@@ -1,0 +1,87 @@
+.amount h2 small {
+  font-weight: 500;
+  color: var(--oh-text-muted);
+}
+
+.chip-tag {
+  padding: 1px 8px;
+  border: 1px solid var(--oh-border-strong);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.ingredients {
+  display: grid;
+  gap: 10px;
+
+  h2 {
+    margin: 0;
+    font-size: 1.0625rem;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-top: 1px solid var(--oh-border);
+  }
+}
+
+.ing-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qty {
+  flex: none;
+  color: var(--oh-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--oh-border-strong);
+  border-radius: 999px;
+
+  button {
+    width: 40px;
+    height: 36px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--oh-primary);
+    font-size: 1.25rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  span {
+    min-width: 92px;
+    text-align: center;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.how {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.oh-panel h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+}

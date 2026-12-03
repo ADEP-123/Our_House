@@ -10,8 +10,9 @@ import { WellnessNavComponent } from '../wellness-nav.component';
 import { FOOD_GROUPS, type FoodGroup, type GenericFood } from './food-calc';
 import { FoodEntry, FoodsService, FoodsView, foodEntry, genericEntry } from './foods.service';
 import { MacroBarComponent } from './macro-bar.component';
+import { NutritionTabsComponent } from './nutrition-tabs.component';
 
-type Filter = 'all' | 'favorites' | 'mine' | FoodGroup;
+type Filter = 'all' | 'favorites' | 'recent' | 'mine' | FoodGroup;
 
 /** Filas que se muestran de una vez ("Ver más" agrega otras tantas) */
 const PAGE = 40;
@@ -23,7 +24,7 @@ const PAGE = 40;
  */
 @Component({
   selector: 'oh-foods-page',
-  imports: [RouterLink, TPipe, WellnessNavComponent, MacroBarComponent],
+  imports: [RouterLink, TPipe, WellnessNavComponent, MacroBarComponent, NutritionTabsComponent],
   templateUrl: './foods.page.html',
   styleUrl: './foods.page.scss',
 })
@@ -76,11 +77,17 @@ export class FoodsPage implements OnInit {
     ];
   });
 
-  /** Favoritos primero, luego los propios y luego los genéricos */
+  /** Favoritos primero, luego los propios y luego los genéricos; en "Recientes", del más reciente al más viejo */
   protected readonly shown = computed(() => {
     const words = fold(this.query()).split(/\s+/).filter(Boolean);
     const f = this.filter();
     const fav = this.favorites();
+    if (f === 'recent') {
+      const byRef = new Map(this.entries().map((e) => [e.ref, e]));
+      return (this.view()?.recent ?? [])
+        .map((r) => byRef.get(r))
+        .filter((e): e is FoodEntry => !!e && words.every((w) => e.search.includes(w)));
+    }
     const list = this.entries().filter(
       (e) =>
         words.every((w) => e.search.includes(w)) &&

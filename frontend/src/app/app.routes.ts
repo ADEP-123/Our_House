@@ -179,6 +179,22 @@ export const routes: Routes = [
         loadComponent: () => import('./features/wellness/nutrition/food-form.page').then((m) => m.FoodFormPage),
       },
       {
+        path: 'bienestar/nutricion/recetas',
+        loadComponent: () => import('./features/wellness/nutrition/recipes.page').then((m) => m.RecipesPage),
+      },
+      {
+        path: 'bienestar/nutricion/recetas/nueva',
+        loadComponent: () => import('./features/wellness/nutrition/recipe-form.page').then((m) => m.RecipeFormPage),
+      },
+      {
+        path: 'bienestar/nutricion/recetas/:recipeId',
+        loadComponent: () => import('./features/wellness/nutrition/recipe.page').then((m) => m.RecipePage),
+      },
+      {
+        path: 'bienestar/nutricion/recetas/:recipeId/editar',
+        loadComponent: () => import('./features/wellness/nutrition/recipe-form.page').then((m) => m.RecipeFormPage),
+      },
+      {
         path: 'bienestar/perfil',
         loadComponent: () => import('./features/wellness/profile-edit.page').then((m) => m.ProfileEditPage),
       },
