@@ -1,0 +1,86 @@
+/* Ventana de terminar */
+dialog {
+  width: min(94vw, 440px);
+  padding: 22px;
+  border: 0;
+  border-radius: var(--oh-radius-lg);
+  background: var(--oh-surface);
+  color: var(--oh-text);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+
+  &[open] {
+    display: grid;
+    gap: 12px;
+  }
+
+  h2 {
+    font-size: 1.125rem;
+  }
+
+  @media (max-width: 599px) {
+    width: 100vw;
+    max-width: 100vw;
+    margin: auto 0 0;
+    border-radius: var(--oh-radius-lg) var(--oh-radius-lg) 0 0;
+    padding: 18px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.choices {
+  display: grid;
+  gap: 8px;
+
+  .oh-hint {
+    margin-top: -4px;
+    font-size: 0.8125rem;
+  }
+}
+
+.discard {
+  justify-self: center;
+}
+
+/* Récord recién logrado */
+.record-pop {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 10px 16px;
+  border-radius: var(--oh-radius-lg);
+  border: 2px solid var(--oh-secondary);
+  background: var(--oh-surface);
+  color: var(--oh-text);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.2);
+  transform: translateX(-50%);
+  animation: record-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+
+  .cup {
+    font-size: 1.75rem;
+  }
+
+  strong {
+    display: block;
+    color: var(--oh-secondary);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes record-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -16px) scale(0.9);
+  }
+}

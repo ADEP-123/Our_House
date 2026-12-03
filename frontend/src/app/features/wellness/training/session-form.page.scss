@@ -1,0 +1,154 @@
+.back {
+  display: inline-block;
+  margin-bottom: 16px;
+  text-decoration: none;
+  font-size: 0.9375rem;
+}
+
+.page {
+  display: grid;
+  gap: 14px;
+  max-width: 760px;
+}
+
+.head {
+  display: grid;
+  gap: 4px;
+}
+
+.sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--oh-text) 7%, var(--oh-surface));
+  color: var(--oh-text-muted);
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 600;
+
+  &.partial,
+  &.record {
+    background: var(--oh-secondary-soft);
+    color: var(--oh-secondary);
+  }
+
+  &.record {
+    margin-left: 6px;
+  }
+}
+
+.oh-panel {
+  padding: 16px;
+}
+
+.basics {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.exercise {
+  display: grid;
+  gap: 10px;
+
+  h2 {
+    font-size: 1.0625rem;
+
+    a {
+      text-decoration: none;
+    }
+  }
+}
+
+.ex-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sets {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.4em;
+  font-variant-numeric: tabular-nums;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  li::marker {
+    color: var(--oh-text-muted);
+  }
+
+  .mark {
+    color: var(--oh-success);
+    font-weight: 700;
+  }
+
+  .skipped {
+    color: var(--oh-text-muted);
+
+    .mark {
+      color: var(--oh-text-muted);
+      font-weight: 400;
+      font-size: 0.8125rem;
+    }
+  }
+}
+
+.add {
+  justify-self: start;
+}
+
+.actions {
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  top: auto;
+  display: grid;
+  gap: 8px;
+  box-shadow: 0 -1px 0 var(--oh-border);
+
+  @media (min-width: 840px) {
+    bottom: 0;
+  }
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.count {
+  margin-right: auto;
+  font-size: 0.875rem;
+}
+
+.view-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.danger {
+  color: var(--oh-error);
+}

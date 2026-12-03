@@ -13,6 +13,40 @@
       <p class="oh-alert" role="status">{{ 'wellness.training.offline' | t }}</p>
     }
 
+    <!-- Entrenamiento a medias -->
+    @if (liveInfo(); as l) {
+      <section class="resume" role="status">
+        <p>
+          <strong>{{ 'wellness.training.resume.title' | t }}</strong>
+          {{
+            'wellness.training.resume.body'
+              | t: { name: l.name, min: l.min, done: l.done, total: l.total }
+          }}
+        </p>
+        <div class="resume-actions">
+          <a class="oh-btn oh-btn--filled" routerLink="/bienestar/entrenamiento/sesion">
+            {{ 'wellness.training.resume.continue' | t }}
+          </a>
+          <button
+            type="button"
+            class="oh-btn oh-btn--tonal"
+            [disabled]="busy()"
+            (click)="finishLive('completeAll')"
+          >
+            {{ 'wellness.training.session.completeAll' | t }}
+          </button>
+          <button
+            type="button"
+            class="oh-btn oh-btn--text"
+            [disabled]="busy()"
+            (click)="finishLive('save')"
+          >
+            {{ 'wellness.training.resume.finishAsIs' | t }}
+          </button>
+        </div>
+      </section>
+    }
+
     @if (!plans().length) {
       <section class="oh-panel empty">
         <h2>{{ 'wellness.training.emptyTitle' | t }}</h2>
@@ -28,6 +62,14 @@
           </div>
         }
       </section>
+      <div class="links">
+        <button type="button" class="oh-btn oh-btn--text" (click)="startFree()">
+          {{ 'wellness.training.session.freeStart' | t }}
+        </button>
+        <a class="oh-btn oh-btn--text" routerLink="/bienestar/entrenamiento/historial">{{
+          'wellness.training.history.title' | t
+        }}</a>
+      </div>
     } @else {
       @if (active(); as plan) {
         <section class="plan" aria-labelledby="plan-title">
@@ -56,6 +98,25 @@
             <p class="ramp" role="status">{{ rampText() }}</p>
           }
 
+          @if (weekSummary(); as w) {
+            <section class="oh-panel week-summary" aria-labelledby="week-summary-title">
+              <h3 id="week-summary-title">{{ 'wellness.training.weekReal.summaryTitle' | t }}</h3>
+              <p>
+                {{ 'wellness.training.weekReal.summary' | t: w }}
+                @if (w.kcal) {
+                  · {{ 'wellness.training.history.kcal' | t: { n: w.kcal } }}
+                }
+              </p>
+              <p class="oh-muted">
+                {{
+                  w.low
+                    ? ('wellness.training.weekReal.summaryLow' | t: { list: w.low })
+                    : ('wellness.training.weekReal.summaryOk' | t)
+                }}
+              </p>
+            </section>
+          }
+
           <!-- La semana -->
           <div class="week" role="tablist" [attr.aria-label]="'wellness.training.week' | t">
             @for (d of weekdays; track d) {
@@ -76,7 +137,9 @@
                   }
                 </span>
                 <strong>{{ r ? r.name : ('wellness.training.rest' | t) }}</strong>
-                @if (r) {
+                @if (doneDays().has(d)) {
+                  <small class="done-mark">✓ {{ 'wellness.training.weekReal.doneDay' | t }}</small>
+                } @else if (r) {
                   <small>{{ 'wellness.training.minutes' | t: { n: minutes(r) } }}</small>
                 }
               </button>
@@ -96,6 +159,25 @@
                 {{ 'wellness.training.exercisesCount' | t: { n: r.items.length } }} ·
                 {{ 'wellness.training.minutes' | t: { n: minutes(r) } }}
               </p>
+              <div class="start">
+                @if (!live.session()) {
+                  <button
+                    type="button"
+                    [class]="
+                      selected() === todayDay() ? 'oh-btn oh-btn--filled' : 'oh-btn oh-btn--tonal'
+                    "
+                    [disabled]="busy()"
+                    (click)="start(r)"
+                  >
+                    {{
+                      (selected() === todayDay()
+                        ? 'wellness.training.session.start'
+                        : 'wellness.training.session.startThis'
+                      ) | t
+                    }}
+                  </button>
+                }
+              </div>
               @if (warmupText(r); as w) {
                 <p class="warmup">{{ w }}</p>
               }
@@ -165,11 +247,27 @@
           }
 
           <section class="oh-panel">
+            <div class="mode" role="group" [attr.aria-label]="'wellness.training.weekReal.mode' | t">
+              <button
+                type="button"
+                [attr.aria-pressed]="volumeMode() === 'planned'"
+                (click)="volumeMode.set('planned')"
+              >
+                {{ 'wellness.training.weekReal.planned' | t }}
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="volumeMode() === 'done'"
+                (click)="volumeMode.set('done')"
+              >
+                {{ 'wellness.training.weekReal.done' | t }}
+              </button>
+            </div>
             <oh-volume-panel
-              [volume]="volume()"
+              [volume]="volumeMode() === 'done' ? doneVolume() : volume()"
               [minimums]="minimums()"
               [editable]="!offline()"
-              [note]="volumeNote()"
+              [note]="volumeMode() === 'done' ? doneNote() : volumeNote()"
               (editMinimums)="openMinimums()"
             />
           </section>
@@ -177,6 +275,18 @@
       } @else {
         <p class="oh-alert" role="status">{{ 'wellness.training.noActive' | t }}</p>
       }
+
+      <div class="links">
+        <button type="button" class="oh-btn oh-btn--text" (click)="startFree()">
+          {{ 'wellness.training.session.freeStart' | t }}
+        </button>
+        <a class="oh-btn oh-btn--text" routerLink="/bienestar/entrenamiento/historial">{{
+          'wellness.training.history.title' | t
+        }}</a>
+        <a class="oh-btn oh-btn--text" routerLink="/bienestar/entrenamiento/registrar">{{
+          'wellness.training.history.logPast' | t
+        }}</a>
+      </div>
 
       <!-- Planes -->
       <section class="plans" aria-labelledby="plans-title">

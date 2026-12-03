@@ -130,6 +130,22 @@ export const routes: Routes = [
         loadComponent: () => import('./features/wellness/training/plan-edit.page').then((m) => m.PlanEditPage),
       },
       {
+        path: 'bienestar/entrenamiento/sesion',
+        loadComponent: () => import('./features/wellness/training/live-session.page').then((m) => m.LiveSessionPage),
+      },
+      {
+        path: 'bienestar/entrenamiento/historial',
+        loadComponent: () => import('./features/wellness/training/history.page').then((m) => m.HistoryPage),
+      },
+      {
+        path: 'bienestar/entrenamiento/historial/:sessionId',
+        loadComponent: () => import('./features/wellness/training/session-form.page').then((m) => m.SessionFormPage),
+      },
+      {
+        path: 'bienestar/entrenamiento/registrar',
+        loadComponent: () => import('./features/wellness/training/session-form.page').then((m) => m.SessionFormPage),
+      },
+      {
         path: 'bienestar/entrenamiento/programas',
         loadComponent: () => import('./features/wellness/training/programs.page').then((m) => m.ProgramsPage),
       },

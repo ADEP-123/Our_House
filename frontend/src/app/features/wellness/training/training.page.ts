@@ -1,17 +1,20 @@
 import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { toApiError } from '../../../core/api/api-error';
 import { I18n } from '../../../core/i18n/i18n.service';
 import { TPipe } from '../../../core/i18n/t.pipe';
 import { ConfirmService } from '../../../shared/confirm.service';
 import { ToastService } from '../../../shared/toast.service';
 import { ExerciseFigureComponent } from '../exercises/exercise-figure.component';
-import { Muscle } from '../exercises/muscles';
+import { MUSCLES, Muscle } from '../exercises/muscles';
 import { defaultUnits, formatNumber, weightIn, weightUnit } from '../units';
 import type { Units } from '../wellness.models';
 import { WellnessService } from '../wellness.service';
 import { WellnessNavComponent } from '../wellness-nav.component';
 import { ExerciseIndexService } from './exercise-index.service';
+import { LiveSessionService } from './live-session.service';
+import { doneVolume, setsCount } from './session-logic';
+import { SessionsService, WeekView } from './sessions.service';
 import { MinimumsDialogComponent } from './minimums-dialog.component';
 import {
   RAMP,
@@ -23,6 +26,7 @@ import {
   warmupWeight,
   weekFactor,
   weeklyVolume,
+  volumeStatus,
   type PlanItem,
   type PlanRoutine,
   type Weekday,
@@ -64,8 +68,11 @@ export class TrainingPage implements OnInit {
   private readonly service = inject(TrainingService);
   private readonly wellness = inject(WellnessService);
   private readonly index = inject(ExerciseIndexService);
+  private readonly sessions = inject(SessionsService);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
+  private readonly router = inject(Router);
+  protected readonly live = inject(LiveSessionService);
   protected readonly i18n = inject(I18n);
   protected readonly locale = this.i18n.locale;
 
@@ -107,6 +114,42 @@ export class TrainingPage implements OnInit {
     return p ? weeklyVolume(p, this.index.musclesOf, this.factor()) : {};
   });
 
+  // ---------- La semana real ----------
+
+  /** Sesiones y series hechas de esta semana (lunes a domingo) */
+  protected readonly week = signal<WeekView | null>(null);
+  /** El panel de volumen muestra lo planeado o lo hecho esta semana */
+  protected readonly volumeMode = signal<'planned' | 'done'>('planned');
+  /** Días de esta semana con al menos un entrenamiento */
+  protected readonly doneDays = computed(
+    () => new Set((this.week()?.sessions ?? []).map((s) => isoWeekday(s.date))),
+  );
+  protected readonly doneVolume = computed(() =>
+    doneVolume(this.week()?.sets ?? [], this.index.musclesOf),
+  );
+  protected readonly doneNote = computed(() =>
+    this.i18n.t('wellness.training.weekReal.doneNote', {
+      done: this.doneDays().size,
+      planned: this.active() ? this.trainingDays(this.active()!) : 0,
+    }),
+  );
+
+  /** Resumen de la semana: el domingo desde las 6 de la tarde (después, por notificación) */
+  protected readonly weekSummary = computed(() => {
+    const w = this.week();
+    const p = this.active();
+    if (!w || !p || this.todayDay() !== 7 || new Date().getHours() < 18) return null;
+    const vol = this.doneVolume();
+    const low = MUSCLES.filter((m) => volumeStatus(vol[m] ?? 0, this.minimums()[m] ?? 0) === 'low');
+    return {
+      done: this.doneDays().size,
+      planned: this.trainingDays(p),
+      sets: w.sessions.reduce((n, s) => n + s.setsDone, 0),
+      kcal: w.sessions.reduce((n, s) => n + (s.kcal ?? 0), 0),
+      low: low.map((m) => this.i18n.t(`wellness.muscles.${m}`)).join(', '),
+    };
+  });
+
   /** Nota del panel de volumen cuando la semana no es completa */
   protected readonly volumeNote = computed(() => {
     if (this.deload()) return this.i18n.t('wellness.training.volume.deloadNote');
@@ -132,6 +175,67 @@ export class TrainingPage implements OnInit {
     });
   }
 
+  // ---------- Entrenar ----------
+
+  /** Entrenamiento a medias: cuánto lleva y qué falta */
+  protected readonly liveInfo = computed(() => {
+    const s = this.live.session();
+    if (!s) return null;
+    const min = s.startedAt
+      ? Math.max(1, Math.round((Date.now() - Date.parse(s.startedAt)) / 60_000))
+      : 0;
+    return {
+      name: s.routineName || this.i18n.t('wellness.training.session.free'),
+      min,
+      ...setsCount(s.exercises),
+    };
+  });
+
+  protected async start(r: PlanRoutine): Promise<void> {
+    const p = this.active();
+    if (!p || this.live.session()) return;
+    this.busy.set(true);
+    try {
+      await this.live.startRoutine({
+        planId: p.id,
+        routine: r,
+        factor: this.factor(),
+        date: this.today(),
+        warmup: p.warmup,
+      });
+      await this.router.navigate(['/bienestar/entrenamiento/sesion']);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async startFree(): Promise<void> {
+    if (!this.live.session())
+      this.live.startFree(this.today(), this.i18n.t('wellness.training.session.free'));
+    await this.router.navigate(['/bienestar/entrenamiento/sesion']);
+  }
+
+  /** Desde el aviso del entrenamiento a medias: terminar así o marcar todo como completado */
+  protected async finishLive(mode: 'save' | 'completeAll'): Promise<void> {
+    this.busy.set(true);
+    try {
+      const res = await this.live.finish(mode);
+      if (res) {
+        this.toast.show(
+          this.i18n.t(
+            res.offline
+              ? 'wellness.training.session.savedOffline'
+              : 'wellness.training.session.saved',
+          ),
+        );
+      }
+    } catch (err) {
+      this.toast.show(this.i18n.error(toApiError(err).code));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   /** Al copiar un plan del grupo, recargar la lista */
   protected copied(): Promise<void> {
     return this.reload();
@@ -142,20 +246,24 @@ export class TrainingPage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     void this.index.load();
-    await this.reload();
-    this.selected.set(this.todayDay() ?? 1);
+    void this.live.ready;
+    await this.reload(true);
   }
 
-  private async reload(): Promise<void> {
+  /** first: elegir hoy en la semana antes de mostrarla (después no se pisa lo que la persona tocó) */
+  private async reload(first = false): Promise<void> {
     try {
-      const [view, me] = await Promise.all([
+      const [view, me, week] = await Promise.all([
         this.service.list(),
         this.wellness.me().catch(() => null),
+        this.sessions.week(),
       ]);
+      this.week.set(week);
       if (me?.profile) this.units.set(me.profile.units);
       this.plans.set(view.plans);
       this.minimums.set(view.minimums);
       this.today.set(view.today);
+      if (first) this.selected.set(this.todayDay() ?? 1);
       this.offline.set(!!view.offline);
       this.error.set(null);
     } catch (err) {

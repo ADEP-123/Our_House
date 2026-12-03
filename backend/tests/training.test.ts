@@ -3,6 +3,11 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { todayIn } from '../src/lib/recurrence.js';
 import {
+  bestOf,
+  e1rm,
+  progression,
+  sessionKcal,
+  setRecord,
   deloadSets,
   rampWeek,
   routineMinutes,
@@ -89,6 +94,57 @@ describe('cálculos del plan (lib/training.ts)', () => {
     expect(routineMinutes({ ...r, items: [] }, true)).toBe(5);
     expect(warmupWeight(62.5, 40)).toBe(25);
     expect(warmupWeight(null, 40)).toBeNull();
+  });
+
+  it('récords: peso máximo, 1RM (Epley, hasta 12 repeticiones) y repeticiones sin peso; la primera vez no cuenta', () => {
+    expect(e1rm(100, 5)).toBe(116.5);
+    expect(e1rm(100, 1)).toBe(100);
+    expect(e1rm(100, 15)).toBeNull();
+    const best = bestOf([
+      { done: true, weightKg: 60, reps: 8 },
+      { done: false, weightKg: 90, reps: 8 },
+      { done: true, weightKg: null, reps: 12 },
+    ]);
+    expect(best).toEqual({ weightKg: 60, e1rm: 76, reps: 12 });
+    expect(setRecord({ done: true, weightKg: 62.5, reps: 3 }, best)).toBe('weight');
+    expect(setRecord({ done: true, weightKg: 60, reps: 10 }, best)).toBe('e1rm');
+    expect(setRecord({ done: true, weightKg: null, reps: 13 }, best)).toBe('reps');
+    expect(setRecord({ done: true, weightKg: 70, reps: 5 }, null)).toBeNull();
+  });
+
+  it('subir peso: todas las series al tope dos sesiones seguidas; no si la última fue al límite', () => {
+    const at = (w: number | null, reps: number[], effort: number | null = null) =>
+      reps.map((r, n) => ({ done: true, weightKg: w, reps: r, effort: n === reps.length - 1 ? effort : null }));
+    const target = { sets: 3, repsMin: 8, repsMax: 12 };
+    const kg = { exerciseId: 'bench_press', imperial: false };
+    expect(progression(target, at(60, [12, 12, 12]), at(60, [12, 12, 13]), kg)).toEqual({ kind: 'weight', weightKg: 62.5 });
+    expect(progression(target, at(100, [12, 12, 12]), at(100, [12, 12, 12]), { exerciseId: 'deadlift', imperial: false })).toEqual({
+      kind: 'weight',
+      weightKg: 105,
+    });
+    expect(progression(target, at(60, [12, 12, 12]), at(60, [12, 12, 12]), { ...kg, imperial: true })).toEqual({
+      kind: 'weight',
+      weightKg: 62.27,
+    });
+    expect(progression(target, at(60, [12, 12, 11]), at(60, [12, 12, 12]), kg)).toBeNull();
+    expect(progression(target, at(60, [12, 12, 12]), at(57.5, [12, 12, 12]), kg)).toBeNull();
+    expect(progression(target, at(60, [12, 12, 12], 3), at(60, [12, 12, 12]), kg)).toBeNull();
+    expect(progression(target, at(60, [12, 12]), at(60, [12, 12, 12]), kg)).toBeNull();
+    expect(progression(target, at(null, [12, 12, 12]), at(null, [12, 12, 12]), kg)).toEqual({ kind: 'reps', repsMin: 10, repsMax: 14 });
+  });
+
+  it('calorías: cardio con sus METs y el resto como fuerza; sin duración, la estimada', () => {
+    const strength = { kind: 'strength' as const, exerciseId: 'squat', restS: 60, sets: [{ done: true, weightKg: 50, reps: 10 }] };
+    const run = {
+      kind: 'cardio' as const,
+      exerciseId: 'Running_Treadmill',
+      restS: null,
+      sets: [{ done: true, weightKg: null, reps: null, minutes: 30 }],
+    };
+    // 30 min de carrera a 9,8 METs + 30 min de fuerza con descansos cortos (6 METs), 80 kg
+    expect(sessionKcal([strength, run], 60, 80)).toBe(Math.round(9.8 * 40 + 6 * 40));
+    // Sin duración: 10 × 3 s + 60 s = 1,5 min → 2 min de fuerza a 6 METs
+    expect(sessionKcal([strength], null, 80)).toBe(Math.round((6 * 80 * 2) / 60));
   });
 });
 
@@ -253,5 +309,23 @@ describe('planes de entrenamiento (API)', () => {
     expect((await set({ wings: 3 }).expect(400)).body.error).toBe('VALIDATION');
     expect((await set({ abs: 41 }).expect(400)).body.fields).toEqual({ 'minimums.abs': 'TRAINING_MINIMUM_INVALID' });
     expect((await ana.agent.get('/api/training/minimums').expect(200)).body.minimums.calves).toBe(10);
+  });
+
+  it('aceptar la sugerencia: sube el peso o las repeticiones de un ejercicio del plan', async () => {
+    const { users } = await setupFamily(['ana', 'beto']);
+    const [ana, beto] = [users.ana!, users.beto!];
+    const bench = item('bench_press', { weightKg: 60, repsMin: 8, repsMax: 12 });
+    const push = item('push_up', { repsMin: 10, repsMax: 15 });
+    const a = routine('A', [bench, push]);
+    const plan = (await post(ana, { name: 'P', routines: [a], days: { 1: a.id } }).expect(201)).body.plan;
+    const patch = (u: User, itemId: string, body: Record<string, unknown>) =>
+      u.agent.patch(`/api/training/plans/${plan.id}/items/${itemId}`).send(body);
+    const up = (await patch(ana, bench.id, { weightKg: 62.5 }).expect(200)).body.plan;
+    expect(up.routines[0].items[0]).toMatchObject({ weightKg: 62.5, repsMin: 8, repsMax: 12 });
+    const reps = (await patch(ana, push.id, { repsMin: 12, repsMax: 17 }).expect(200)).body.plan;
+    expect(reps.routines[0].items[1]).toMatchObject({ repsMin: 12, repsMax: 17, weightKg: null });
+    expect((await patch(ana, push.id, { repsMin: 12, repsMax: 11 }).expect(400)).body.error).toBe('VALIDATION');
+    await patch(ana, randomUUID(), { weightKg: 50 }).expect(404);
+    await patch(beto, bench.id, { weightKg: 100 }).expect(404);
   });
 });

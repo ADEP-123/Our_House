@@ -156,3 +156,165 @@ export function routineMinutes(routine: PlanRoutine, warmup: boolean, factor = 1
   if (warmup && strength) seconds += 180;
   return Math.max(5, Math.round(seconds / 300) * 5);
 }
+
+// ---------- Registro: récords, subir peso y calorías ----------
+
+/** Una serie registrada (lo mínimo para los cálculos) */
+export interface LoggedSet {
+  done: boolean;
+  weightKg: number | null;
+  reps: number | null;
+  effort?: number | null;
+  minutes?: number | null;
+}
+
+/** Mejores marcas de un ejercicio: peso máximo, 1RM estimado y más repeticiones sin peso */
+export interface Best {
+  weightKg: number | null;
+  e1rm: number | null;
+  reps: number | null;
+}
+
+/** 1RM estimado (Epley), redondeado a 0,5 kg. Solo de 1 a 12 repeticiones: más allá no es fiable. */
+export function e1rm(weightKg: number | null, reps: number | null): number | null {
+  if (!weightKg || !reps || reps > 12) return null;
+  return reps === 1 ? weightKg : Math.round(weightKg * (1 + reps / 30) * 2) / 2;
+}
+
+const max = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.max(a, b));
+
+/** Mejores marcas de unas series (solo las hechas) */
+export function bestOf(sets: readonly LoggedSet[], start: Best = { weightKg: null, e1rm: null, reps: null }): Best {
+  return sets
+    .filter((s) => s.done && s.reps)
+    .reduce<Best>(
+      (b, s) =>
+        s.weightKg
+          ? { ...b, weightKg: max(b.weightKg, s.weightKg), e1rm: max(b.e1rm, e1rm(s.weightKg, s.reps)) }
+          : { ...b, reps: max(b.reps, s.reps) },
+      start,
+    );
+}
+
+export type RecordKind = 'weight' | 'e1rm' | 'reps';
+
+/**
+ * Récord de una serie contra las mejores marcas anteriores (sin historial no hay récord: es la primera vez).
+ * Si sube el peso máximo no se cuenta además el 1RM.
+ */
+export function setRecord(set: LoggedSet, before: Best | null): RecordKind | null {
+  if (!before || !set.done || !set.reps) return null;
+  if (set.weightKg) {
+    if (before.weightKg !== null && set.weightKg > before.weightKg) return 'weight';
+    const est = e1rm(set.weightKg, set.reps);
+    return est !== null && before.e1rm !== null && est > before.e1rm ? 'e1rm' : null;
+  }
+  return before.reps !== null && set.reps > before.reps ? 'reps' : null;
+}
+
+/** Básicos de pierna: suben el doble (5 kg / 10 lb) */
+export const LEG_BASICS = [
+  'back_squat',
+  'deadlift',
+  'leg_press',
+  'Barbell_Squat',
+  'Barbell_Full_Squat',
+  'Front_Barbell_Squat',
+  'Barbell_Deadlift',
+  'Sumo_Deadlift',
+  'Leg_Press',
+  'Hack_Squat',
+];
+const LB = 0.45359237;
+
+export type Progression = { kind: 'weight'; weightKg: number } | { kind: 'reps'; repsMin: number; repsMax: number | null };
+
+/**
+ * Sugerencia de sobrecarga progresiva: todas las series al tope del rango, con el mismo peso, dos sesiones seguidas
+ * (esta y la anterior). Con peso: +2,5 kg / 5 lb (el doble en los básicos de pierna); sin peso: 2 repeticiones más.
+ * No se sugiere si la última serie fue "al límite".
+ */
+export function progression(
+  target: { sets: number | null; repsMin: number | null; repsMax: number | null },
+  current: readonly LoggedSet[],
+  previous: readonly LoggedSet[],
+  opts: { exerciseId: string; imperial: boolean },
+): Progression | null {
+  const top = target.repsMax ?? target.repsMin;
+  const need = target.sets ?? current.length;
+  if (!top || !need || current.length < need || current.at(-1)?.effort === 3) return null;
+  const atTop = (sets: readonly LoggedSet[]) => sets.length >= need && sets.every((s) => s.done && (s.reps ?? 0) >= top);
+  if (!atTop(current) || !atTop(previous)) return null;
+  const weight = Math.min(...current.map((s) => s.weightKg ?? 0));
+  if (Math.min(...previous.map((s) => s.weightKg ?? 0)) < weight) return null;
+  if (weight > 0) {
+    const step = (LEG_BASICS.includes(opts.exerciseId) ? 2 : 1) * (opts.imperial ? 5 * LB : 2.5);
+    return { kind: 'weight', weightKg: Math.round((weight + step) * 100) / 100 };
+  }
+  return {
+    kind: 'reps',
+    repsMin: Math.min(100, (target.repsMin ?? top) + 2),
+    repsMax: target.repsMax === null ? null : Math.min(100, target.repsMax + 2),
+  };
+}
+
+/** METs del cardio según el ejercicio (por defecto 7) */
+export function cardioMet(exerciseId: string): number {
+  const id = exerciseId.toLowerCase();
+  if (/rope|skipping/.test(id)) return 11;
+  if (/run|jog|sprint/.test(id)) return 9.8;
+  if (/stair|step/.test(id)) return 9;
+  if (/jump|climber|burpee/.test(id)) return 8;
+  if (/bike|cycl|bicycl|spin/.test(id)) return 7.5;
+  if (/elliptical/.test(id)) return 5;
+  if (/walk/.test(id)) return 4.3;
+  return 7;
+}
+
+export interface KcalExercise {
+  kind: 'strength' | 'cardio';
+  exerciseId: string;
+  restS: number | null;
+  sets: readonly LoggedSet[];
+}
+
+/**
+ * Minutos de una sesión registrada después (sin hora de inicio y fin): las series hechas a 3 s por repetición
+ * más su descanso, y el cardio con sus minutos.
+ */
+export function estimatedMinutes(exercises: readonly KcalExercise[]): number {
+  let seconds = 0;
+  for (const e of exercises) {
+    for (const s of e.sets) {
+      if (!s.done) continue;
+      seconds += e.kind === 'cardio' ? (s.minutes ?? 0) * 60 : (s.reps ?? 10) * 3 + (e.restS ?? DEFAULT_REST_S);
+    }
+  }
+  return Math.round(seconds / 60);
+}
+
+/**
+ * Calorías estimadas: METs × peso (kg) × horas. Cardio con los METs de cada ejercicio; el resto del tiempo es fuerza
+ * a 5 METs (6 con descansos de 60 s o menos). Sin duración real se usa la estimada.
+ */
+export function sessionKcal(exercises: readonly KcalExercise[], minutes: number | null, weightKg: number): number {
+  let kcal = 0;
+  let cardioMin = 0;
+  const rests: number[] = [];
+  for (const e of exercises) {
+    const done = e.sets.filter((s) => s.done);
+    if (e.kind === 'cardio') {
+      const m = done.reduce((sum, s) => sum + (s.minutes ?? 0), 0);
+      cardioMin += m;
+      kcal += (cardioMet(e.exerciseId) * weightKg * m) / 60;
+    } else if (done.length) {
+      rests.push(e.restS ?? DEFAULT_REST_S);
+    }
+  }
+  if (rests.length) {
+    const strengthMin = Math.max(0, (minutes ?? estimatedMinutes(exercises)) - cardioMin);
+    const met = rests.reduce((a, b) => a + b, 0) / rests.length <= 60 ? 6 : 5;
+    kcal += (met * weightKg * strengthMin) / 60;
+  }
+  return Math.round(kcal);
+}

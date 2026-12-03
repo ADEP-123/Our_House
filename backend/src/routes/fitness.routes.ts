@@ -29,6 +29,7 @@ const profile = z.strictObject({
   adjustPct: z.int('FITNESS_ADJUST_INVALID').min(-30, 'FITNESS_ADJUST_INVALID').max(30, 'FITNESS_ADJUST_INVALID').nullable().default(null),
   shareMode: z.enum(['private', 'groups', 'members']).default('private'),
   shareNumbers: z.boolean().default(false),
+  addTrainingKcal: z.boolean().default(false),
   viewers: z.array(z.uuid('FITNESS_VIEWER_INVALID')).max(100).default([]),
   weighEveryDays: z.int('FITNESS_WEIGH_INVALID').min(1, 'FITNESS_WEIGH_INVALID').max(30, 'FITNESS_WEIGH_INVALID').default(7),
   weighWeekday: z.int('FITNESS_WEIGH_INVALID').min(0, 'FITNESS_WEIGH_INVALID').max(6, 'FITNESS_WEIGH_INVALID').nullable().default(null),

@@ -17,6 +17,7 @@ export interface FitnessProfileRow {
   goal_started_on: string;
   share_mode: ShareMode;
   share_numbers: boolean;
+  add_training_kcal: boolean;
   weigh_every_days: number;
   weigh_weekday: number | null;
   weigh_hour: number;
@@ -58,6 +59,7 @@ export interface ProfileData {
   goalStartedOn: string;
   shareMode: ShareMode;
   shareNumbers: boolean;
+  addTrainingKcal: boolean;
   weighEveryDays: number;
   weighWeekday: number | null;
   weighHour: number;
@@ -86,14 +88,15 @@ export const fitnessRepository = {
   async upsertProfile(userId: string, p: ProfileData, conn: Db): Promise<void> {
     await conn.query(
       `INSERT INTO fitness_profiles (user_id, sex, birth_date, height_cm, activity, units, goal, target_weight_kg, target_date,
-                                     adjust_pct, goal_started_on, share_mode, share_numbers, weigh_every_days, weigh_weekday, weigh_hour)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+                                     adjust_pct, goal_started_on, share_mode, share_numbers, weigh_every_days, weigh_weekday, weigh_hour,
+                                     add_training_kcal)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
        ON CONFLICT (user_id) DO UPDATE SET
          sex = EXCLUDED.sex, birth_date = EXCLUDED.birth_date, height_cm = EXCLUDED.height_cm, activity = EXCLUDED.activity,
          units = EXCLUDED.units, goal = EXCLUDED.goal, target_weight_kg = EXCLUDED.target_weight_kg, target_date = EXCLUDED.target_date,
          adjust_pct = EXCLUDED.adjust_pct, goal_started_on = EXCLUDED.goal_started_on, share_mode = EXCLUDED.share_mode,
          share_numbers = EXCLUDED.share_numbers, weigh_every_days = EXCLUDED.weigh_every_days, weigh_weekday = EXCLUDED.weigh_weekday,
-         weigh_hour = EXCLUDED.weigh_hour, updated_at = now()`,
+         weigh_hour = EXCLUDED.weigh_hour, add_training_kcal = EXCLUDED.add_training_kcal, updated_at = now()`,
       [
         userId,
         p.sex,
@@ -111,6 +114,7 @@ export const fitnessRepository = {
         p.weighEveryDays,
         p.weighWeekday,
         p.weighHour,
+        p.addTrainingKcal,
       ],
     );
   },

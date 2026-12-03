@@ -32,6 +32,11 @@
     color: var(--oh-text-muted);
   }
 
+  .done-mark {
+    color: var(--oh-success, var(--oh-secondary));
+    font-weight: 700;
+  }
+
   &.rest strong {
     font-weight: 500;
     color: var(--oh-text-muted);
@@ -127,4 +132,41 @@
 .gone {
   font-style: italic;
   color: var(--oh-text-muted);
+}
+
+/* La semana real: planeado / hecho y el resumen del domingo */
+.mode {
+  display: inline-flex;
+  margin-bottom: 12px;
+  border: 1px solid var(--oh-border);
+  border-radius: 999px;
+  overflow: hidden;
+
+  button {
+    padding: 6px 14px;
+    border: 0;
+    background: transparent;
+    color: var(--oh-text-muted);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      background: var(--oh-primary);
+      color: var(--oh-on-primary);
+    }
+  }
+}
+
+.week-summary {
+  border-left: 4px solid var(--oh-primary);
+
+  h3 {
+    font-size: 1.0625rem;
+  }
+
+  p {
+    margin: 4px 0 0;
+  }
 }
