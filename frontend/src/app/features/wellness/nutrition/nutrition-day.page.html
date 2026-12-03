@@ -1,0 +1,316 @@
+<div class="page">
+  <header class="head">
+    <h1>{{ 'wellness.title' | t }}</h1>
+    <oh-wellness-nav />
+  </header>
+
+  <div class="bar-top">
+    <oh-nutrition-tabs />
+    <a class="oh-btn oh-btn--text" routerLink="/bienestar/nutricion/ajustes">
+      {{ 'wellness.log.settings' | t }}
+    </a>
+  </div>
+
+  @if (state() === 'loading') {
+    <p class="oh-muted" role="status">{{ 'wellness.log.loading' | t }}</p>
+  } @else if (state() === 'error' && !day()) {
+    <p class="oh-alert is-error" role="alert">
+      {{ 'wellness.log.loadError' | t }}
+      <button type="button" class="oh-btn oh-btn--text" (click)="load(localDate)">
+        {{ 'wellness.log.retry' | t }}
+      </button>
+    </p>
+  } @else if (day(); as d) {
+    <nav class="dates" [attr.aria-label]="'wellness.log.dateNav' | t">
+      <button
+        type="button"
+        class="oh-btn oh-btn--text arrow"
+        [attr.aria-label]="'wellness.log.prevDay' | t"
+        (click)="go(-1)"
+      >
+        ‹
+      </button>
+      <h2 class="date" aria-live="polite">{{ dateLabel() }}</h2>
+      <button
+        type="button"
+        class="oh-btn oh-btn--text arrow"
+        [attr.aria-label]="'wellness.log.nextDay' | t"
+        [disabled]="!canNext()"
+        (click)="go(1)"
+      >
+        ›
+      </button>
+      @if (d.date !== d.today) {
+        <button type="button" class="oh-btn oh-btn--tonal" (click)="goTo(d.today)">
+          {{ 'wellness.log.today' | t }}
+        </button>
+      }
+    </nav>
+
+    @if (d.offline) {
+      <p class="oh-alert" role="status">{{ 'wellness.log.offline' | t }}</p>
+    }
+
+    @if (d.habits) {
+      <section class="oh-panel habits" aria-labelledby="habits-title">
+        <h2 id="habits-title">{{ 'wellness.log.habitsTitle' | t }}</h2>
+        <p class="big-line">
+          {{ 'wellness.log.mealsLogged' | t: { n: mealsLogged(), total: d.meals.length } }}
+        </p>
+        <ul class="checks">
+          @for (m of meals(); track m.id) {
+            <li [class.on]="m.entries.length">
+              <span aria-hidden="true">{{ m.entries.length ? '✓' : '○' }}</span> {{ m.name }}
+            </li>
+          }
+        </ul>
+      </section>
+    } @else if (d.target; as t) {
+      <section class="oh-panel budget" aria-labelledby="kcal-title">
+        <h2 id="kcal-title" class="oh-sr-only">{{ 'wellness.log.kcalTitle' | t }}</h2>
+        <div class="kcal-row">
+          <p class="eaten">
+            <strong>{{ num(d.totals.kcal) }}</strong>
+            <span>kcal</span>
+          </p>
+          <p class="goal">
+            @if (t.trainingKcal) {
+              {{
+                'wellness.log.goalTraining'
+                  | t: { goal: num(t.kcal), training: num(t.trainingKcal) }
+              }}
+            } @else {
+              {{ 'wellness.log.goal' | t: { goal: num(t.kcal) } }}
+            }
+            @if (alert() !== 'over') {
+              <br />
+              <span class="left">
+                {{ 'wellness.log.left' | t: { n: num((goal() ?? 0) - d.totals.kcal) } }}
+              </span>
+            }
+          </p>
+        </div>
+        <div
+          class="track"
+          [class.near]="alert() === 'near'"
+          [class.over]="alert() === 'over'"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuenow]="pct()"
+          [attr.aria-label]="'wellness.log.kcalTitle' | t"
+        >
+          <i [style.width.%]="pct()"></i>
+        </div>
+        @if (alert() === 'near') {
+          <p class="alert" role="status">{{ 'wellness.log.alertNear' | t: { pct: pct() } }}</p>
+        } @else if (alert() === 'over') {
+          <p class="alert over" role="status">
+            @if (d.totals.kcal > (goal() ?? 0)) {
+              {{ 'wellness.log.overBy' | t: { n: num(d.totals.kcal - (goal() ?? 0)) } }}
+            } @else {
+              {{ 'wellness.log.alertOver' | t }}
+            }
+          </p>
+        }
+
+        <ul class="macros">
+          @for (m of macros(); track m.key) {
+            <li [class]="m.key">
+              <span class="label">{{ macroName(m.key) }}</span>
+              <span class="value">{{ num(m.eaten) }} / {{ num(m.goal) }} g</span>
+              <span class="mini" aria-hidden="true"><i [style.width.%]="m.pct"></i></span>
+            </li>
+          }
+        </ul>
+
+        @if (d.totals.fiber !== null || d.totals.sodium !== null) {
+          <p class="refs">
+            @if (d.totals.fiber !== null) {
+              <span>{{
+                'wellness.log.fiberRef'
+                  | t: { n: num(d.totals.fiber, 1), min: fiberRef.min, max: fiberRef.max }
+              }}</span>
+            }
+            @if (d.totals.sodium !== null) {
+              <span [class.over]="d.totals.sodium > sodiumMax">
+                {{ 'wellness.log.sodiumRef' | t: { n: num(d.totals.sodium), max: num(sodiumMax) } }}
+              </span>
+            }
+          </p>
+        }
+      </section>
+    } @else {
+      <p class="oh-alert">
+        {{ 'wellness.log.noTarget' | t }}
+        <a routerLink="/bienestar/perfil">{{ 'wellness.editProfile' | t }}</a>
+      </p>
+    }
+
+    <section class="oh-panel water" aria-labelledby="water-title">
+      <div class="water-head">
+        <h2 id="water-title">{{ 'wellness.log.water' | t }}</h2>
+        <p class="water-amount">
+          <strong>{{ liters(d.water.ml) }}</strong> /
+          {{ 'wellness.log.liters' | t: { n: liters(d.water.goal) } }}
+        </p>
+      </div>
+      <div
+        class="track water-track"
+        role="progressbar"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        [attr.aria-valuenow]="waterPct()"
+        [attr.aria-label]="'wellness.log.water' | t"
+      >
+        <i [style.width.%]="waterPct()"></i>
+      </div>
+      <div class="water-actions">
+        <button type="button" class="oh-btn oh-btn--tonal" (click)="water(d.water.glass)">
+          {{ 'wellness.log.glass' | t: { ml: d.water.glass } }}
+        </button>
+        <button type="button" class="oh-btn oh-btn--tonal" (click)="water(d.water.bottle)">
+          {{ 'wellness.log.bottle' | t: { ml: d.water.bottle } }}
+        </button>
+        <button
+          type="button"
+          class="oh-btn oh-btn--text"
+          [disabled]="!d.water.ml"
+          [attr.aria-label]="'wellness.log.lessWater' | t: { ml: d.water.glass }"
+          (click)="water(-d.water.glass)"
+        >
+          − {{ d.water.glass }} ml
+        </button>
+      </div>
+    </section>
+
+    @for (m of meals(); track m.id) {
+      <section class="meal" [attr.aria-labelledby]="'meal-' + m.id">
+        <div class="meal-head">
+          <h2 [id]="'meal-' + m.id">{{ m.name }}</h2>
+          @if (!d.habits && m.entries.length) {
+            <span class="meal-kcal">{{ num(m.kcal) }} kcal</span>
+          }
+        </div>
+        @if (m.entries.length) {
+          <ul class="entries">
+            @for (e of m.entries; track e.id) {
+              <li>
+                <div class="what">
+                  <span class="name">{{ e.name }}</span>
+                  <small>{{ amount(e) }}</small>
+                </div>
+                @if (!d.habits) {
+                  <span class="kcal">{{ num(e.kcal) }}</span>
+                }
+                <button
+                  type="button"
+                  class="remove"
+                  [attr.aria-label]="'wellness.log.remove' | t: { name: e.name }"
+                  (click)="remove(e)"
+                >
+                  ✕
+                </button>
+              </li>
+            }
+          </ul>
+        }
+        @if (naming() === m.id) {
+          <form class="name-form" (submit)="$event.preventDefault(); saveMeal(m.entries)">
+            <label class="grow">
+              <span class="oh-sr-only">{{ 'wellness.log.saveMealName' | t }}</span>
+              <input
+                class="oh-input"
+                maxlength="60"
+                autocomplete="off"
+                [placeholder]="'wellness.log.saveMealName' | t"
+                [value]="mealName()"
+                (input)="mealName.set($any($event.target).value)"
+              />
+            </label>
+            <button type="submit" class="oh-btn oh-btn--filled" [disabled]="!mealName().trim()">
+              {{ 'wellness.log.saveMeal' | t }}
+            </button>
+            <button type="button" class="oh-btn oh-btn--text" (click)="naming.set(null)">
+              {{ 'wellness.measure.cancel' | t }}
+            </button>
+          </form>
+        }
+        <div class="meal-actions">
+          <button type="button" class="oh-btn oh-btn--tonal" (click)="add(m.id)">
+            {{ 'wellness.log.addTo' | t: { meal: m.name } }}
+          </button>
+          @if (m.entries.length && naming() !== m.id && !d.offline) {
+            <button type="button" class="oh-btn oh-btn--text" (click)="startNaming(m.id, m.name)">
+              {{ 'wellness.log.saveMeal' | t }}
+            </button>
+          }
+        </div>
+      </section>
+    }
+
+    <div class="close-day">
+      @if (d.closed) {
+        <p class="closed" role="status">✓ {{ 'wellness.log.closed' | t }}</p>
+        <button type="button" class="oh-btn oh-btn--text" (click)="setClosed(false)">
+          {{ 'wellness.log.reopen' | t }}
+        </button>
+      } @else if (d.entries.length) {
+        <button type="button" class="oh-btn oh-btn--filled" (click)="setClosed(true)">
+          {{ 'wellness.log.close' | t }}
+        </button>
+      }
+    </div>
+
+    <section class="oh-panel average" aria-labelledby="avg-title">
+      <div class="avg-head">
+        <h2 id="avg-title">{{ 'wellness.log.average' | t }}</h2>
+        <div class="seg" role="group" [attr.aria-label]="'wellness.log.average' | t">
+          <button
+            type="button"
+            [attr.aria-pressed]="range() === 'week'"
+            (click)="loadSummary('week')"
+          >
+            {{ 'wellness.log.week' | t }}
+          </button>
+          <button
+            type="button"
+            [attr.aria-pressed]="range() === 'month'"
+            (click)="loadSummary('month')"
+          >
+            {{ 'wellness.log.month' | t }}
+          </button>
+        </div>
+      </div>
+      @if (summary(); as s) {
+        @if (s.average; as a) {
+          @if (d.habits) {
+            <p>{{ 'wellness.log.daysLogged' | t: { n: s.days } }}</p>
+          } @else {
+            <p class="big-line">
+              @if (s.target) {
+                {{ 'wellness.log.avgOf' | t: { kcal: num(a.kcal), goal: num(s.target.kcal) } }}
+              } @else {
+                {{ 'wellness.log.avgKcal' | t: { kcal: num(a.kcal) } }}
+              }
+            </p>
+            <oh-macro-bar [value]="a" />
+            <p class="oh-muted">
+              {{
+                'wellness.nutrition.macros'
+                  | t: { p: num(a.protein), c: num(a.carbs), f: num(a.fat) }
+              }}
+              · {{ 'wellness.log.daysLogged' | t: { n: s.days } }}
+            </p>
+          }
+        } @else {
+          <p class="oh-muted">{{ 'wellness.log.noAverage' | t }}</p>
+        }
+      }
+    </section>
+
+    <p class="oh-hint">{{ 'wellness.disclaimer' | t }}</p>
+
+    <oh-log-add [day]="d" (added)="onAdded($event)" />
+  }
+</div>

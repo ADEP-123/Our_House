@@ -2,12 +2,20 @@ import { Component } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TPipe } from '../../../core/i18n/t.pipe';
 
-/** Dentro de Nutrición: Alimentos | Recetas (el registro diario llega en el plan nutricional) */
+/** Dentro de Nutrición: Hoy (registro diario) | Alimentos | Recetas */
 @Component({
   selector: 'oh-nutrition-tabs',
   imports: [RouterLink, RouterLinkActive, TPipe],
   template: `
     <nav class="seg" [attr.aria-label]="'wellness.nav.nutrition' | t">
+      <a
+        routerLink="/bienestar/nutricion"
+        routerLinkActive="on"
+        [routerLinkActiveOptions]="exact"
+        ariaCurrentWhenActive="page"
+      >
+        {{ 'wellness.log.today' | t }}
+      </a>
       <a
         routerLink="/bienestar/nutricion/alimentos"
         routerLinkActive="on"
@@ -35,7 +43,7 @@ import { TPipe } from '../../../core/i18n/t.pipe';
       display: inline-flex;
       align-items: center;
       min-height: 34px;
-      padding: 0 18px;
+      padding: 0 16px;
       border-radius: 999px;
       color: var(--oh-text);
       font-size: 0.875rem;
@@ -48,4 +56,12 @@ import { TPipe } from '../../../core/i18n/t.pipe';
     }
   `,
 })
-export class NutritionTabsComponent {}
+export class NutritionTabsComponent {
+  /** Hoy queda activa con ?fecha= */
+  protected readonly exact = {
+    paths: 'exact',
+    queryParams: 'ignored',
+    matrixParams: 'ignored',
+    fragment: 'ignored',
+  } as const;
+}
