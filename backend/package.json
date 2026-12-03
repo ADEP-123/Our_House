@@ -14,7 +14,8 @@
     "test": "vitest run",
     "migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
     "gen:exercises": "tsx scripts/gen-drawn-exercises.ts",
-    "gen:library": "tsx scripts/gen-library.ts"
+    "gen:library": "tsx scripts/gen-library.ts",
+    "gen:foods": "tsx scripts/gen-foods.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",
