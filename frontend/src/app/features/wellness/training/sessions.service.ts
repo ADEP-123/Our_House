@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { OfflineDb } from '../../../core/offline/offline-db.service';
 import { OfflineQueue } from '../../../core/offline/offline-queue';
 import { setsCount, volumeKg } from './session-logic';
-import type { ExerciseSource } from './training-calc';
+import type { Best, ExerciseSource, RecordKind } from './training-calc';
 
 export interface SessionSet {
   id: string;
@@ -42,6 +42,27 @@ export interface TrainingSession {
   loggedLater: boolean;
   factor: number;
   exercises: SessionExercise[];
+  /** Del servidor: calorías estimadas (null sin peso en el perfil) y récords de la sesión */
+  kcal?: number | null;
+  records?: SessionRecord[];
+}
+
+/** Serie que superó las mejores marcas de las sesiones anteriores */
+export interface SessionRecord {
+  /** Id del ejercicio dentro de la sesión */
+  exerciseId: string;
+  setId: string;
+  kind: RecordKind;
+  value: number;
+}
+
+/** La semana de hoy (lunes a domingo): sesiones y series hechas de fuerza por ejercicio */
+export interface WeekView {
+  today: string;
+  from: string;
+  to: string;
+  sessions: SessionSummary[];
+  sets: { source: ExerciseSource; exerciseId: string; sets: number }[];
 }
 
 export interface SessionSummary extends Omit<TrainingSession, 'exercises'> {
@@ -62,7 +83,7 @@ export interface SessionsView {
 }
 
 /** Lo que hice la última vez en cada ejercicio ("drawn:squat" → series hechas) */
-export type LastTime = Record<string, { date: string; sets: SessionSet[] }>;
+export type LastTime = Record<string, { date: string; sets: SessionSet[]; best?: Best | null }>;
 
 const LIST_KEY = 'training:sessions';
 const NOTES_KEY = 'training:notes';
@@ -115,7 +136,8 @@ export class SessionsService {
 
   /** Guarda la sesión completa; sin conexión queda en la cola (y en la copia del historial) */
   save(s: TrainingSession): Promise<{ offline: boolean }> {
-    const { id, ...body } = s;
+    // kcal y records los calcula el servidor
+    const { id, kcal: _kcal, records: _records, ...body } = s;
     return this.queue.mutate<{ offline: boolean }>(
       { method: 'PUT', url: `/api/training/sessions/${id}`, body },
       async () => {
@@ -133,6 +155,17 @@ export class SessionsService {
       async () => ({ offline: true }),
       async () => ({ offline: false }),
     );
+  }
+
+  /** La semana de hoy (sin red, la última copia; null si nunca se cargó) */
+  async week(): Promise<WeekView | null> {
+    try {
+      return await this.queue.read('training:week', () =>
+        firstValueFrom(this.http.get<WeekView>('/api/training/week')),
+      );
+    } catch {
+      return null;
+    }
   }
 
   /** La última vez de cada ejercicio (sin red, la última copia) */

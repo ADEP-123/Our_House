@@ -2,6 +2,14 @@
   <p class="oh-muted" role="status">{{ 'common.loading' | t }}</p>
 } @else if (s(); as s) {
   <div class="page" [class.resting]="!!s.restUntil">
+    @if (record(); as r) {
+      <div class="record-pop" role="status">
+        <span class="cup" aria-hidden="true">🏆</span>
+        <span
+          ><strong>{{ r.title }}</strong> {{ r.text }}</span
+        >
+      </div>
+    }
     <header class="head">
       <a class="back" routerLink="/bienestar/entrenamiento">← {{ 'wellness.training.back' | t }}</a>
       <div class="title-row">
@@ -107,7 +115,7 @@
           [units]="units()"
           [note]="noteOf(c)"
           (changed)="changed($event)"
-          (setDone)="setDone(c)"
+          (setDone)="setDone(c, $event)"
           (noteChange)="saveNote(c, $event)"
         />
 

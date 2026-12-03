@@ -21,6 +21,7 @@ import { ExerciseEntry, ExerciseIndexService } from './exercise-index.service';
 import { EFFORT_KEY } from './effort';
 import { ExercisePickerComponent } from './exercise-picker.component';
 import { SessionExerciseComponent } from './session-exercise.component';
+import { SessionInsightsComponent } from './session-insights.component';
 import {
   completeAll,
   durationMin,
@@ -49,7 +50,13 @@ import { TrainingPlan, TrainingService } from './training.service';
  */
 @Component({
   selector: 'oh-session-form-page',
-  imports: [RouterLink, TPipe, SessionExerciseComponent, ExercisePickerComponent],
+  imports: [
+    RouterLink,
+    TPipe,
+    SessionExerciseComponent,
+    ExercisePickerComponent,
+    SessionInsightsComponent,
+  ],
   templateUrl: './session-form.page.html',
   styleUrl: './session-form.page.scss',
 })
@@ -93,8 +100,12 @@ export class SessionFormPage {
       );
     const min = durationMin(s);
     if (min) parts.push(this.i18n.t('wellness.training.history.duration', { n: min }));
+    if (s.kcal) parts.push(this.i18n.t('wellness.training.history.kcal', { n: s.kcal }));
     return parts.join(' · ');
   });
+  protected readonly recordSets = computed(
+    () => new Set((this.session()?.records ?? []).map((r) => r.setId)),
+  );
 
   constructor() {
     effect(() => {

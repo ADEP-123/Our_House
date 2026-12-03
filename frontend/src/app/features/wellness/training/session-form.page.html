@@ -92,6 +92,7 @@
         </div>
       </div>
     } @else {
+      <oh-session-insights [session]="s" [units]="units()" />
       @for (e of s.exercises; track e.id) {
         @let en = entry(e);
         <section class="oh-panel exercise">
@@ -105,7 +106,12 @@
           <ol class="sets">
             @for (x of e.sets; track x.id) {
               <li [class.skipped]="!x.done">
-                <span>{{ setLine(e, x) }}</span>
+                <span
+                  >{{ setLine(e, x) }}
+                  @if (recordSets().has(x.id)) {
+                    <i class="tag record">🏆 {{ 'wellness.training.records.mark' | t }}</i>
+                  }
+                </span>
                 <span class="mark">{{
                   x.done ? '✓' : ('wellness.training.history.notDone' | t)
                 }}</span>

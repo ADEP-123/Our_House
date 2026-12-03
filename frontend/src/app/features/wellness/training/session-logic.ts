@@ -1,5 +1,14 @@
 import type { LastTime, SessionExercise, SessionSet, TrainingSession } from './sessions.service';
-import { scaleSets, type PlanItem, type PlanRoutine } from './training-calc';
+import {
+  bestOf,
+  scaleSets,
+  setRecord,
+  type Best,
+  type ExerciseMuscles,
+  type PlanItem,
+  type PlanRoutine,
+  type RecordKind,
+} from './training-calc';
 
 /** Una sesión en vivo que se cierra sola como incompleta pasado este tiempo */
 export const STALE_MS = 6 * 60 * 60 * 1000;
@@ -23,6 +32,7 @@ export function blankSet(newId: () => string, base: Partial<SessionSet> = {}): S
 /**
  * Ejercicio de la sesión a partir de uno del plan: series según el volumen de la semana (descarga o recuperación),
  * con el peso y las repeticiones de la vez pasada en esa misma serie (o la última), si no, los del plan.
+ * El peso es el mayor entre la vez pasada y el plan.
  */
 export function fromPlanItem(
   item: PlanItem,
@@ -59,8 +69,10 @@ export function fromPlanItem(
     ...base,
     sets: Array.from({ length: count }, (_, n) => {
       const p = prev[n] ?? prev.at(-1);
+      // Si el plan subió el peso (sugerencia aceptada), manda el del plan
+      const w = Math.max(p?.weightKg ?? 0, item.weightKg ?? 0);
       return blankSet(newId, {
-        weightKg: p?.weightKg ?? item.weightKg,
+        weightKg: w || null,
         reps: p?.reps ?? item.repsMin,
       });
     }),
@@ -151,4 +163,33 @@ export function isStale(startedAt: string | null, now = Date.now()): boolean {
 export function durationMin(s: Pick<TrainingSession, 'startedAt' | 'endedAt'>): number | null {
   if (!s.startedAt || !s.endedAt) return null;
   return Math.max(1, Math.round((Date.parse(s.endedAt) - Date.parse(s.startedAt)) / 60_000));
+}
+
+/**
+ * Récord de la serie recién marcada: contra las mejores marcas de antes (del servidor) y las series anteriores
+ * hechas de esta sesión, igual que la ficha del servidor. Sin historial no hay récord.
+ */
+export function liveRecord(
+  e: SessionExercise,
+  n: number,
+  before: Best | null | undefined,
+): RecordKind | null {
+  const set = e.sets[n];
+  if (!set || !before || e.kind !== 'strength') return null;
+  return setRecord(set, bestOf(e.sets.slice(0, n), before));
+}
+
+/** Volumen real: series hechas por grupo muscular (principal 1, secundario 0,5) */
+export function doneVolume(
+  sets: { source: SessionExercise['source']; exerciseId: string; sets: number }[],
+  musclesOf: (e: { source: SessionExercise['source']; exerciseId: string }) => ExerciseMuscles | null,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const x of sets) {
+    const m = musclesOf(x);
+    if (!m) continue;
+    for (const p of m.primary) out[p] = (out[p] ?? 0) + x.sets;
+    for (const s of m.secondary) if (!m.primary.includes(s)) out[s] = (out[s] ?? 0) + x.sets * 0.5;
+  }
+  return out;
 }

@@ -24,9 +24,9 @@ import { ExercisePickerComponent } from './exercise-picker.component';
 import { LiveSessionService } from './live-session.service';
 import { RestTimerComponent } from './rest-timer.component';
 import { SessionExerciseComponent } from './session-exercise.component';
-import { exerciseKey, freeExercise, setsCount } from './session-logic';
+import { exerciseKey, freeExercise, liveRecord, setsCount } from './session-logic';
 import { LastTime, SessionExercise, SessionsService } from './sessions.service';
-import { WARMUP, warmupWeight } from './training-calc';
+import { WARMUP, e1rm, warmupWeight } from './training-calc';
 
 const SOUND_KEY = 'oh_training_sound';
 
@@ -70,6 +70,9 @@ export class LiveSessionPage implements OnInit {
   protected readonly notes = signal<Record<string, string>>({});
   protected readonly sound = signal(readSound());
   protected readonly busy = signal(false);
+  /** Récord recién logrado (se muestra unos segundos) */
+  protected readonly record = signal<{ title: string; text: string } | null>(null);
+  private recordTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly now = signal(Date.now());
 
   protected readonly s = this.live.session;
@@ -110,7 +113,10 @@ export class LiveSessionPage implements OnInit {
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
     const destroy = inject(DestroyRef);
-    destroy.onDestroy(() => clearInterval(timer));
+    destroy.onDestroy(() => {
+      clearInterval(timer);
+      clearTimeout(this.recordTimer);
+    });
     keepScreenOn(destroy);
   }
 
@@ -155,17 +161,35 @@ export class LiveSessionPage implements OnInit {
     this.live.updateExercise(e.id, () => e);
   }
 
-  /** Serie hecha: arranca el descanso; si fue la última del ejercicio, pasa al siguiente */
-  protected setDone(e: SessionExercise): void {
+  /** Serie hecha: arranca el descanso; si fue la última del ejercicio, pasa al siguiente. Celebra los récords. */
+  protected setDone(e: SessionExercise, n: number): void {
     const s = this.s();
     if (!s) return;
     const fresh = s.exercises.find((x) => x.id === e.id);
     if (e.kind === 'strength') this.live.startRest(e.restS ?? 90);
+    const kind = fresh ? liveRecord(fresh, n, this.last()[exerciseKey(fresh)]?.best) : null;
+    if (fresh && kind) this.celebrate(fresh, n, kind);
     if (fresh && this.allDone(fresh)) {
       const i = s.exercises.findIndex((x) => x.id === e.id);
       const next = s.exercises.findIndex((x, n) => n > i && !this.allDone(x));
       if (next >= 0) this.go(next);
     }
+  }
+
+  private celebrate(e: SessionExercise, n: number, kind: 'weight' | 'e1rm' | 'reps'): void {
+    const set = e.sets[n]!;
+    const kg = kind === 'e1rm' ? e1rm(set.weightKg, set.reps)! : (set.weightKg ?? 0);
+    const value =
+      kind === 'reps'
+        ? String(set.reps)
+        : `${formatNumber(weightIn(kg, this.units()), this.locale(), 1)} ${weightUnit(this.units())}`;
+    this.record.set({
+      title: this.i18n.t('wellness.training.records.celebrate', { name: this.name(e) }),
+      text: this.i18n.t(`wellness.training.records.${kind}`, { value }),
+    });
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate([80, 60, 80]);
+    clearTimeout(this.recordTimer);
+    this.recordTimer = setTimeout(() => this.record.set(null), 5000);
   }
 
   protected toggleWarmup(n: 0 | 1): void {

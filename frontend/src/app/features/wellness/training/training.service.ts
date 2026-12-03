@@ -110,6 +110,20 @@ export class TrainingService {
     return this.plan(this.http.put<{ plan: TrainingPlan }>(`/api/training/plans/${id}`, input));
   }
 
+  /** Acepta la sugerencia de subir peso (o repeticiones) en un ejercicio del plan */
+  async progress(
+    planId: string,
+    itemId: string,
+    body: { weightKg: number } | { repsMin: number; repsMax: number | null },
+  ): Promise<TrainingPlan> {
+    return this.plan(
+      this.http.patch<{ plan: TrainingPlan }>(
+        `/api/training/plans/${planId}/items/${itemId}`,
+        body,
+      ),
+    );
+  }
+
   remove(id: string): Promise<unknown> {
     return firstValueFrom(this.http.delete(`/api/training/plans/${id}`));
   }

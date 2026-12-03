@@ -116,7 +116,7 @@ export class ExerciseIndexService {
   }
 
   /** Para el volumen semanal */
-  readonly musclesOf = (item: PlanItem): ExerciseMuscles | null =>
+  readonly musclesOf = (item: Pick<PlanItem, 'source' | 'exerciseId'>): ExerciseMuscles | null =>
     this.find(item.source, item.exerciseId) ?? null;
 
   private async loadCustom(): Promise<void> {

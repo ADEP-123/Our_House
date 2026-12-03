@@ -145,6 +145,7 @@ export class HistoryPage implements OnInit {
       parts.push(this.i18n.t('wellness.training.cardioMinutes', { n: s.cardioMinutes }));
     const min = durationMin(s);
     if (min) parts.push(this.i18n.t('wellness.training.history.duration', { n: min }));
+    if (s.kcal) parts.push(this.i18n.t('wellness.training.history.kcal', { n: s.kcal }));
     return parts.join(' · ');
   }
 }

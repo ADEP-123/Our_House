@@ -34,9 +34,14 @@
   font-style: normal;
   font-weight: 600;
 
-  &.partial {
+  &.partial,
+  &.record {
     background: var(--oh-secondary-soft);
     color: var(--oh-secondary);
+  }
+
+  &.record {
+    margin-left: 6px;
   }
 }
 
