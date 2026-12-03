@@ -99,6 +99,21 @@
               {{ 'wellness.log.add' | t }}
             </button>
           </div>
+          @if (day().companions.length && !day().offline) {
+            <div class="with" role="group" [attr.aria-label]="'wellness.share.with' | t">
+              <span>{{ 'wellness.share.with' | t }}</span>
+              @for (c of day().companions; track c.id) {
+                <button
+                  type="button"
+                  class="chip"
+                  [attr.aria-pressed]="with().includes(c.id)"
+                  (click)="toggleWith(c.id)"
+                >
+                  {{ c.nickname }}
+                </button>
+              }
+            </div>
+          }
         </div>
       } @else {
         <input

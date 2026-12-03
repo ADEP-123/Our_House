@@ -51,6 +51,16 @@
       <p class="oh-alert" role="status">{{ 'wellness.log.offline' | t }}</p>
     }
 
+    @for (sh of d.shares; track sh.id) {
+      <oh-share-prompt
+        [share]="sh"
+        [mealName]="shareMeal(sh)"
+        [busy]="answering()"
+        (answer)="answer(sh, $event)"
+        (skip)="answer(sh, { skip: true })"
+      />
+    }
+
     @if (d.habits) {
       <section class="oh-panel habits" aria-labelledby="habits-title">
         <h2 id="habits-title">{{ 'wellness.log.habitsTitle' | t }}</h2>
@@ -311,6 +321,6 @@
 
     <p class="oh-hint">{{ 'wellness.disclaimer' | t }}</p>
 
-    <oh-log-add [day]="d" (added)="onAdded($event)" />
+    <oh-log-add [day]="d" (added)="onAdded($event)" (shared)="onShared($event)" />
   }
 </div>

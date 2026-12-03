@@ -189,3 +189,16 @@ dialog::backdrop {
     color: var(--oh-text-muted);
   }
 }
+
+// Comida familiar: a quiénes avisar
+.with {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+
+  span {
+    font-size: 0.875rem;
+    color: var(--oh-text-muted);
+  }
+}

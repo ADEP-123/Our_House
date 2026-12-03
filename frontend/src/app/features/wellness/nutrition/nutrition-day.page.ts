@@ -21,10 +21,12 @@ import { FIBER_REF, SODIUM_MAX, kcalAlert, sumNutrients } from './food-calc';
 import { LogAddComponent } from './log-add.component';
 import { MacroBarComponent } from './macro-bar.component';
 import { NutritionTabsComponent } from './nutrition-tabs.component';
+import { SharePromptComponent } from './share-prompt.component';
 import {
   DayView,
   LogEntry,
   LogItem,
+  MealShare,
   NutritionLogService,
   Summary,
   toItem,
@@ -45,9 +47,10 @@ import {
     NutritionTabsComponent,
     MacroBarComponent,
     LogAddComponent,
+    SharePromptComponent,
   ],
   templateUrl: './nutrition-day.page.html',
-  styleUrl: './nutrition-day.page.scss',
+  styleUrls: ['./nutrition-day.page.scss', './nutrition-day-bottom.scss'],
 })
 export class NutritionDayPage implements OnInit {
   private readonly service = inject(NutritionLogService);
@@ -292,6 +295,50 @@ export class NutritionDayPage implements OnInit {
     const d = this.day();
     if (!d) return;
     void this.apply({ ...d, closed }, (next) => this.service.saveDay({ closed }, next));
+  }
+
+  // Comida familiar
+  protected readonly answering = signal(false);
+
+  /** Nombre de la comida del aviso en mi registro (la misma id, o la primera si no la tengo) */
+  protected shareMeal(sh: MealShare): string {
+    const meals = this.day()?.meals ?? [];
+    return (meals.find((m) => m.id === sh.meal) ?? meals[0])?.name ?? '';
+  }
+
+  protected async answer(
+    sh: MealShare,
+    body: { amount: number; unit: 'serving' | 'g' } | { skip: true },
+  ): Promise<void> {
+    this.answering.set(true);
+    try {
+      this.day.set(await this.service.answerShare(sh.id, body));
+    } catch (err) {
+      const e = toApiError(err);
+      this.toast.show(
+        e.code === 'NETWORK'
+          ? this.i18n.t('wellness.share.needsConnection')
+          : this.i18n.error(e.code),
+      );
+    } finally {
+      this.answering.set(false);
+    }
+  }
+
+  protected async onShared(s: { recipeId: string; to: string[] }): Promise<void> {
+    const d = this.day();
+    if (!d) return;
+    try {
+      await this.service.share({ date: d.date, meal: this.openMeal(), ...s });
+      this.toast.show(this.i18n.t('wellness.share.sent', { n: s.to.length }));
+    } catch (err) {
+      const e = toApiError(err);
+      this.toast.show(
+        e.code === 'NETWORK'
+          ? this.i18n.t('wellness.share.needsConnection')
+          : this.i18n.error(e.code),
+      );
+    }
   }
 
   // Guardar una comida con nombre (idea b)

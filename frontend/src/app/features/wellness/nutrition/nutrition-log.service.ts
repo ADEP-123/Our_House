@@ -36,6 +36,14 @@ export interface Targets {
   trainingKcal: number;
 }
 
+/** Comida familiar: lo que otra persona anotó que comimos juntos */
+export interface MealShare {
+  id: string;
+  from: string;
+  meal: string;
+  recipe: Nutrients & { ref: string; name: string; servings: number; cookedG: number | null };
+}
+
 export interface DayView {
   date: string;
   today: string;
@@ -47,6 +55,9 @@ export interface DayView {
   entries: LogEntry[];
   totals: Nutrients;
   closed: boolean;
+  shares: MealShare[];
+  /** Personas de mis grupos (para avisarles de una comida familiar) */
+  companions: { id: string; nickname: string }[];
   offline?: boolean;
 }
 
@@ -119,7 +130,14 @@ export class NutritionLogService {
       const last = isNetworkError(err) ? await this.queue.cached<DayView>(LAST_KEY) : undefined;
       if (!last) throw err;
       return withEntries(
-        { ...last, date, water: { ...last.water, ml: 0 }, closed: false, offline: true },
+        {
+          ...last,
+          date,
+          water: { ...last.water, ml: 0 },
+          closed: false,
+          shares: [],
+          offline: true,
+        },
         [],
       );
     }
@@ -162,6 +180,21 @@ export class NutritionLogService {
     day: DayView,
   ): Promise<{ offline: boolean }> {
     return this.mutate({ method: 'PUT', url: `/api/nutrition/days/${day.date}`, body: patch }, day);
+  }
+
+  /** Avisa a quienes comieron conmigo esa receta (necesita conexión) */
+  share(body: { date: string; meal: string; recipeId: string; to: string[] }): Promise<unknown> {
+    return firstValueFrom(this.http.post('/api/nutrition/shares', body));
+  }
+
+  /** "¿Cuánto comiste?" o "No comí"; devuelve el día actualizado */
+  async answerShare(
+    id: string,
+    body: { amount: number; unit: 'serving' | 'g' } | { skip: true },
+  ): Promise<DayView> {
+    const day = await firstValueFrom(this.http.post<DayView>(`/api/nutrition/shares/${id}`, body));
+    await this.keep(day);
+    return day;
   }
 
   async summary(range: 'week' | 'month'): Promise<Summary | null> {

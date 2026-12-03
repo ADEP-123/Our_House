@@ -41,6 +41,8 @@ export class LogAddComponent {
   readonly day = input.required<DayView>();
   /** Lo que se anota en la comida abierta */
   readonly added = output<LogItem[]>();
+  /** Comida familiar: a quiénes avisar de la receta que se anotó */
+  readonly shared = output<{ recipeId: string; to: string[] }>();
   private readonly log = inject(NutritionLogService);
   private readonly foods = inject(FoodsService);
   private readonly recipesService = inject(RecipesService);
@@ -184,8 +186,16 @@ export class LogAddComponent {
     return this.recipes().filter((r) => words.every((w) => fold(r.name).includes(w)));
   });
 
+  /** Personas elegidas en "Comieron contigo" */
+  protected readonly with = signal<string[]>([]);
+
+  protected toggleWith(id: string): void {
+    this.with.update((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+  }
+
   protected pickRecipe(r: Recipe): void {
     this.recipe.set(r);
+    this.with.set([]);
     this.byGrams.set(false);
     this.servings.set('1');
   }
@@ -230,6 +240,7 @@ export class LogAddComponent {
       ],
       r.name,
     );
+    if (this.with().length) this.shared.emit({ recipeId: r.id, to: this.with() });
     this.recipe.set(null);
   }
 
