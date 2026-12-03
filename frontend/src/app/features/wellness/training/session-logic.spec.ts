@@ -1,7 +1,9 @@
 import {
   STALE_MS,
   completeAll,
+  doneVolume,
   durationMin,
+  liveRecord,
   freeExercise,
   fromPlanItem,
   isStale,
@@ -63,6 +65,11 @@ describe('sesión de entrenamiento', () => {
       {},
       id,
     );
+    // El plan subió el peso (sugerencia aceptada): manda el del plan
+    expect(fromPlanItem(item({ weightKg: 62.5 }), 1, last, id).sets[0]).toMatchObject({
+      weightKg: 62.5,
+      reps: 10,
+    });
     expect(cardio.sets).toHaveLength(1);
     expect(cardio.sets[0]).toMatchObject({ minutes: 25, distanceKm: 4 });
   });
@@ -98,5 +105,37 @@ describe('sesión de entrenamiento', () => {
     const now = Date.parse('2026-12-01T20:00:00Z');
     expect(isStale(new Date(now - STALE_MS - 1000).toISOString(), now)).toBe(true);
     expect(isStale(new Date(now - 60_000).toISOString(), now)).toBe(false);
+  });
+
+  it('récord en vivo contra el historial y las demás series; volumen real por músculo', () => {
+    const e = fromPlanItem(item({ sets: 3 }), 1, {}, id);
+    e.sets = [
+      { ...e.sets[0]!, done: true, weightKg: 60, reps: 10 },
+      { ...e.sets[1]!, done: true, weightKg: 62.5, reps: 8 },
+      { ...e.sets[2]!, done: true, weightKg: 62.5, reps: 8 },
+    ];
+    const before = { weightKg: 60, e1rm: 76, reps: null };
+    expect(liveRecord(e, 1, before)).toBe('weight');
+    // La tercera ya no supera a la segunda
+    expect(liveRecord(e, 2, before)).toBeNull();
+    // Sin historial no hay récord
+    expect(liveRecord(e, 1, null)).toBeNull();
+
+    const muscles = (x: { exerciseId: string }) =>
+      x.exerciseId === 'bench'
+        ? { primary: ['chest'], secondary: ['triceps', 'chest'] }
+        : x.exerciseId === 'row'
+          ? { primary: ['lats'], secondary: ['triceps'] }
+          : null;
+    expect(
+      doneVolume(
+        [
+          { source: 'drawn', exerciseId: 'bench', sets: 4 },
+          { source: 'drawn', exerciseId: 'row', sets: 2 },
+          { source: 'drawn', exerciseId: 'gone', sets: 9 },
+        ],
+        muscles,
+      ),
+    ).toEqual({ chest: 4, triceps: 3, lats: 2 });
   });
 });
