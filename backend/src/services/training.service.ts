@@ -292,6 +292,14 @@ export const trainingService = {
     return this.settings(userId);
   },
 
+  /** Acepta la sugerencia de subir peso (o repeticiones sin peso) en un ejercicio del plan */
+  async progress(userId: string, id: string, itemId: string, input: { weightKg?: number; repsMin?: number; repsMax?: number | null }) {
+    const row = await own(userId, id);
+    if (!(await trainingRepository.progressItem(id, itemId, input))) throw notFound('TRAINING_ITEM_NOT_FOUND');
+    if (row.active) trainingCalendar.schedule(userId);
+    return this.get(userId, id);
+  },
+
   /** Semana de descarga: hoy y los 6 días siguientes (en la zona horaria de la persona), o terminarla */
   async deload(userId: string, id: string, on: boolean) {
     await own(userId, id);

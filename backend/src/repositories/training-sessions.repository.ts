@@ -1,5 +1,5 @@
 import { db, type Db } from '../config/database.js';
-import type { ExerciseSource } from '../lib/training.js';
+import { bestOf, type Best, type ExerciseSource } from '../lib/training.js';
 
 export interface SessionSet {
   id: string;
@@ -49,6 +49,8 @@ export interface SessionRow {
   status: 'done' | 'partial';
   logged_later: boolean;
   factor: number;
+  kcal: number | null;
+  created_at: Date;
   updated_at: Date;
 }
 
@@ -158,14 +160,14 @@ export const trainingSessionsRepository = {
   },
 
   /** Crea o reemplaza la sesión completa */
-  async save(client: Db, userId: string, id: string, s: SessionData): Promise<void> {
+  async save(client: Db, userId: string, id: string, s: SessionData, kcal: number | null): Promise<void> {
     await client.query(
-      `INSERT INTO training_sessions (id, owner_id, plan_id, routine_id, routine_name, date, started_at, ended_at, status, logged_later, factor)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      `INSERT INTO training_sessions (id, owner_id, plan_id, routine_id, routine_name, date, started_at, ended_at, status, logged_later, factor, kcal)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        ON CONFLICT (id) DO UPDATE SET plan_id = EXCLUDED.plan_id, routine_id = EXCLUDED.routine_id, routine_name = EXCLUDED.routine_name,
          date = EXCLUDED.date, started_at = EXCLUDED.started_at, ended_at = EXCLUDED.ended_at, status = EXCLUDED.status,
-         logged_later = EXCLUDED.logged_later, factor = EXCLUDED.factor, updated_at = now()`,
-      [id, userId, s.planId, s.routineId, s.routineName, s.date, s.startedAt, s.endedAt, s.status, s.loggedLater, s.factor],
+         logged_later = EXCLUDED.logged_later, factor = EXCLUDED.factor, kcal = EXCLUDED.kcal, updated_at = now()`,
+      [id, userId, s.planId, s.routineId, s.routineName, s.date, s.startedAt, s.endedAt, s.status, s.loggedLater, s.factor, kcal],
     );
     await client.query('DELETE FROM training_session_exercises WHERE session_id = $1', [id]);
     for (const [pos, e] of s.exercises.entries()) {
@@ -218,6 +220,46 @@ export const trainingSessionsRepository = {
       date: r.date,
       sets: sets.rows.filter((s) => s.exercise_id === r.id && s.done).map(toSet),
     }));
+  },
+
+  /**
+   * Mejores marcas de cada ejercicio ("source:id"), sin contar una sesión y, si se pide, solo de las sesiones
+   * anteriores a un momento (fecha y hora de inicio). Sin historial, el ejercicio no aparece.
+   */
+  async bests(
+    userId: string,
+    keys: string[],
+    opts: { except?: string | null; before?: { date: string; at: Date } },
+  ): Promise<Map<string, Best>> {
+    if (!keys.length) return new Map();
+    const { rows } = await db().query<{ key: string; weight_kg: number | null; reps: number }>(
+      `SELECT e.exercise_source || ':' || e.exercise_id AS key, t.weight_kg, t.reps
+         FROM training_sets t
+         JOIN training_session_exercises e ON e.id = t.exercise_id
+         JOIN training_sessions s ON s.id = e.session_id
+        WHERE s.owner_id = $1 AND (e.exercise_source || ':' || e.exercise_id) = ANY($2) AND t.done AND t.reps > 0
+          AND s.id IS DISTINCT FROM $3
+          AND ($4::date IS NULL OR (s.date, coalesce(s.started_at, s.created_at)) < ($4::date, $5::timestamptz))
+        GROUP BY 1, 2, 3`,
+      [userId, keys, opts.except ?? null, opts.before?.date ?? null, opts.before?.at ?? null],
+    );
+    const out = new Map<string, Best>();
+    for (const r of rows) out.set(r.key, bestOf([{ done: true, weightKg: r.weight_kg, reps: r.reps }], out.get(r.key)));
+    return out;
+  },
+
+  /** Series hechas de fuerza por ejercicio entre dos fechas (para el volumen real de la semana) */
+  async doneSets(userId: string, from: string, to: string): Promise<{ source: ExerciseSource; exerciseId: string; sets: number }[]> {
+    const { rows } = await db().query<{ exercise_source: ExerciseSource; exercise_id: string; sets: number }>(
+      `SELECT e.exercise_source, e.exercise_id, count(*)::int AS sets
+         FROM training_sets t
+         JOIN training_session_exercises e ON e.id = t.exercise_id
+         JOIN training_sessions s ON s.id = e.session_id
+        WHERE s.owner_id = $1 AND s.date BETWEEN $2 AND $3 AND t.done AND e.kind = 'strength'
+        GROUP BY 1, 2`,
+      [userId, from, to],
+    );
+    return rows.map((r) => ({ source: r.exercise_source, exerciseId: r.exercise_id, sets: r.sets }));
   },
 
   async notes(userId: string): Promise<{ source: string; exerciseId: string; note: string }[]> {

@@ -40,6 +40,7 @@ const toProfile = (p: FitnessProfileRow) => ({
   goalStartedOn: p.goal_started_on,
   shareMode: p.share_mode,
   shareNumbers: p.share_numbers,
+  addTrainingKcal: p.add_training_kcal,
   weighEveryDays: p.weigh_every_days,
   weighWeekday: p.weigh_weekday,
   weighHour: p.weigh_hour,
@@ -143,6 +144,12 @@ export const fitnessService = {
       goalStartedOn: changed ? today : profile.goal_started_on,
     });
     return { applied: true as const, goal, adjustPct, targetCleared: clearTarget };
+  },
+
+  /** Peso de hoy (la tendencia de los pesajes) o null sin pesajes: para las calorías del entrenamiento */
+  async currentWeightKg(userId: string): Promise<number | null> {
+    const weights = (await fitnessRepository.measurements(userId)).filter((r) => r.weight_kg != null);
+    return weightTrend(weights.map((r) => ({ date: r.date, weightKg: r.weight_kg! }))).at(-1) ?? null;
   },
 
   /** Modo hábitos (supervisado o menor): null si no aplica */

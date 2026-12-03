@@ -188,6 +188,7 @@ trainingRoutes.put(
 trainingRoutes.put('/minimums', validateBody(minimums), trainingController.setMinimums);
 trainingRoutes.get('/sessions', trainingController.sessions);
 trainingRoutes.get('/last', trainingController.last);
+trainingRoutes.get('/week', trainingController.week);
 trainingRoutes.get('/notes', trainingController.notes);
 trainingRoutes.put(
   '/notes',
@@ -219,4 +220,20 @@ one.delete('/', trainingController.remove);
 one.post('/activate', trainingController.activate);
 one.post('/duplicate', trainingController.duplicate);
 one.post('/copy', trainingController.copy);
+one.patch(
+  '/items/:itemId',
+  checkIds,
+  validateBody(
+    z.union([
+      z.strictObject({ weightKg: kg }),
+      z
+        .strictObject({
+          repsMin: z.int('TRAINING_REPS_INVALID').min(1, 'TRAINING_REPS_INVALID').max(100, 'TRAINING_REPS_INVALID'),
+          repsMax: z.int('TRAINING_REPS_INVALID').min(2, 'TRAINING_REPS_INVALID').max(100, 'TRAINING_REPS_INVALID').nullable(),
+        })
+        .refine((r) => r.repsMax === null || r.repsMax > r.repsMin, { path: ['repsMax'], message: 'TRAINING_REPS_RANGE' }),
+    ]),
+  ),
+  trainingController.progress,
+);
 one.put('/deload', validateBody(z.strictObject({ on: z.boolean() })), trainingController.deload);

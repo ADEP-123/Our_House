@@ -86,6 +86,14 @@ export const trainingController = {
     res.json({ last: await trainingSessionsService.last(currentUserId(req), keys, except) });
   },
 
+  async week(req: Request, res: Response): Promise<void> {
+    res.json(await trainingSessionsService.week(currentUserId(req)));
+  },
+
+  async progress(req: Request, res: Response): Promise<void> {
+    res.json({ plan: await trainingService.progress(currentUserId(req), id(req), String(req.params.itemId), req.body) });
+  },
+
   async notes(req: Request, res: Response): Promise<void> {
     res.json({ notes: await trainingSessionsService.notes(currentUserId(req)) });
   },
