@@ -1,0 +1,214 @@
+<a
+  class="back"
+  [routerLink]="
+    foodId() ? ['/bienestar/nutricion/alimentos', foodId()] : ['/bienestar/nutricion/alimentos']
+  "
+  >← {{ 'wellness.nutrition.back' | t }}</a
+>
+
+<div class="page">
+  <header class="head">
+    <h1>
+      {{ (foodId() ? 'wellness.nutrition.editTitle' : 'wellness.nutrition.createTitle') | t }}
+    </h1>
+    @if (incomplete()) {
+      <p class="oh-alert" role="status">{{ 'wellness.nutrition.incomplete' | t }}</p>
+    }
+  </header>
+
+  @if (loading()) {
+    <p class="oh-muted" role="status">{{ 'wellness.nutrition.loading' | t }}</p>
+  } @else {
+    <form class="form" (submit)="$event.preventDefault(); save()" novalidate>
+      <section class="oh-panel">
+        <div class="oh-field">
+          <label for="food-name">{{ 'wellness.nutrition.fields.name' | t }}</label>
+          <input
+            id="food-name"
+            class="oh-input"
+            maxlength="80"
+            autocomplete="off"
+            [value]="name()"
+            [attr.aria-invalid]="!!fieldError('name')"
+            (input)="name.set(value($event))"
+          />
+          @if (fieldError('name'); as e) {
+            <p class="oh-error">{{ e }}</p>
+          }
+        </div>
+        <div class="oh-field">
+          <label for="food-brand">{{ 'wellness.nutrition.fields.brand' | t }}</label>
+          <input
+            id="food-brand"
+            class="oh-input"
+            maxlength="60"
+            autocomplete="off"
+            [value]="brand()"
+            (input)="brand.set(value($event))"
+          />
+        </div>
+        <div class="seg" role="group" [attr.aria-label]="'wellness.nutrition.fields.basis' | t">
+          <button type="button" [attr.aria-pressed]="basis() === 'g'" (click)="basis.set('g')">
+            {{ 'wellness.nutrition.solid' | t }}
+          </button>
+          <button type="button" [attr.aria-pressed]="basis() === 'ml'" (click)="basis.set('ml')">
+            {{ 'wellness.nutrition.liquid' | t }}
+          </button>
+        </div>
+      </section>
+
+      <section class="oh-panel" aria-labelledby="values-title">
+        <h2 id="values-title">{{ 'wellness.nutrition.valuesTitle' | t }}</h2>
+        <div class="seg" role="group" [attr.aria-label]="'wellness.nutrition.valuesTitle' | t">
+          <button type="button" [attr.aria-pressed]="!perPortion()" (click)="perPortion.set(false)">
+            {{ 'wellness.nutrition.per100' | t: { unit: unit() } }}
+          </button>
+          <button type="button" [attr.aria-pressed]="perPortion()" (click)="perPortion.set(true)">
+            {{ 'wellness.nutrition.perLabel' | t }}
+          </button>
+        </div>
+        @if (perPortion()) {
+          <p class="oh-hint">{{ 'wellness.nutrition.perLabelHint' | t }}</p>
+          <div class="label-row">
+            <div class="oh-field">
+              <label for="label-name">{{ 'wellness.nutrition.fields.portionName' | t }}</label>
+              <input
+                id="label-name"
+                class="oh-input"
+                maxlength="40"
+                [placeholder]="'wellness.nutrition.portionPlaceholder' | t"
+                [value]="labelName()"
+                (input)="labelName.set(value($event))"
+              />
+            </div>
+            <div class="oh-field">
+              <label for="label-amount">{{
+                'wellness.nutrition.fields.amount' | t: { unit: unit() }
+              }}</label>
+              <input
+                id="label-amount"
+                class="oh-input"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                [value]="labelAmount()"
+                [attr.aria-invalid]="!!fieldError('labelAmount')"
+                (input)="labelAmount.set(value($event))"
+              />
+              @if (fieldError('labelAmount'); as e) {
+                <p class="oh-error">{{ e }}</p>
+              }
+            </div>
+          </div>
+        }
+        <div class="values">
+          @for (k of keys; track k) {
+            <div class="oh-field" [class.optional]="$index > 3">
+              <label [for]="'v-' + k">{{ label(k) }}</label>
+              <input
+                class="oh-input"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                [id]="'v-' + k"
+                [value]="values()[k]"
+                [attr.aria-invalid]="!!fieldError(k)"
+                (input)="setValue(k, value($event))"
+              />
+              @if (fieldError(k); as e) {
+                <p class="oh-error">{{ e }}</p>
+              }
+            </div>
+          }
+        </div>
+        @if (per100(); as n) {
+          <div class="preview" role="status">
+            <span>{{
+              'wellness.nutrition.previewPer100' | t: { kcal: n.kcal, unit: unit() }
+            }}</span>
+            <oh-macro-bar [value]="n" />
+          </div>
+        }
+        @for (w of warnings(); track w) {
+          <p class="oh-alert">{{ warningText(w) }}</p>
+        }
+      </section>
+
+      <section class="oh-panel" aria-labelledby="portions-title">
+        <h2 id="portions-title">{{ 'wellness.nutrition.portionsTitle' | t }}</h2>
+        <p class="oh-hint">{{ 'wellness.nutrition.portionsHint' | t: { unit: unit() } }}</p>
+        @for (p of portions(); track $index; let i = $index) {
+          <div class="portion">
+            <input
+              class="oh-input"
+              maxlength="40"
+              [attr.aria-label]="'wellness.nutrition.fields.portionName' | t"
+              [placeholder]="'wellness.nutrition.portionPlaceholder' | t"
+              [value]="p.name"
+              [attr.aria-invalid]="!!fieldError('portions.' + i + '.name')"
+              (input)="setPortion(i, { name: value($event) })"
+            />
+            <input
+              class="oh-input amount"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              [attr.aria-label]="'wellness.nutrition.fields.amount' | t: { unit: unit() }"
+              [value]="p.g"
+              [attr.aria-invalid]="!!fieldError('portions.' + i + '.g')"
+              (input)="setPortion(i, { g: value($event) })"
+            />
+            <span>{{ unit() }}</span>
+            <button
+              type="button"
+              class="oh-btn oh-btn--text"
+              [attr.aria-label]="'wellness.nutrition.removePortion' | t"
+              (click)="removePortion(i)"
+            >
+              ✕
+            </button>
+          </div>
+        }
+        @if (portions().length < 10) {
+          <button type="button" class="oh-btn oh-btn--tonal add" (click)="addPortion()">
+            + {{ 'wellness.nutrition.addPortion' | t }}
+          </button>
+        }
+      </section>
+
+      <section class="oh-panel">
+        <div class="oh-field">
+          <label for="food-barcode">{{ 'wellness.nutrition.fields.barcode' | t }}</label>
+          <input
+            id="food-barcode"
+            class="oh-input"
+            inputmode="numeric"
+            maxlength="14"
+            [value]="barcode()"
+            [attr.aria-invalid]="!!fieldError('barcode')"
+            (input)="barcode.set(value($event))"
+          />
+          @if (fieldError('barcode'); as e) {
+            <p class="oh-error">{{ e }}</p>
+          }
+        </div>
+        <label class="check">
+          <input type="checkbox" [checked]="shared()" (change)="shared.set(!shared())" />
+          <span>
+            {{ 'wellness.nutrition.share' | t }}
+            <span class="oh-hint block">{{ 'wellness.nutrition.shareHint' | t }}</span>
+          </span>
+        </label>
+      </section>
+
+      @if (error(); as e) {
+        <p class="oh-alert is-error" role="alert">{{ e }}</p>
+      }
+      <div class="actions">
+        <button type="submit" class="oh-btn oh-btn--filled" [disabled]="busy()">
+          {{ 'wellness.nutrition.save' | t }}
+        </button>
+      </div>
+    </form>
+  }
+</div>
