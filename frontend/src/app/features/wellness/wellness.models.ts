@@ -17,6 +17,8 @@ export interface FitnessProfile {
   goalStartedOn: string;
   shareMode: ShareMode;
   shareNumbers: boolean;
+  /** Sumar las calorías del entrenamiento al presupuesto del día (se aplica en el plan nutricional) */
+  addTrainingKcal: boolean;
   weighEveryDays: number;
   weighWeekday: number | null;
   weighHour: number;

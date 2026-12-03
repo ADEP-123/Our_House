@@ -282,6 +282,18 @@
           }
         }
 
+        <label class="check">
+          <input
+            type="checkbox"
+            [checked]="addTrainingKcal()"
+            (change)="addTrainingKcal.set(!addTrainingKcal())"
+          />
+          <span>
+            {{ 'wellness.form.addTrainingKcal' | t }}
+            <span class="oh-hint block">{{ 'wellness.form.addTrainingKcalHint' | t }}</span>
+          </span>
+        </label>
+
         <!-- Vista previa -->
         <div class="preview" aria-live="polite">
           <h3>{{ 'wellness.form.preview' | t }}</h3>

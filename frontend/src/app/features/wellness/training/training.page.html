@@ -98,6 +98,25 @@
             <p class="ramp" role="status">{{ rampText() }}</p>
           }
 
+          @if (weekSummary(); as w) {
+            <section class="oh-panel week-summary" aria-labelledby="week-summary-title">
+              <h3 id="week-summary-title">{{ 'wellness.training.weekReal.summaryTitle' | t }}</h3>
+              <p>
+                {{ 'wellness.training.weekReal.summary' | t: w }}
+                @if (w.kcal) {
+                  · {{ 'wellness.training.history.kcal' | t: { n: w.kcal } }}
+                }
+              </p>
+              <p class="oh-muted">
+                {{
+                  w.low
+                    ? ('wellness.training.weekReal.summaryLow' | t: { list: w.low })
+                    : ('wellness.training.weekReal.summaryOk' | t)
+                }}
+              </p>
+            </section>
+          }
+
           <!-- La semana -->
           <div class="week" role="tablist" [attr.aria-label]="'wellness.training.week' | t">
             @for (d of weekdays; track d) {
@@ -118,7 +137,9 @@
                   }
                 </span>
                 <strong>{{ r ? r.name : ('wellness.training.rest' | t) }}</strong>
-                @if (r) {
+                @if (doneDays().has(d)) {
+                  <small class="done-mark">✓ {{ 'wellness.training.weekReal.doneDay' | t }}</small>
+                } @else if (r) {
                   <small>{{ 'wellness.training.minutes' | t: { n: minutes(r) } }}</small>
                 }
               </button>
@@ -226,11 +247,27 @@
           }
 
           <section class="oh-panel">
+            <div class="mode" role="group" [attr.aria-label]="'wellness.training.weekReal.mode' | t">
+              <button
+                type="button"
+                [attr.aria-pressed]="volumeMode() === 'planned'"
+                (click)="volumeMode.set('planned')"
+              >
+                {{ 'wellness.training.weekReal.planned' | t }}
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="volumeMode() === 'done'"
+                (click)="volumeMode.set('done')"
+              >
+                {{ 'wellness.training.weekReal.done' | t }}
+              </button>
+            </div>
             <oh-volume-panel
-              [volume]="volume()"
+              [volume]="volumeMode() === 'done' ? doneVolume() : volume()"
               [minimums]="minimums()"
               [editable]="!offline()"
-              [note]="volumeNote()"
+              [note]="volumeMode() === 'done' ? doneNote() : volumeNote()"
               (editMinimums)="openMinimums()"
             />
           </section>

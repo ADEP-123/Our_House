@@ -92,6 +92,7 @@ export class ProfileEditPage implements OnInit {
   protected readonly weighHour = signal(8);
   protected readonly shareMode = signal<ShareMode>('private');
   protected readonly shareNumbers = signal(false);
+  protected readonly addTrainingKcal = signal(false);
   protected readonly viewers = signal<Set<string>>(new Set());
 
   protected readonly activities = ACTIVITIES.map((id) => ({ id, ...ACTIVITY_KEYS[id] }));
@@ -211,6 +212,7 @@ export class ProfileEditPage implements OnInit {
     this.weighHour.set(p.weighHour);
     this.shareMode.set(p.shareMode);
     this.shareNumbers.set(p.shareNumbers);
+    this.addTrainingKcal.set(p.addTrainingKcal);
     this.viewers.set(new Set(p.viewers));
   }
 
@@ -302,6 +304,7 @@ export class ProfileEditPage implements OnInit {
       adjustPct: habits || this.goal() === 'maintain' ? null : this.adjustPct(),
       shareMode: this.shareMode(),
       shareNumbers: this.shareMode() !== 'private' && this.shareNumbers(),
+      addTrainingKcal: this.addTrainingKcal(),
       viewers: this.shareMode() === 'members' ? [...this.viewers()] : [],
       weighEveryDays: this.weighEveryDays(),
       weighWeekday: this.weighEveryDays() === 7 ? this.weighWeekday() : null,
