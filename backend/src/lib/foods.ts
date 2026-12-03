@@ -164,3 +164,25 @@ export function kcalAlert(eaten: number, target: number | null): 'near' | 'over'
   if (!target) return null;
   return eaten >= target ? 'over' : eaten >= target * 0.8 ? 'near' : null;
 }
+
+/** Lunes de la semana de una fecha AAAA-MM-DD */
+export function weekStart(iso: string): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Cantidad para la lista de compras en las unidades de la persona, redondeada hacia arriba (mejor que sobre):
+ * g/kg y ml/l, o oz/lb y fl oz.
+ */
+export function shoppingAmount(amount: number, basis: 'g' | 'ml', units: 'metric' | 'imperial'): { amount: number; unit: string } {
+  const up = (v: number, step: number) => Math.round(Math.ceil(v / step - 1e-9) * step * 100) / 100;
+  if (units === 'metric') {
+    if (amount < 1000) return { amount: up(amount, 10), unit: basis };
+    return { amount: up(amount / 1000, 0.1), unit: basis === 'g' ? 'kg' : 'l' };
+  }
+  if (basis === 'ml') return { amount: up(amount / 29.5735, 0.5), unit: 'fl oz' };
+  const oz = amount / 28.3495;
+  return oz < 16 ? { amount: up(oz, 0.5), unit: 'oz' } : { amount: up(oz / 16, 0.1), unit: 'lb' };
+}
