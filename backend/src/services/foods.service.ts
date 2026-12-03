@@ -40,10 +40,14 @@ async function mine(userId: string, id: string) {
 }
 
 export const foodsService = {
-  /** Mis alimentos y los compartidos de mis grupos, mis favoritos y si se puede buscar en USDA */
+  /** Mis alimentos y los compartidos de mis grupos, mis favoritos, los recientes y si se puede buscar en USDA */
   async list(userId: string) {
-    const [rows, favorites] = await Promise.all([foodsRepository.visible(userId), foodsRepository.favorites(userId)]);
-    return { foods: rows.map((r) => toView(r, userId)), favorites, usda: !!env.fdcApiKey };
+    const [rows, favorites, recent] = await Promise.all([
+      foodsRepository.visible(userId),
+      foodsRepository.favorites(userId),
+      foodsRepository.recent(userId),
+    ]);
+    return { foods: rows.map((r) => toView(r, userId)), favorites, recent, usda: !!env.fdcApiKey };
   },
 
   async get(userId: string, id: string) {

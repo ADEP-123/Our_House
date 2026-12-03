@@ -116,6 +116,23 @@ export const foodsRepository = {
     return rows.map((r) => r.ref);
   },
 
+  /** Los últimos 20 alimentos usados */
+  async recent(userId: string): Promise<string[]> {
+    const { rows } = await db().query<{ ref: string }>('SELECT ref FROM food_recent WHERE user_id = $1 ORDER BY used_at DESC LIMIT 20', [
+      userId,
+    ]);
+    return rows.map((r) => r.ref);
+  },
+
+  async touchRecent(userId: string, refs: string[]): Promise<void> {
+    if (!refs.length) return;
+    await db().query(
+      `INSERT INTO food_recent (user_id, ref) SELECT $1, unnest($2::text[])
+       ON CONFLICT (user_id, ref) DO UPDATE SET used_at = now()`,
+      [userId, refs],
+    );
+  },
+
   async setFavorite(userId: string, ref: string, on: boolean): Promise<void> {
     await db().query(
       on
