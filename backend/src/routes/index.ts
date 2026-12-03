@@ -20,6 +20,7 @@ import { exercisesRoutes } from './exercises.routes.js';
 import { foodsRoutes } from './foods.routes.js';
 import { recipesRoutes } from './recipes.routes.js';
 import { nutritionRoutes } from './nutrition.routes.js';
+import { familyMenuRoutes } from './menu.routes.js';
 import { trainingRoutes } from './training.routes.js';
 
 /** Punto único donde se registran las rutas de cada módulo (tareas, calendario, finanzas...). */
@@ -38,6 +39,7 @@ apiRouter.use('/families/:familyId/savings', familySavingsRoutes);
 apiRouter.use('/families/:familyId/budgets', familyBudgetsRoutes);
 apiRouter.use('/families/:familyId/scheduled', familyScheduledRoutes);
 apiRouter.use('/families/:familyId/debts', familyDebtsRoutes);
+apiRouter.use('/families/:familyId/menu', familyMenuRoutes);
 apiRouter.use('/families/:familyId', familyFinanceIoRoutes);
 apiRouter.use('/families', familiesRoutes);
 apiRouter.use('/lists', listsRoutes);
