@@ -1,0 +1,127 @@
+<a class="back" routerLink="/bienestar/nutricion/alimentos"
+  >← {{ 'wellness.nutrition.back' | t }}</a
+>
+
+<div class="page">
+  <h1>{{ 'wellness.nutrition.searchTitle' | t }}</h1>
+
+  <div class="seg" role="group" [attr.aria-label]="'wellness.nutrition.searchTitle' | t">
+    <button type="button" [attr.aria-pressed]="mode() === 'codigo'" (click)="setMode('codigo')">
+      {{ 'wellness.nutrition.modeCode' | t }}
+    </button>
+    <button type="button" [attr.aria-pressed]="mode() === 'off'" (click)="setMode('off')">
+      Open Food Facts
+    </button>
+    @if (usda()) {
+      <button type="button" [attr.aria-pressed]="mode() === 'usda'" (click)="setMode('usda')">
+        USDA
+      </button>
+    }
+  </div>
+
+  @if (mode() === 'codigo') {
+    <section class="oh-panel scan">
+      @if (scanning()) {
+        <oh-barcode-scanner (detected)="lookup($event)" />
+        <button type="button" class="oh-btn oh-btn--text" (click)="scanning.set(false)">
+          {{ 'wellness.nutrition.stopCamera' | t }}
+        </button>
+      } @else {
+        <button type="button" class="oh-btn oh-btn--filled" (click)="scanning.set(true)">
+          {{ 'wellness.nutrition.openCamera' | t }}
+        </button>
+      }
+      <form class="row" (submit)="$event.preventDefault(); lookup(code())">
+        <label class="grow">
+          <span class="oh-sr-only">{{ 'wellness.nutrition.fields.barcode' | t }}</span>
+          <input
+            class="oh-input"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="14"
+            [placeholder]="'wellness.nutrition.codePlaceholder' | t"
+            [value]="code()"
+            (input)="code.set(value($event))"
+          />
+        </label>
+        <button type="submit" class="oh-btn oh-btn--tonal" [disabled]="busy()">
+          {{ 'wellness.nutrition.lookup' | t }}
+        </button>
+      </form>
+      @if (notFound(); as nf) {
+        <div class="none" role="status">
+          <p>{{ 'wellness.nutrition.codeNotFound' | t: { code: nf } }}</p>
+          <button type="button" class="oh-btn oh-btn--tonal" (click)="createWithCode(nf)">
+            {{ 'wellness.nutrition.create' | t }}
+          </button>
+        </div>
+      }
+    </section>
+  } @else {
+    <form class="row" (submit)="$event.preventDefault(); search()">
+      <label class="grow">
+        <span class="oh-sr-only">{{ 'wellness.nutrition.search' | t }}</span>
+        <input
+          class="oh-input"
+          type="search"
+          autocomplete="off"
+          [placeholder]="
+            (mode() === 'usda'
+              ? 'wellness.nutrition.usdaPlaceholder'
+              : 'wellness.nutrition.offPlaceholder'
+            ) | t
+          "
+          [value]="query()"
+          (input)="query.set(value($event))"
+        />
+      </label>
+      <button
+        type="submit"
+        class="oh-btn oh-btn--filled"
+        [disabled]="busy() || query().trim().length < 2"
+      >
+        {{ 'wellness.nutrition.searchButton' | t }}
+      </button>
+    </form>
+    <p class="oh-hint">
+      {{ (mode() === 'usda' ? 'wellness.nutrition.usdaNote' : 'wellness.nutrition.offNote') | t }}
+    </p>
+  }
+
+  @if (busy()) {
+    <p class="oh-muted" role="status">{{ 'wellness.nutrition.searching' | t }}</p>
+  }
+  @if (error(); as e) {
+    <p class="oh-alert is-error" role="alert">{{ e }}</p>
+  }
+
+  @if (results(); as list) {
+    @if (list.length) {
+      <ul class="results">
+        @for (c of list; track c.sourceRef) {
+          <li>
+            <button type="button" class="result" (click)="pick(c)">
+              <span class="name">
+                <strong>{{ c.name }}</strong>
+                @if (c.brand) {
+                  <span class="brand">{{ c.brand }}</span>
+                }
+              </span>
+              <span class="meta">
+                <span>{{ line(c) }}</span>
+                @if (c.nutriscore; as s) {
+                  <span class="ns ns-{{ s }}">{{ s.toUpperCase() }}</span>
+                }
+                @if (flagged(c)) {
+                  <span class="flag">{{ 'wellness.nutrition.review' | t }}</span>
+                }
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="oh-muted" role="status">{{ 'wellness.nutrition.noResults' | t }}</p>
+    }
+  }
+</div>

@@ -153,6 +153,47 @@ export const routes: Routes = [
         path: 'bienestar/entrenamiento/plan/:planId',
         loadComponent: () => import('./features/wellness/training/plan-edit.page').then((m) => m.PlanEditPage),
       },
+      { path: 'bienestar/nutricion', pathMatch: 'full', redirectTo: 'bienestar/nutricion/alimentos' },
+      {
+        path: 'bienestar/nutricion/alimentos',
+        loadComponent: () => import('./features/wellness/nutrition/foods.page').then((m) => m.FoodsPage),
+      },
+      {
+        path: 'bienestar/nutricion/alimentos/nuevo',
+        loadComponent: () => import('./features/wellness/nutrition/food-form.page').then((m) => m.FoodFormPage),
+      },
+      {
+        path: 'bienestar/nutricion/alimentos/buscar',
+        loadComponent: () => import('./features/wellness/nutrition/food-search.page').then((m) => m.FoodSearchPage),
+      },
+      {
+        path: 'bienestar/nutricion/alimentos/generico/:ndb',
+        loadComponent: () => import('./features/wellness/nutrition/food.page').then((m) => m.FoodPage),
+      },
+      {
+        path: 'bienestar/nutricion/alimentos/:foodId',
+        loadComponent: () => import('./features/wellness/nutrition/food.page').then((m) => m.FoodPage),
+      },
+      {
+        path: 'bienestar/nutricion/alimentos/:foodId/editar',
+        loadComponent: () => import('./features/wellness/nutrition/food-form.page').then((m) => m.FoodFormPage),
+      },
+      {
+        path: 'bienestar/nutricion/recetas',
+        loadComponent: () => import('./features/wellness/nutrition/recipes.page').then((m) => m.RecipesPage),
+      },
+      {
+        path: 'bienestar/nutricion/recetas/nueva',
+        loadComponent: () => import('./features/wellness/nutrition/recipe-form.page').then((m) => m.RecipeFormPage),
+      },
+      {
+        path: 'bienestar/nutricion/recetas/:recipeId',
+        loadComponent: () => import('./features/wellness/nutrition/recipe.page').then((m) => m.RecipePage),
+      },
+      {
+        path: 'bienestar/nutricion/recetas/:recipeId/editar',
+        loadComponent: () => import('./features/wellness/nutrition/recipe-form.page').then((m) => m.RecipeFormPage),
+      },
       {
         path: 'bienestar/perfil',
         loadComponent: () => import('./features/wellness/profile-edit.page').then((m) => m.ProfileEditPage),

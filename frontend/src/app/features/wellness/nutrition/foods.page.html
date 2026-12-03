@@ -1,0 +1,152 @@
+<div class="page">
+  <header class="head">
+    <h1>{{ 'wellness.title' | t }}</h1>
+    <oh-wellness-nav />
+  </header>
+
+  <oh-nutrition-tabs />
+
+  <p class="intro">{{ 'wellness.nutrition.intro' | t }}</p>
+
+  <label class="search">
+    <span class="oh-sr-only">{{ 'wellness.nutrition.search' | t }}</span>
+    <input
+      class="oh-input"
+      type="search"
+      autocomplete="off"
+      [placeholder]="'wellness.nutrition.searchPlaceholder' | t"
+      [value]="query()"
+      (input)="setQuery($any($event.target).value)"
+    />
+  </label>
+
+  <div class="chips" role="group" [attr.aria-label]="'wellness.nutrition.filter' | t">
+    <button
+      type="button"
+      class="chip"
+      [attr.aria-pressed]="filter() === 'favorites'"
+      (click)="setFilter('favorites')"
+    >
+      ★ {{ 'wellness.nutrition.favorites' | t }}
+    </button>
+    @if (view()?.recent?.length) {
+      <button
+        type="button"
+        class="chip"
+        [attr.aria-pressed]="filter() === 'recent'"
+        (click)="setFilter('recent')"
+      >
+        {{ 'wellness.nutrition.recent' | t }}
+      </button>
+    }
+    <button
+      type="button"
+      class="chip own"
+      [attr.aria-pressed]="filter() === 'mine'"
+      (click)="setFilter('mine')"
+    >
+      {{ 'wellness.nutrition.mine' | t }}
+    </button>
+    @for (g of groups; track g) {
+      <button
+        type="button"
+        class="chip"
+        [attr.aria-pressed]="filter() === g"
+        (click)="setFilter(g)"
+      >
+        {{ groupName(g) }}
+      </button>
+    }
+  </div>
+
+  @if (state() === 'error') {
+    <div class="none" role="alert">
+      <p>{{ 'wellness.nutrition.loadError' | t }}</p>
+      <button type="button" class="oh-btn oh-btn--tonal" (click)="load()">
+        {{ 'wellness.library.retry' | t }}
+      </button>
+    </div>
+  } @else if (state() === 'loading') {
+    <p class="count" role="status">{{ 'wellness.nutrition.loading' | t }}</p>
+  } @else {
+    <p class="count" role="status">
+      {{ 'wellness.nutrition.count' | t: { n: shown().length } }}
+    </p>
+    @if (shown().length) {
+      <ul class="list">
+        @for (e of visible(); track e.ref) {
+          <li>
+            <a class="row" [routerLink]="link(e)">
+              <span class="name">
+                <strong>{{ e.name }}</strong>
+                @if (e.brand) {
+                  <span class="brand">{{ e.brand }}</span>
+                }
+                @if (owner(e); as o) {
+                  <span class="tag">{{ o }}</span>
+                }
+              </span>
+              <span class="values">{{ line(e) }}</span>
+              <oh-macro-bar [value]="e" />
+            </a>
+            <button
+              type="button"
+              class="star"
+              [attr.aria-pressed]="isFavorite(e)"
+              [attr.aria-label]="'wellness.nutrition.favoriteLabel' | t: { name: e.name }"
+              [disabled]="offline()"
+              (click)="toggleFavorite(e)"
+            >
+              {{ isFavorite(e) ? '★' : '☆' }}
+            </button>
+          </li>
+        }
+      </ul>
+      @if (shown().length > visible().length) {
+        <button type="button" class="oh-btn oh-btn--tonal more" (click)="more()">
+          {{ 'wellness.library.more' | t }}
+        </button>
+      }
+    }
+  }
+
+  <section class="oh-panel add" aria-labelledby="add-title">
+    <h2 id="add-title">{{ 'wellness.nutrition.addTitle' | t }}</h2>
+    @if (offline()) {
+      <p class="oh-muted">{{ 'wellness.nutrition.offline' | t }}</p>
+    } @else {
+      <div class="ways">
+        <a
+          class="way"
+          routerLink="/bienestar/nutricion/alimentos/buscar"
+          [queryParams]="{ fuente: 'codigo' }"
+        >
+          <strong>{{ 'wellness.nutrition.scan' | t }}</strong>
+          <span>{{ 'wellness.nutrition.scanHint' | t }}</span>
+        </a>
+        <a
+          class="way"
+          routerLink="/bienestar/nutricion/alimentos/buscar"
+          [queryParams]="{ fuente: 'off', q: query() || null }"
+        >
+          <strong>{{ 'wellness.nutrition.searchOff' | t }}</strong>
+          <span>{{ 'wellness.nutrition.searchOffHint' | t }}</span>
+        </a>
+        @if (view()?.usda) {
+          <a
+            class="way"
+            routerLink="/bienestar/nutricion/alimentos/buscar"
+            [queryParams]="{ fuente: 'usda', q: query() || null }"
+          >
+            <strong>{{ 'wellness.nutrition.searchUsda' | t }}</strong>
+            <span>{{ 'wellness.nutrition.searchUsdaHint' | t }}</span>
+          </a>
+        }
+        <a class="way" routerLink="/bienestar/nutricion/alimentos/nuevo">
+          <strong>{{ 'wellness.nutrition.create' | t }}</strong>
+          <span>{{ 'wellness.nutrition.createHint' | t }}</span>
+        </a>
+      </div>
+    }
+  </section>
+</div>

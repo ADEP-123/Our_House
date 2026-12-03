@@ -1,0 +1,155 @@
+<div class="page">
+  <a class="back" routerLink="/bienestar/nutricion/alimentos"
+    >← {{ 'wellness.nutrition.back' | t }}</a
+  >
+
+  @if (missing()) {
+    <p class="oh-alert" role="alert">{{ 'wellness.nutrition.notFound' | t }}</p>
+  } @else if (entry(); as e) {
+    <header class="title">
+      <div>
+        <h1>{{ e.name }}</h1>
+        <p class="meta">
+          @if (e.brand) {
+            <span>{{ e.brand }}</span>
+          }
+          @if (e.food && !e.food.mine) {
+            <span class="tag">{{ 'wellness.custom.by' | t: { name: e.food.owner.nickname } }}</span>
+          }
+          @if (e.food?.shared && e.food?.mine) {
+            <span class="tag">{{ 'wellness.custom.sharedTag' | t }}</span>
+          }
+        </p>
+      </div>
+      <button
+        type="button"
+        class="star"
+        [attr.aria-pressed]="favorite()"
+        [attr.aria-label]="'wellness.nutrition.favoriteLabel' | t: { name: e.name }"
+        [disabled]="view()?.offline"
+        (click)="toggleFavorite()"
+      >
+        {{ favorite() ? '★' : '☆' }}
+      </button>
+    </header>
+
+    @if (e.food?.nutriscore || e.food?.nova) {
+      <div class="scores">
+        @if (e.food?.nutriscore; as s) {
+          <span class="score ns-{{ s }}">Nutri-Score {{ s.toUpperCase() }}</span>
+        }
+        @if (e.food?.nova; as n) {
+          <span class="score nova"> NOVA {{ n }} · {{ novaText(n) }} </span>
+        }
+      </div>
+    }
+
+    @for (w of warnings(); track w) {
+      <p class="oh-alert">{{ warningText(w) }}</p>
+    }
+
+    <section class="oh-panel amount" aria-labelledby="amount-title">
+      <h2 id="amount-title">{{ 'wellness.nutrition.howMuch' | t }}</h2>
+      <div class="portions" role="group" [attr.aria-label]="'wellness.nutrition.howMuch' | t">
+        @for (p of e.portions; track $index) {
+          <button
+            type="button"
+            class="chip"
+            [attr.aria-pressed]="amount() === p.g"
+            (click)="amount.set(p.g)"
+          >
+            {{ p.name }} <small>{{ num(p.g, 0) }} {{ unit() }}</small>
+          </button>
+        }
+        <button
+          type="button"
+          class="chip"
+          [attr.aria-pressed]="amount() === 100"
+          (click)="amount.set(100)"
+        >
+          100 {{ unit() }}
+        </button>
+        <label class="custom">
+          <input
+            class="oh-input"
+            type="number"
+            inputmode="decimal"
+            min="1"
+            max="5000"
+            [value]="amount()"
+            (input)="setAmount($any($event.target).value)"
+          />
+          <span>{{ unit() }}</span>
+        </label>
+      </div>
+
+      @if (values(); as v) {
+        <div class="kcal">
+          <strong>{{ num(v.kcal, 0) }}</strong>
+          <span>kcal</span>
+        </div>
+        <oh-macro-bar [value]="v" />
+        <dl class="facts">
+          <div class="p">
+            <dt>{{ 'wellness.energy.protein' | t }}</dt>
+            <dd>{{ num(v.protein) }} g</dd>
+          </div>
+          <div class="c">
+            <dt>{{ 'wellness.energy.carbs' | t }}</dt>
+            <dd>{{ num(v.carbs) }} g</dd>
+          </div>
+          <div class="f">
+            <dt>{{ 'wellness.energy.fat' | t }}</dt>
+            <dd>{{ num(v.fat) }} g</dd>
+          </div>
+          <div>
+            <dt>{{ 'wellness.nutrition.fiber' | t }}</dt>
+            <dd>{{ v.fiber === null ? '—' : num(v.fiber) + ' g' }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'wellness.nutrition.sugar' | t }}</dt>
+            <dd>{{ v.sugar === null ? '—' : num(v.sugar) + ' g' }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'wellness.nutrition.sodium' | t }}</dt>
+            <dd>{{ v.sodium === null ? '—' : num(v.sodium, 0) + ' mg' }}</dd>
+          </div>
+        </dl>
+      }
+    </section>
+
+    <p class="source">
+      {{ source() }}
+      @if (offLink(); as link) {
+        ·
+        <a [href]="link" target="_blank" rel="noopener">{{
+          'wellness.nutrition.offProduct' | t
+        }}</a>
+      }
+      @if (e.food?.barcode) {
+        · {{ 'wellness.nutrition.barcode' | t }} {{ e.food?.barcode }}
+      }
+    </p>
+
+    @if (e.food?.mine && !view()?.offline) {
+      <div class="actions">
+        <a
+          class="oh-btn oh-btn--tonal"
+          [routerLink]="['/bienestar/nutricion/alimentos', e.food!.id, 'editar']"
+        >
+          {{ 'wellness.custom.edit' | t }}
+        </a>
+        <button
+          type="button"
+          class="oh-btn oh-btn--text danger"
+          [disabled]="busy()"
+          (click)="remove()"
+        >
+          {{ 'wellness.custom.delete' | t }}
+        </button>
+      </div>
+    }
+  } @else {
+    <p class="oh-muted" role="status">{{ 'wellness.nutrition.loading' | t }}</p>
+  }
+</div>

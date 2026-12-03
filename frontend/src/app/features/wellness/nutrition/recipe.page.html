@@ -1,0 +1,150 @@
+<div class="page">
+  <a class="back" routerLink="/bienestar/nutricion/recetas">← {{ 'wellness.recipes.title' | t }}</a>
+
+  @if (missing()) {
+    <p class="oh-alert" role="alert">{{ 'wellness.recipes.notFound' | t }}</p>
+  } @else if (recipe(); as r) {
+    <header class="title">
+      <div>
+        <h1>{{ r.name }}</h1>
+        <p class="meta">
+          @if (!r.mine) {
+            <span class="tag">{{ 'wellness.custom.by' | t: { name: r.owner.nickname } }}</span>
+          } @else if (r.shared) {
+            <span class="tag">{{ 'wellness.custom.sharedTag' | t }}</span>
+          }
+          @for (t of r.tags; track t) {
+            <span class="chip-tag">{{ tagName(t) }}</span>
+          }
+        </p>
+      </div>
+    </header>
+
+    <section class="oh-panel amount" aria-labelledby="serving-title">
+      <h2 id="serving-title">
+        {{
+          grams()
+            ? ('wellness.recipes.ofGrams' | t: { g: num(grams(), 0) })
+            : ('wellness.recipes.oneServing' | t)
+        }}
+        @if (!grams() && servingGrams(); as sg) {
+          <small>({{ sg }} g)</small>
+        }
+      </h2>
+      @if (r.cookedG) {
+        <label class="custom">
+          <span>{{ 'wellness.recipes.ate' | t }}</span>
+          <input
+            class="oh-input"
+            type="number"
+            inputmode="decimal"
+            min="1"
+            [placeholder]="servingGrams()"
+            (input)="setGrams($any($event.target).value)"
+          />
+          <span>g</span>
+        </label>
+      }
+      @if (values(); as v) {
+        <div class="kcal">
+          <strong>{{ num(v.kcal, 0) }}</strong>
+          <span>kcal</span>
+        </div>
+        <oh-macro-bar [value]="v" />
+        <dl class="facts">
+          <div class="p">
+            <dt>{{ 'wellness.energy.protein' | t }}</dt>
+            <dd>{{ num(v.protein) }} g</dd>
+          </div>
+          <div class="c">
+            <dt>{{ 'wellness.energy.carbs' | t }}</dt>
+            <dd>{{ num(v.carbs) }} g</dd>
+          </div>
+          <div class="f">
+            <dt>{{ 'wellness.energy.fat' | t }}</dt>
+            <dd>{{ num(v.fat) }} g</dd>
+          </div>
+          <div>
+            <dt>{{ 'wellness.nutrition.fiber' | t }}</dt>
+            <dd>{{ v.fiber === null ? '—' : num(v.fiber) + ' g' }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'wellness.nutrition.sugar' | t }}</dt>
+            <dd>{{ v.sugar === null ? '—' : num(v.sugar) + ' g' }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'wellness.nutrition.sodium' | t }}</dt>
+            <dd>{{ v.sodium === null ? '—' : num(v.sodium, 0) + ' mg' }}</dd>
+          </div>
+        </dl>
+      }
+    </section>
+
+    @if (r.mode === 'ingredients') {
+      <section class="oh-panel ingredients" aria-labelledby="ing-title">
+        <div class="ing-head">
+          <h2 id="ing-title">{{ 'wellness.recipes.ingredients' | t }}</h2>
+          <div class="stepper" role="group" [attr.aria-label]="'wellness.recipes.servings' | t">
+            <button
+              type="button"
+              [attr.aria-label]="'wellness.recipes.less' | t"
+              (click)="step(-1)"
+            >
+              −
+            </button>
+            <span aria-live="polite">{{
+              'wellness.recipes.servingsN' | t: { n: num(servings()) }
+            }}</span>
+            <button type="button" [attr.aria-label]="'wellness.recipes.more' | t" (click)="step(1)">
+              +
+            </button>
+          </div>
+        </div>
+        <ul>
+          @for (i of r.ingredients; track $index) {
+            <li>
+              <span>{{ i.name }}</span>
+              <span class="qty">{{ amount(i) }}</span>
+            </li>
+          }
+        </ul>
+      </section>
+    } @else {
+      <p class="oh-muted">{{ 'wellness.recipes.totalsNote' | t: { n: num(r.servings) } }}</p>
+    }
+
+    @if (r.instructions) {
+      <section class="oh-panel" aria-labelledby="how-title">
+        <h2 id="how-title">{{ 'wellness.recipes.instructions' | t }}</h2>
+        <p class="how">{{ r.instructions }}</p>
+      </section>
+    }
+
+    @if (!offline()) {
+      <div class="actions">
+        @if (r.mine) {
+          <a
+            class="oh-btn oh-btn--tonal"
+            [routerLink]="['/bienestar/nutricion/recetas', r.id, 'editar']"
+          >
+            {{ 'wellness.custom.edit' | t }}
+          </a>
+          <button
+            type="button"
+            class="oh-btn oh-btn--text danger"
+            [disabled]="busy()"
+            (click)="remove()"
+          >
+            {{ 'wellness.custom.delete' | t }}
+          </button>
+        } @else {
+          <button type="button" class="oh-btn oh-btn--filled" [disabled]="busy()" (click)="copy()">
+            {{ 'wellness.recipes.copy' | t }}
+          </button>
+        }
+      </div>
+    }
+  } @else {
+    <p class="oh-muted" role="status">{{ 'wellness.recipes.loading' | t }}</p>
+  }
+</div>
