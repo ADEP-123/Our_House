@@ -46,6 +46,8 @@ export const env = {
     clientId: optional('GOOGLE_CLIENT_ID'),
     clientSecret: optional('GOOGLE_CLIENT_SECRET'),
   },
+  /** Llave gratuita de USDA FoodData Central (api.data.gov). Sin ella no aparece "Buscar en USDA". */
+  fdcApiKey: optional('FDC_API_KEY'),
   mail: {
     // Gmail SMTP con contraseña de aplicación. Sin estas variables los correos se escriben en la consola.
     user: optional('SMTP_USER'),
