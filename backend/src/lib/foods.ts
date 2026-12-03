@@ -85,3 +85,43 @@ export function foodWarnings(n: Nutrients): FoodWarning[] {
   if (n.protein + n.carbs + n.fat > 100.5) out.push('macros_over_100');
   return out;
 }
+
+// ---------- Recetas ----------
+
+export const RECIPE_TAGS = ['breakfast', 'lunch', 'dinner', 'snack', 'vegetarian', 'gluten_free'] as const;
+export type RecipeTag = (typeof RECIPE_TAGS)[number];
+
+/** Ingrediente guardado: cantidad (g o ml) y la copia de los valores por 100 del alimento al guardar */
+export interface RecipeIngredient extends Nutrients {
+  /** 'generic:<ndb>' o 'food:<id>' */
+  ref: string;
+  name: string;
+  basis: 'g' | 'ml';
+  amount: number;
+  /** Cómo lo eligió la persona, p. ej. "2 × 1 taza" (solo para mostrar) */
+  label: string | null;
+}
+
+/**
+ * Valores por porción de una receta por ingredientes. Fibra, azúcar y sodio suman los ingredientes que los traen
+ * (null si ninguno los trae).
+ */
+export function recipePerServing(ingredients: readonly (Nutrients & { amount: number })[], servings: number): Nutrients {
+  const total = (k: (typeof NUTRIENT_KEYS)[number]) => {
+    const known = ingredients.filter((i) => i[k] !== null);
+    return known.length ? known.reduce((sum, i) => sum + (i[k] as number) * (i.amount / 100), 0) : null;
+  };
+  const per = (k: (typeof NUTRIENT_KEYS)[number], digits: number) => {
+    const t = total(k);
+    return t === null ? null : Math.round((t / servings) * 10 ** digits) / 10 ** digits;
+  };
+  return {
+    kcal: per('kcal', 0) ?? 0,
+    protein: per('protein', 1) ?? 0,
+    carbs: per('carbs', 1) ?? 0,
+    fat: per('fat', 1) ?? 0,
+    fiber: per('fiber', 1),
+    sugar: per('sugar', 1),
+    sodium: per('sodium', 0),
+  };
+}
