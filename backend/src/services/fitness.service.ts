@@ -158,6 +158,22 @@ export const fitnessService = {
     return habitsReason(userId, profile?.birth_date ?? null, todayIn(await timezoneOf(userId)));
   },
 
+  /** Lo que el registro de comidas necesita del perfil: hoy, modo hábitos, la meta del día, el peso y la opción de entrenamiento */
+  async nutritionBase(userId: string) {
+    const today = todayIn(await timezoneOf(userId));
+    const [profile, rows] = await Promise.all([fitnessRepository.findProfile(userId), fitnessRepository.measurements(userId)]);
+    const habits = (await habitsReason(userId, profile?.birth_date ?? null, today)) !== null;
+    const plan = profile ? planOf(profile, rows, today, habits) : null;
+    const t = plan?.energy?.target ?? null;
+    return {
+      today,
+      habits,
+      target: t ? { kcal: t.kcal, protein: t.proteinG, carbs: t.carbsG, fat: t.fatG } : null,
+      weightKg: await this.currentWeightKg(userId),
+      addTrainingKcal: !!profile?.add_training_kcal,
+    };
+  },
+
   /** Mi perfil físico con sus medidas, cálculos, recordatorio de pesaje y a quién se lo puedo compartir */
   async me(userId: string) {
     const timezone = await timezoneOf(userId);

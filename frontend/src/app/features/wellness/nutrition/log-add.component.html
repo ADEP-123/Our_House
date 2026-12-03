@@ -1,0 +1,270 @@
+<dialog #dialog aria-labelledby="log-add-title" (close)="mode.set('foods')">
+  <div class="top">
+    <h2 id="log-add-title">{{ 'wellness.log.addTo' | t: { meal: mealName() } }}</h2>
+    <button type="button" class="oh-btn oh-btn--text" (click)="close()">
+      {{ 'wellness.log.done' | t }}
+    </button>
+  </div>
+
+  <div class="modes" role="group" [attr.aria-label]="'wellness.log.how' | t">
+    @for (m of modes; track m) {
+      <button type="button" class="chip" [attr.aria-pressed]="mode() === m" (click)="setMode(m)">
+        {{ modeLabel(m) }}
+      </button>
+    }
+  </div>
+
+  <p class="status" role="status">{{ status() }}</p>
+  @if (error(); as e) {
+    <p class="oh-alert is-error" role="alert">{{ e }}</p>
+  }
+
+  @switch (mode()) {
+    @case ('foods') {
+      <oh-ingredient-picker (added)="fromFood($event)" />
+    }
+
+    @case ('scan') {
+      @if (scanning()) {
+        <oh-barcode-scanner (detected)="lookup($event)" />
+      }
+      <form class="row" (submit)="$event.preventDefault(); lookup(codeInput.value)">
+        <label class="grow">
+          <span class="oh-sr-only">{{ 'wellness.nutrition.barcode' | t }}</span>
+          <input
+            #codeInput
+            class="oh-input"
+            inputmode="numeric"
+            autocomplete="off"
+            [placeholder]="'wellness.nutrition.barcode' | t"
+            [value]="code()"
+          />
+        </label>
+        <button type="submit" class="oh-btn oh-btn--tonal" [disabled]="busy()">
+          {{ 'wellness.log.findCode' | t }}
+        </button>
+        @if (!scanning()) {
+          <button type="button" class="oh-btn oh-btn--text" (click)="rescan()">
+            {{ 'wellness.log.scanAgain' | t }}
+          </button>
+        }
+      </form>
+      @if (busy()) {
+        <p class="oh-muted" role="status">{{ 'wellness.log.looking' | t }}</p>
+      }
+    }
+
+    @case ('recipes') {
+      @if (recipe(); as r) {
+        <div class="amount">
+          <p class="name">
+            <strong>{{ r.name }}</strong>
+            <button type="button" class="oh-btn oh-btn--text" (click)="recipe.set(null)">
+              {{ 'wellness.recipes.change' | t }}
+            </button>
+          </p>
+          @if (r.cookedG) {
+            <div class="seg" role="group" [attr.aria-label]="'wellness.nutrition.howMuch' | t">
+              <button type="button" [attr.aria-pressed]="!byGrams()" (click)="setByGrams(false)">
+                {{ 'wellness.recipes.servings' | t }}
+              </button>
+              <button type="button" [attr.aria-pressed]="byGrams()" (click)="setByGrams(true)">
+                {{ 'wellness.log.grams' | t }}
+              </button>
+            </div>
+          }
+          <div class="row">
+            <label>
+              <span class="oh-sr-only">{{ 'wellness.recipes.quantity' | t }}</span>
+              <input
+                class="oh-input qty"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                [step]="byGrams() ? 10 : 0.5"
+                [value]="servings()"
+                (input)="servings.set($any($event.target).value)"
+              />
+            </label>
+            <span>{{ byGrams() ? 'g' : ('wellness.log.servingsWord' | t) }}</span>
+            @if (recipeValues(); as v) {
+              <span class="kcal">{{ num(v.kcal) }} kcal</span>
+            }
+            <button
+              type="button"
+              class="oh-btn oh-btn--filled"
+              [disabled]="!recipeValues()"
+              (click)="addRecipe()"
+            >
+              {{ 'wellness.log.add' | t }}
+            </button>
+          </div>
+          @if (day().companions.length && !day().offline) {
+            <div class="with" role="group" [attr.aria-label]="'wellness.share.with' | t">
+              <span>{{ 'wellness.share.with' | t }}</span>
+              @for (c of day().companions; track c.id) {
+                <button
+                  type="button"
+                  class="chip"
+                  [attr.aria-pressed]="with().includes(c.id)"
+                  (click)="toggleWith(c.id)"
+                >
+                  {{ c.nickname }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+      } @else {
+        <input
+          class="oh-input"
+          type="search"
+          autocomplete="off"
+          [attr.aria-label]="'wellness.recipes.search' | t"
+          [placeholder]="'wellness.recipes.search' | t"
+          [value]="recipeQuery()"
+          (input)="recipeQuery.set($any($event.target).value)"
+        />
+        <ul class="options">
+          @for (r of shownRecipes(); track r.id) {
+            <li>
+              <button type="button" (click)="pickRecipe(r)">
+                <span>{{ r.name }}</span>
+                <small>{{ 'wellness.log.perServing' | t: { kcal: num(r.kcal) } }}</small>
+              </button>
+            </li>
+          } @empty {
+            <li class="none">{{ 'wellness.log.noRecipes' | t }}</li>
+          }
+        </ul>
+      }
+    }
+
+    @case ('quick') {
+      <form class="quick" (submit)="$event.preventDefault(); addQuick()" novalidate>
+        <div class="oh-field">
+          <label for="quick-name">{{ 'wellness.log.quickName' | t }}</label>
+          <input
+            id="quick-name"
+            class="oh-input"
+            maxlength="80"
+            autocomplete="off"
+            [placeholder]="'wellness.log.quickPlaceholder' | t"
+            [value]="quick().name"
+            (input)="setQuick('name', $any($event.target).value)"
+          />
+        </div>
+        <div class="grid">
+          <div class="oh-field">
+            <label for="quick-kcal">kcal</label>
+            <input
+              id="quick-kcal"
+              class="oh-input"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              [value]="quick().kcal"
+              (input)="setQuick('kcal', $any($event.target).value)"
+            />
+          </div>
+          <div class="oh-field">
+            <label for="quick-p">{{ 'wellness.energy.protein' | t }} (g)</label>
+            <input
+              id="quick-p"
+              class="oh-input"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              [value]="quick().protein"
+              (input)="setQuick('protein', $any($event.target).value)"
+            />
+          </div>
+          <div class="oh-field">
+            <label for="quick-c">{{ 'wellness.energy.carbs' | t }} (g)</label>
+            <input
+              id="quick-c"
+              class="oh-input"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              [value]="quick().carbs"
+              (input)="setQuick('carbs', $any($event.target).value)"
+            />
+          </div>
+          <div class="oh-field">
+            <label for="quick-f">{{ 'wellness.energy.fat' | t }} (g)</label>
+            <input
+              id="quick-f"
+              class="oh-input"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              [value]="quick().fat"
+              (input)="setQuick('fat', $any($event.target).value)"
+            />
+          </div>
+        </div>
+        <p class="oh-hint">{{ 'wellness.log.quickHint' | t }}</p>
+        <button type="submit" class="oh-btn oh-btn--filled" [disabled]="!quickValid()">
+          {{ 'wellness.log.add' | t }}
+        </button>
+      </form>
+    }
+
+    @case ('saved') {
+      <ul class="options">
+        @for (m of saved() ?? []; track m.id) {
+          <li class="saved">
+            <button type="button" (click)="addSaved(m)">
+              <span>{{ m.name }}</span>
+              <small>{{
+                'wellness.log.savedLine' | t: { n: m.items.length, kcal: kcalOf(m.items) }
+              }}</small>
+            </button>
+            <button
+              type="button"
+              class="oh-btn oh-btn--text remove"
+              [attr.aria-label]="'wellness.log.removeSaved' | t: { name: m.name }"
+              (click)="removeSaved(m)"
+            >
+              ✕
+            </button>
+          </li>
+        } @empty {
+          @if (saved()) {
+            <li class="none">{{ 'wellness.log.noSaved' | t }}</li>
+          }
+        }
+      </ul>
+    }
+
+    @case ('copy') {
+      <label class="oh-field">
+        <span>{{ 'wellness.log.copyFrom' | t }}</span>
+        <input
+          class="oh-input"
+          type="date"
+          [max]="day().today"
+          [value]="copyDate()"
+          (change)="loadCopy($any($event.target).value)"
+        />
+      </label>
+      <ul class="options">
+        @for (m of copyMeals(); track m.id) {
+          <li>
+            <button type="button" (click)="copyMeal(m)">
+              <span>{{ m.name }}</span>
+              <small>{{
+                'wellness.log.savedLine' | t: { n: m.entries.length, kcal: kcalOf(m.entries) }
+              }}</small>
+            </button>
+          </li>
+        } @empty {
+          @if (copyDay()) {
+            <li class="none">{{ 'wellness.log.copyEmpty' | t }}</li>
+          }
+        }
+      </ul>
+    }
+  }
+</dialog>

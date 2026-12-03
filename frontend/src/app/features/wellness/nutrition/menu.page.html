@@ -1,0 +1,275 @@
+<div class="page">
+  <header class="head">
+    <h1>{{ 'wellness.title' | t }}</h1>
+    <oh-wellness-nav />
+  </header>
+
+  <oh-nutrition-tabs />
+
+  @if (state() === 'none') {
+    <p class="oh-alert">
+      {{ 'wellness.menu.noFamily' | t }}
+      <a routerLink="/familias">{{ 'wellness.menu.goFamilies' | t }}</a>
+    </p>
+  } @else if (state() === 'loading') {
+    <p class="oh-muted" role="status">{{ 'wellness.menu.loading' | t }}</p>
+  } @else if (state() === 'error' && !week()) {
+    <p class="oh-alert is-error" role="alert">
+      {{ 'wellness.menu.loadError' | t }}
+      <button type="button" class="oh-btn oh-btn--text" (click)="load(null)">
+        {{ 'wellness.log.retry' | t }}
+      </button>
+    </p>
+  } @else if (week(); as w) {
+    <div class="top">
+      @if ((families.families()?.length ?? 0) > 1) {
+        <label class="family">
+          <span class="oh-sr-only">{{ 'home.switchGroup' | t }}</span>
+          <select
+            class="oh-input"
+            [value]="family()!.id"
+            (change)="families.setActive($any($event.target).value)"
+          >
+            @for (fam of families.families(); track fam.id) {
+              <option [value]="fam.id" [selected]="fam.id === family()!.id">{{ fam.name }}</option>
+            }
+          </select>
+        </label>
+      } @else {
+        <p class="oh-muted">{{ 'wellness.menu.of' | t: { family: family()!.name } }}</p>
+      }
+      @if (!w.offline) {
+        <button type="button" class="oh-btn oh-btn--tonal" (click)="openShopping()">
+          {{ 'wellness.menu.shopping' | t }}
+        </button>
+      }
+    </div>
+
+    <nav class="weeks" [attr.aria-label]="'wellness.menu.weekNav' | t">
+      <button
+        type="button"
+        class="oh-btn oh-btn--text arrow"
+        [attr.aria-label]="'wellness.menu.prevWeek' | t"
+        (click)="go(-1)"
+      >
+        ‹
+      </button>
+      <h2 class="range" aria-live="polite">{{ rangeLabel() }}</h2>
+      <button
+        type="button"
+        class="oh-btn oh-btn--text arrow"
+        [attr.aria-label]="'wellness.menu.nextWeek' | t"
+        (click)="go(1)"
+      >
+        ›
+      </button>
+      @if (!isThisWeek()) {
+        <button type="button" class="oh-btn oh-btn--tonal" (click)="load(w.today)">
+          {{ 'wellness.menu.thisWeek' | t }}
+        </button>
+      }
+    </nav>
+
+    @if (w.offline) {
+      <p class="oh-alert" role="status">{{ 'wellness.menu.offline' | t }}</p>
+    }
+
+    <ol class="days">
+      @for (d of days(); track d.date) {
+        <li class="day" [class.today]="d.today" [class.past]="d.past">
+          <div class="day-head">
+            <h3>
+              {{ d.label }}
+              @if (d.today) {
+                <span class="tag">{{ 'wellness.log.today' | t }}</span>
+              }
+            </h3>
+            @if (!w.offline) {
+              <div class="day-actions">
+                @if (d.canCopy) {
+                  <button
+                    type="button"
+                    class="oh-btn oh-btn--text"
+                    [disabled]="busy()"
+                    (click)="copy(d.date)"
+                  >
+                    {{ 'wellness.menu.copy' | t }}
+                  </button>
+                }
+                <button type="button" class="oh-btn oh-btn--tonal" (click)="openDish(d.date)">
+                  {{ 'wellness.menu.addDish' | t }}
+                </button>
+              </div>
+            }
+          </div>
+          @for (m of d.meals; track m.meal) {
+            <div class="meal">
+              <span class="meal-name">{{ mealName(m.meal) }}</span>
+              <ul class="dishes">
+                @for (item of m.items; track item.id) {
+                  <li>
+                    <button
+                      type="button"
+                      class="dish"
+                      [disabled]="w.offline"
+                      [attr.aria-label]="'wellness.menu.editDish' | t: { name: item.name }"
+                      (click)="openDish(item.date, item)"
+                    >
+                      <strong>{{ item.name }}</strong>
+                      <small>{{ dishLine(item) }}</small>
+                    </button>
+                    <span class="faces" aria-hidden="true">
+                      @for (p of eaters(item); track p.id) {
+                        <oh-avatar
+                          [name]="p.nickname"
+                          [url]="p.avatarUrl"
+                          [presetId]="p.avatarPreset"
+                          [size]="24"
+                        />
+                      }
+                    </span>
+                    <button
+                      type="button"
+                      class="eat"
+                      [attr.aria-pressed]="eats(item)"
+                      [disabled]="busy() || w.offline"
+                      (click)="toggleEats(item)"
+                    >
+                      {{ (eats(item) ? 'wellness.menu.iEat' : 'wellness.menu.iSkip') | t }}
+                    </button>
+                    <button
+                      type="button"
+                      class="remove"
+                      [disabled]="busy() || w.offline"
+                      [attr.aria-label]="'wellness.menu.removeDish' | t: { name: item.name }"
+                      (click)="remove(item)"
+                    >
+                      ✕
+                    </button>
+                  </li>
+                }
+              </ul>
+            </div>
+          } @empty {
+            <p class="empty">{{ 'wellness.menu.emptyDay' | t }}</p>
+          }
+        </li>
+      }
+    </ol>
+
+    <oh-menu-shopping [familyId]="family()!.id" [week]="w" (done)="load(w.start)" />
+
+    <dialog #dish class="dish-dialog" aria-labelledby="dish-title">
+      <form (submit)="$event.preventDefault(); saveDish()" novalidate>
+        <h2 id="dish-title">
+          {{ (editing() ? 'wellness.menu.editTitle' : 'wellness.menu.addTitle') | t }}
+        </h2>
+        <div class="row">
+          <label class="oh-field">
+            <span>{{ 'wellness.menu.day' | t }}</span>
+            <input
+              class="oh-input"
+              type="date"
+              [value]="form().date"
+              (change)="setForm({ date: $any($event.target).value || form().date })"
+            />
+          </label>
+          <label class="oh-field">
+            <span>{{ 'wellness.menu.meal' | t }}</span>
+            <select
+              class="oh-input"
+              [value]="form().meal"
+              (change)="setForm({ meal: $any($event.target).value })"
+            >
+              @for (m of w.meals; track m) {
+                <option [value]="m" [selected]="m === form().meal">{{ mealName(m) }}</option>
+              }
+            </select>
+          </label>
+        </div>
+        <div class="seg" role="group" [attr.aria-label]="'wellness.menu.dishKind' | t">
+          <button
+            type="button"
+            [attr.aria-pressed]="form().byRecipe"
+            (click)="setForm({ byRecipe: true })"
+          >
+            {{ 'wellness.menu.byRecipe' | t }}
+          </button>
+          <button
+            type="button"
+            [attr.aria-pressed]="!form().byRecipe"
+            (click)="setForm({ byRecipe: false })"
+          >
+            {{ 'wellness.menu.byText' | t }}
+          </button>
+        </div>
+        @if (form().byRecipe) {
+          @if (recipe(); as r) {
+            <p class="picked">
+              <strong>{{ r.name }}</strong>
+              <button type="button" class="oh-btn oh-btn--text" (click)="recipe.set(null)">
+                {{ 'wellness.recipes.change' | t }}
+              </button>
+            </p>
+          } @else {
+            <input
+              class="oh-input"
+              type="search"
+              autocomplete="off"
+              [attr.aria-label]="'wellness.recipes.search' | t"
+              [placeholder]="'wellness.recipes.search' | t"
+              [value]="recipeQuery()"
+              (input)="recipeQuery.set($any($event.target).value)"
+            />
+            <ul class="options">
+              @for (r of shownRecipes(); track r.id) {
+                <li>
+                  <button type="button" (click)="recipe.set(r)">
+                    <span>{{ r.name }}</span>
+                    <small>{{ 'wellness.menu.perServing' | t: { kcal: r.kcal } }}</small>
+                  </button>
+                </li>
+              } @empty {
+                <li class="none">{{ 'wellness.menu.noRecipes' | t }}</li>
+              }
+            </ul>
+          }
+        } @else {
+          <label class="oh-field">
+            <span>{{ 'wellness.menu.dishName' | t }}</span>
+            <input
+              class="oh-input"
+              maxlength="80"
+              autocomplete="off"
+              [placeholder]="'wellness.menu.dishPlaceholder' | t"
+              [value]="form().name"
+              (input)="setForm({ name: $any($event.target).value })"
+            />
+          </label>
+          <label class="oh-field">
+            <span>{{ 'wellness.menu.dishKcal' | t }}</span>
+            <input
+              class="oh-input"
+              type="number"
+              inputmode="numeric"
+              min="0"
+              [value]="form().kcal"
+              (input)="setForm({ kcal: $any($event.target).value })"
+            />
+          </label>
+        }
+        @if (formError(); as e) {
+          <p class="oh-alert is-error" role="alert">{{ e }}</p>
+        }
+        <div class="actions">
+          <button type="button" class="oh-btn oh-btn--text" (click)="closeDish()">
+            {{ 'wellness.measure.cancel' | t }}
+          </button>
+          <button type="submit" class="oh-btn oh-btn--filled" [disabled]="busy()">
+            {{ 'wellness.menu.saveDish' | t }}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  }
+</div>

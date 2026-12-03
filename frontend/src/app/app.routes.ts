@@ -153,7 +153,20 @@ export const routes: Routes = [
         path: 'bienestar/entrenamiento/plan/:planId',
         loadComponent: () => import('./features/wellness/training/plan-edit.page').then((m) => m.PlanEditPage),
       },
-      { path: 'bienestar/nutricion', pathMatch: 'full', redirectTo: 'bienestar/nutricion/alimentos' },
+      {
+        path: 'bienestar/nutricion',
+        pathMatch: 'full',
+        loadComponent: () => import('./features/wellness/nutrition/nutrition-day.page').then((m) => m.NutritionDayPage),
+      },
+      {
+        path: 'bienestar/nutricion/menu',
+        loadComponent: () => import('./features/wellness/nutrition/menu.page').then((m) => m.MenuPage),
+      },
+      {
+        path: 'bienestar/nutricion/ajustes',
+        loadComponent: () =>
+          import('./features/wellness/nutrition/nutrition-settings.page').then((m) => m.NutritionSettingsPage),
+      },
       {
         path: 'bienestar/nutricion/alimentos',
         loadComponent: () => import('./features/wellness/nutrition/foods.page').then((m) => m.FoodsPage),

@@ -186,6 +186,11 @@ export class IngredientPickerComponent implements OnInit {
   protected readonly qty = signal('1');
 
   async ngOnInit(): Promise<void> {
+    await this.reload();
+  }
+
+  /** Vuelve a leer mis alimentos (por ejemplo, después de guardar uno escaneado) */
+  async reload(): Promise<void> {
     const locale = this.i18n.locale();
     const [view, generic] = await Promise.all([
       this.foods.list().catch(() => null),
@@ -226,6 +231,13 @@ export class IngredientPickerComponent implements OnInit {
 
   protected num(v: number): string {
     return formatNumber(v, this.i18n.locale(), 1);
+  }
+
+  /** Abre la cantidad de un alimento por su referencia; false si no está */
+  select(ref: string): boolean {
+    const e = this.entries().find((x) => x.ref === ref);
+    if (e) this.pick(e);
+    return !!e;
   }
 
   protected pick(e: FoodEntry): void {
