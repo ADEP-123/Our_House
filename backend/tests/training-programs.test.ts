@@ -203,6 +203,21 @@ describe('programas, compartir y recordatorios (API)', () => {
     await trainingCalendar.sync(ana.user.id);
     expect(g.calls.length).toBe(calls);
 
+    // Terminar el entrenamiento de hoy (martes, Pierna A): solo esa fecha queda "✓ Pierna A"; editarla no vuelve a llamar
+    const plan = (await ana.agent.get('/api/training/plans')).body.plans[0];
+    const piernaA = [...g.events.entries()].find(([, e]) => (e as { summary: string }).summary === '🏋️ Pierna A')![0];
+    const session = { planId: plan.id, date: '2026-12-01', status: 'done', exercises: [] };
+    const sid = '6f1c2b1e-3d4a-4c5b-8e9f-0a1b2c3d4e5f';
+    await ana.agent.put(`/api/training/sessions/${sid}`).send(session).expect(200);
+    await settleBackground();
+    const marked = g.calls.filter((c) => c.method === 'PUT' && c.url.endsWith(`/events/${piernaA}_20261201`));
+    expect(marked).toHaveLength(1);
+    expect(marked[0]!.body).toMatchObject({ summary: '✓ Pierna A', start: { date: '2026-12-01' }, end: { date: '2026-12-02' } });
+    expect(marked[0]!.body).not.toHaveProperty('recurrence');
+    await ana.agent.put(`/api/training/sessions/${sid}`).send(session).expect(200);
+    await settleBackground();
+    expect(g.calls.filter((c) => c.url.endsWith(`_20261201`))).toHaveLength(1);
+
     // Otro plan activo con menos días: sobra un evento; apagar los borra todos
     await apply(ana, { program: 'ppl3', place: 'gym', goal: 'keep' }).expect(201);
     await settleBackground();

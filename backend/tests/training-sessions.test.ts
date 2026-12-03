@@ -122,4 +122,64 @@ describe('registro de entrenamientos (API)', () => {
     expect((await put('').expect(200)).body.notes).toEqual({});
     expect((await put('x'.repeat(201)).expect(400)).body.fields).toEqual({ note: 'TRAINING_NOTE_TOO_LONG' });
   });
+
+  it('récords contra las sesiones anteriores, mejores marcas en "la última vez", calorías y la semana', async () => {
+    const { users } = await setupFamily(['ana']);
+    const ana = users.ana!;
+    // Sin peso en el perfil no hay calorías
+    const first = randomUUID();
+    await save(ana, first, {
+      date: addDays(today(), -7),
+      startedAt: '2026-11-20T10:00:00Z',
+      status: 'done',
+      exercises: [exercise('bench_press', [set(60, 8), set(60, 8)]), exercise('push_up', [set(null, 15)])],
+    }).expect(200);
+    const s1 = (await ana.agent.get(`/api/training/sessions/${first}`)).body.session;
+    expect(s1).toMatchObject({ kcal: null, records: [] });
+
+    await ana.agent
+      .put('/api/fitness/profile')
+      .send({
+        sex: 'female',
+        birthDate: '1990-05-01',
+        heightCm: 165,
+        activity: 'moderate',
+        units: 'metric',
+        goal: 'maintain',
+        viewers: [],
+        weightKg: 60,
+      })
+      .expect(200);
+    const id = randomUUID();
+    const b = exercise('bench_press', [set(60, 10), set(62.5, 6), set(62.5, 7)]);
+    const p = exercise('push_up', [set(null, 14), set(null, 18)]);
+    const s = (
+      await save(ana, id, {
+        date: today(),
+        startedAt: '2026-12-01T15:00:00Z',
+        endedAt: '2026-12-01T16:00:00Z',
+        status: 'done',
+        exercises: [b, p],
+      }).expect(200)
+    ).body.session;
+    // 60 × 10 sube el 1RM (80 contra 76); 62,5 sube el peso máximo; 62,5 × 7 no supera 80; 18 flexiones superan 15
+    expect(s.records).toEqual([
+      { exerciseId: b.id, setId: b.sets[0]!.id, kind: 'e1rm', value: 80 },
+      { exerciseId: b.id, setId: b.sets[1]!.id, kind: 'weight', value: 62.5 },
+      { exerciseId: p.id, setId: p.sets[1]!.id, kind: 'reps', value: 18 },
+    ]);
+    // 1 h de fuerza con descansos de 90 s: 5 METs × 60 kg
+    expect(s.kcal).toBe(300);
+    // La sesión vieja sigue sin récords (solo cuentan las anteriores)
+    expect((await ana.agent.get(`/api/training/sessions/${first}`)).body.session.records).toEqual([]);
+
+    const last = (await ana.agent.get(`/api/training/last?exercises=drawn:bench_press,drawn:push_up&except=${id}`)).body.last;
+    expect(last['drawn:bench_press'].best).toEqual({ weightKg: 60, e1rm: 76, reps: null });
+    expect(last['drawn:push_up'].best).toEqual({ weightKg: null, e1rm: null, reps: 15 });
+
+    const week = (await ana.agent.get('/api/training/week').expect(200)).body;
+    expect(week.today).toBe(today());
+    expect(week.sessions.map((x: { id: string }) => x.id)).toContain(id);
+    expect(week.sets).toEqual(expect.arrayContaining([{ source: 'drawn', exerciseId: 'bench_press', sets: 3 }]));
+  });
 });
