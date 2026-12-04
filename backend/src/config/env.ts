@@ -48,6 +48,12 @@ export const env = {
   },
   /** Llave gratuita de USDA FoodData Central (api.data.gov). Sin ella no aparece "Buscar en USDA". */
   fdcApiKey: optional('FDC_API_KEY'),
+  /** Web push: llaves VAPID (npx web-push generate-vapid-keys) y un contacto (mailto:). Sin ellas no hay push. */
+  vapid: {
+    publicKey: optional('VAPID_PUBLIC_KEY'),
+    privateKey: optional('VAPID_PRIVATE_KEY'),
+    subject: optional('VAPID_SUBJECT') ?? 'mailto:admin@example.com',
+  },
   mail: {
     // Gmail SMTP con contraseña de aplicación. Sin estas variables los correos se escriben en la consola.
     user: optional('SMTP_USER'),
