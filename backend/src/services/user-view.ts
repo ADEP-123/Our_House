@@ -32,6 +32,19 @@ export function toUserView(user: UserRow) {
       quietStart: user.quiet_start,
       quietEnd: user.quiet_end,
     },
+    /** Avisos de Bienestar (solo push) y la hora del de entrenamiento */
+    wellnessPush: {
+      training: user.push_training,
+      weigh: user.push_weigh,
+      water: user.push_water,
+      meals: user.push_meals,
+      protein: user.push_protein,
+      familyMeals: user.push_family_meals,
+      weekSummary: user.push_week_summary,
+      celebrations: user.push_celebrations,
+      groupCelebrations: user.push_group_celebrations,
+      trainingHour: user.training_push_hour,
+    },
     /** Recordatorios de tareas con fecha: valores por defecto de esta persona */
     reminders: {
       hour: user.reminder_hour,

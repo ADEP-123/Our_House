@@ -33,6 +33,16 @@ export interface UserRow {
   push_scheduled: boolean;
   quiet_start: number;
   quiet_end: number;
+  push_training: boolean;
+  push_weigh: boolean;
+  push_water: boolean;
+  push_meals: boolean;
+  push_protein: boolean;
+  push_family_meals: boolean;
+  push_week_summary: boolean;
+  push_celebrations: boolean;
+  push_group_celebrations: boolean;
+  training_push_hour: number;
   tutorials: Record<string, { state: string; step?: number }>;
   created_at: Date;
 }
@@ -57,6 +67,16 @@ export const USER_SETTINGS = {
   pushScheduled: 'push_scheduled',
   quietStart: 'quiet_start',
   quietEnd: 'quiet_end',
+  pushTraining: 'push_training',
+  pushWeigh: 'push_weigh',
+  pushWater: 'push_water',
+  pushMeals: 'push_meals',
+  pushProtein: 'push_protein',
+  pushFamilyMeals: 'push_family_meals',
+  pushWeekSummary: 'push_week_summary',
+  pushCelebrations: 'push_celebrations',
+  pushGroupCelebrations: 'push_group_celebrations',
+  trainingPushHour: 'training_push_hour',
 } as const;
 export type UserSettings = Partial<Record<keyof typeof USER_SETTINGS, unknown>>;
 
