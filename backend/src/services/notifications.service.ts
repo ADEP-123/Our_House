@@ -2,14 +2,15 @@ import { db } from '../config/database.js';
 import { env } from '../config/env.js';
 import { runInBackground } from '../lib/background.js';
 import { emailTemplates, type Locale } from '../lib/email-templates.js';
-import { mailer } from '../lib/mailer.js';
+import { channels, deliver, type Channels } from './notify.service.js';
 
-interface Recipient {
-  id: string;
-  email: string;
+interface Recipient extends Channels {
   locale: Locale;
   timezone: string;
 }
+
+const newLists = channels('email_new_lists', 'push_new_lists', 'u.');
+const assignments = channels('email_assignments', 'push_assignments');
 
 const listUrl = (listId: string) => `${env.appUrl}/listas/${listId}`;
 const settingsUrl = () => `${env.appUrl}/perfil#notificaciones`;
@@ -53,22 +54,22 @@ export function formatDue(item: { due_date: string | null; due_at: Date | null }
 export const notificationsService = {
   /** Lista nueva del grupo (madePublic: era privada y pasó a ser del grupo) */
   listShared(list: { id: string; family_id: string; name: string }, actorId: string, madePublic: boolean): void {
-    runInBackground('correo lista nueva', async () => {
+    runInBackground('aviso lista nueva', async () => {
       const { rows } = await db().query<Recipient & { family: string }>(
-        `SELECT u.id, u.email, u.locale, u.timezone, f.name AS family
+        `SELECT u.id, u.email, u.locale, u.timezone, f.name AS family, ${newLists.select}
            FROM family_members m
            JOIN users u ON u.id = m.user_id
            JOIN families f ON f.id = m.family_id
-          WHERE m.family_id = $1 AND m.user_id <> $2
-            AND u.email_new_lists AND u.email_verified_at IS NOT NULL`,
+          WHERE m.family_id = $1 AND m.user_id <> $2 AND ${newLists.where}`,
         [list.family_id, actorId],
       );
       if (!rows.length) return;
       const author = await nicknameOf(actorId);
       await Promise.all(
         rows.map((r) =>
-          mailer.send(
-            r.email,
+          deliver(
+            r,
+            'newLists',
             emailTemplates.newList(r.locale, {
               author,
               list: list.name,
@@ -77,6 +78,8 @@ export const notificationsService = {
               url: listUrl(list.id),
               settingsUrl: settingsUrl(),
             }),
+            listUrl(list.id),
+            { tag: `list-${list.id}` },
           ),
         ),
       );
@@ -91,17 +94,17 @@ export const notificationsService = {
     assigneeId: string | null,
   ): void {
     if (!assigneeId || assigneeId === actorId || list.is_private) return;
-    runInBackground('correo asignación', async () => {
+    runInBackground('aviso asignación', async () => {
       const { rows } = await db().query<Recipient>(
-        `SELECT id, email, locale, timezone FROM users
-          WHERE id = $1 AND email_assignments AND email_verified_at IS NOT NULL`,
+        `SELECT id, email, locale, timezone, ${assignments.select} FROM users WHERE id = $1 AND ${assignments.where}`,
         [assigneeId],
       );
       const r = rows[0];
       if (!r) return;
       const author = await nicknameOf(actorId);
-      await mailer.send(
-        r.email,
+      await deliver(
+        r,
+        'assignments',
         emailTemplates.assigned(r.locale, {
           author,
           task: item.text,
@@ -110,6 +113,7 @@ export const notificationsService = {
           url: listUrl(list.id),
           settingsUrl: settingsUrl(),
         }),
+        listUrl(list.id),
       );
     });
   },

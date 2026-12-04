@@ -2,27 +2,27 @@ import { db } from '../config/database.js';
 import { env } from '../config/env.js';
 import { runInBackground } from '../lib/background.js';
 import { emailTemplates, type Locale } from '../lib/email-templates.js';
-import { mailer } from '../lib/mailer.js';
+import { channels, deliver, type Channels } from './notify.service.js';
 import { todayIn } from '../lib/recurrence.js';
 import { ratesService } from './rates.service.js';
 import { savingsRepository } from '../repositories/savings.repository.js';
 import { cardPaymentsService } from './card-payments.service.js';
 
-interface Recipient {
-  id: string;
-  email: string;
+interface Recipient extends Channels {
   locale: Locale;
 }
+
+const finance = channels('email_finance', 'push_finance');
 
 const settingsUrl = () => `${env.appUrl}/perfil#notificaciones`;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-/** Personas (por id) con el correo confirmado y los avisos de finanzas activados */
+/** Personas (por id) con los avisos de finanzas activados por correo (confirmado) o por push */
 async function recipients(userIds: (string | null)[]): Promise<Recipient[]> {
   const ids = [...new Set(userIds.filter((id): id is string => !!id))];
   if (!ids.length) return [];
   const { rows } = await db().query<Recipient>(
-    'SELECT id, email, locale FROM users WHERE id = ANY($1::uuid[]) AND email_finance AND email_verified_at IS NOT NULL',
+    `SELECT id, email, locale, ${finance.select} FROM users WHERE id = ANY($1::uuid[]) AND ${finance.where}`,
     [ids],
   );
   return rows;
@@ -60,8 +60,9 @@ async function checkLowBalance(accountIds: string[], actorId: string): Promise<v
     const to = await recipients([a.owner_id ?? null, actorId, ...(a.owner_id ? [] : await leaders(a.family_id))]);
     await Promise.all(
       to.map((r) =>
-        mailer.send(
-          r.email,
+        deliver(
+          r,
+          'finance',
           emailTemplates.lowBalance(r.locale, {
             account: a.name,
             // En la moneda de la cuenta
@@ -71,6 +72,7 @@ async function checkLowBalance(accountIds: string[], actorId: string): Promise<v
             url: `${env.appUrl}/finanzas?cuenta=${a.id}`,
             settingsUrl: settingsUrl(),
           }),
+          `${env.appUrl}/finanzas?cuenta=${a.id}`,
         ),
       ),
     );
@@ -93,8 +95,9 @@ async function checkBudgets(familyId: string, actorId: string): Promise<void> {
     const to = await recipients([...(await leaders(familyId)), actorId]);
     await Promise.all(
       to.map((r) =>
-        mailer.send(
-          r.email,
+        deliver(
+          r,
+          'finance',
           emailTemplates.budgetAlert(r.locale, {
             category: b.name,
             pct,
@@ -106,6 +109,7 @@ async function checkBudgets(familyId: string, actorId: string): Promise<void> {
             url: `${env.appUrl}/finanzas?cuenta=resumen`,
             settingsUrl: settingsUrl(),
           }),
+          `${env.appUrl}/finanzas?cuenta=resumen`,
         ),
       ),
     );
@@ -126,8 +130,9 @@ async function checkGoal(projectId: string, actorId: string): Promise<void> {
   const to = await recipients([project.created_by, actorId]);
   await Promise.all(
     to.map((r) =>
-      mailer.send(
-        r.email,
+      deliver(
+        r,
+        'finance',
         emailTemplates.savingsGoal(r.locale, {
           project: project.name,
           saved: money(saved, family.currency, r.locale),
@@ -136,6 +141,7 @@ async function checkGoal(projectId: string, actorId: string): Promise<void> {
           url: `${env.appUrl}/finanzas/ahorros`,
           settingsUrl: settingsUrl(),
         }),
+        `${env.appUrl}/finanzas/ahorros`,
       ),
     ),
   );

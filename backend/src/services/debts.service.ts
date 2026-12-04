@@ -4,7 +4,6 @@ import { env } from '../config/env.js';
 import { cardMonths, debtBalance, installmentInfo, lastMonths, paidOf, type DebtEntryKind } from '../lib/debts.js';
 import { emailTemplates, type Locale } from '../lib/email-templates.js';
 import { badRequest, forbidden, HttpError, notFound } from '../lib/http-error.js';
-import { mailer } from '../lib/mailer.js';
 import { todayIn } from '../lib/recurrence.js';
 import { accountsRepository } from '../repositories/accounts.repository.js';
 import { debtsRepository, type DebtDirection, type DebtEntryRow, type DebtRow, type DebtViewMode } from '../repositories/debts.repository.js';
@@ -13,6 +12,7 @@ import { computeAccess, getAccountAccess } from './accounts.service.js';
 import { ratesService } from './rates.service.js';
 import { requireMember } from './families.service.js';
 import { movementsService } from './movements.service.js';
+import { channels, deliver, type Channels } from './notify.service.js';
 import { shouldRemind } from './reminders.service.js';
 
 /**
@@ -334,20 +334,21 @@ export const debtsService = {
         return x.canEdit && !x.supervision;
       });
       if (!ids.length) continue;
-      const { rows: people } = await db().query<{
-        id: string;
-        email: string;
+      const finance = channels('email_finance', 'push_finance', 'u.');
+      const { rows: people } = await db().query<
+        Channels & {
         locale: Locale;
         timezone: string;
         reminder_hour: number;
         start_days: number;
         every_days: number;
         currency: string;
-      }>(
+      }
+      >(
         `SELECT u.id, u.email, u.locale, u.timezone, u.reminder_hour, u.reminder_start_days AS start_days, u.reminder_every_days AS every_days,
-                f.currency
+                f.currency, ${finance.select}
            FROM users u JOIN families f ON f.id = $2
-          WHERE u.id = ANY($1::uuid[]) AND u.email_finance AND u.email_verified_at IS NOT NULL`,
+          WHERE u.id = ANY($1::uuid[]) AND ${finance.where}`,
         [ids.map((m) => m.user_id), debt.family_id],
       );
       for (const p of people) {
@@ -361,8 +362,9 @@ export const debtsService = {
         if (!claimed.rowCount) continue;
         const intl = p.locale === 'en' ? 'en-US' : 'es-ES';
         try {
-          await mailer.send(
-            p.email,
+          await deliver(
+            p,
+            'finance',
             emailTemplates.debtDue(p.locale, {
               direction: debt.direction,
               title: debt.title,
@@ -373,6 +375,8 @@ export const debtsService = {
               url: `${env.appUrl}/finanzas/deudas?deuda=${id}`,
               settingsUrl: `${env.appUrl}/perfil#notificaciones`,
             }),
+            `${env.appUrl}/finanzas/deudas?deuda=${id}`,
+            { tag: `debt-${id}`, snooze: true },
           );
           sent++;
         } catch (err) {

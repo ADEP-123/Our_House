@@ -48,6 +48,8 @@ export interface DueRow extends ScheduledRow {
   locale: 'es' | 'en';
   email: string | null;
   can_email: boolean;
+  /** Quien lo creó quiere estos avisos por push */
+  can_push: boolean;
   currency: string;
 }
 
@@ -154,7 +156,7 @@ export const scheduledRepository = {
   async active(maxDate: string): Promise<DueRow[]> {
     const { rows } = await db().query<DueRow>(
       `SELECT s.*, a.name AS account_name, t.name AS to_account_name, u.timezone, u.locale, u.email, COALESCE(a.currency, f.currency) AS currency,
-              (u.email_scheduled AND u.email_verified_at IS NOT NULL) AS can_email
+              (u.email_scheduled AND u.email_verified_at IS NOT NULL) AS can_email, (u.push_scheduled AND EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.user_id = u.id)) AS can_push
          FROM scheduled_movements s
          JOIN accounts a ON a.id = s.account_id
          LEFT JOIN accounts t ON t.id = s.to_account_id
