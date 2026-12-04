@@ -76,6 +76,14 @@ meRoutes.patch(
         secretViews: z.boolean(),
         finance: z.boolean(),
         scheduled: z.boolean(),
+        pushNewLists: z.boolean(),
+        pushAssignments: z.boolean(),
+        pushReminders: z.boolean(),
+        pushSecretViews: z.boolean(),
+        pushFinance: z.boolean(),
+        pushScheduled: z.boolean(),
+        quietStart: z.int('QUIET_HOUR_INVALID').min(0, 'QUIET_HOUR_INVALID').max(23, 'QUIET_HOUR_INVALID'),
+        quietEnd: z.int('QUIET_HOUR_INVALID').min(0, 'QUIET_HOUR_INVALID').max(23, 'QUIET_HOUR_INVALID'),
       })
       .partial()
       .refine((v) => Object.keys(v).length > 0, 'SETTINGS_EMPTY'),

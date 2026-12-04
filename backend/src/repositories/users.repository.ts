@@ -25,6 +25,14 @@ export interface UserRow {
   email_secret_views: boolean;
   email_finance: boolean;
   email_scheduled: boolean;
+  push_new_lists: boolean;
+  push_assignments: boolean;
+  push_reminders: boolean;
+  push_secret_views: boolean;
+  push_finance: boolean;
+  push_scheduled: boolean;
+  quiet_start: number;
+  quiet_end: number;
   tutorials: Record<string, { state: string; step?: number }>;
   created_at: Date;
 }
@@ -41,6 +49,14 @@ export const USER_SETTINGS = {
   secretViews: 'email_secret_views',
   finance: 'email_finance',
   scheduled: 'email_scheduled',
+  pushNewLists: 'push_new_lists',
+  pushAssignments: 'push_assignments',
+  pushReminders: 'push_reminders',
+  pushSecretViews: 'push_secret_views',
+  pushFinance: 'push_finance',
+  pushScheduled: 'push_scheduled',
+  quietStart: 'quiet_start',
+  quietEnd: 'quiet_end',
 } as const;
 export type UserSettings = Partial<Record<keyof typeof USER_SETTINGS, unknown>>;
 

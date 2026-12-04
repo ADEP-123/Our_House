@@ -21,6 +21,17 @@ export function toUserView(user: UserRow) {
       finance: user.email_finance,
       scheduled: user.email_scheduled,
     },
+    /** Los mismos avisos por push y las horas de silencio (en la zona horaria de la persona) */
+    push: {
+      newLists: user.push_new_lists,
+      assignments: user.push_assignments,
+      reminders: user.push_reminders,
+      secretViews: user.push_secret_views,
+      finance: user.push_finance,
+      scheduled: user.push_scheduled,
+      quietStart: user.quiet_start,
+      quietEnd: user.quiet_end,
+    },
     /** Recordatorios de tareas con fecha: valores por defecto de esta persona */
     reminders: {
       hour: user.reminder_hour,
