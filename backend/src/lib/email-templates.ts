@@ -4,6 +4,8 @@ export interface EmailContent {
   subject: string;
   html: string;
   text: string;
+  /** Primer párrafo: el cuerpo del aviso push que acompaña al correo (el asunto es el título) */
+  summary: string;
 }
 
 interface Layout {
@@ -37,7 +39,7 @@ ${layout.footnote ? `<p style="font-size:13px;color:#5B6475;margin-top:20px">${e
     .join('\n')
     .trim();
 
-  return { subject, html, text };
+  return { subject, html, text, summary: layout.paragraphs[0] ?? '' };
 }
 
 const ignoreNote = {

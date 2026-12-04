@@ -83,12 +83,20 @@ export const nutritionRepository = {
     return rows;
   },
 
-  async createShares(fromUser: string, toUsers: string[], date: string, meal: string, recipe: SharedRecipe): Promise<void> {
-    await db().query(
+  /** Los avisos nuevos (uno que ya existía no se repite) */
+  async createShares(
+    fromUser: string,
+    toUsers: string[],
+    date: string,
+    meal: string,
+    recipe: SharedRecipe,
+  ): Promise<{ id: string; to_user: string; date: string }[]> {
+    const { rows } = await db().query<{ id: string; to_user: string; date: string }>(
       `INSERT INTO meal_shares (from_user, to_user, date, meal, recipe) SELECT $1, unnest($2::uuid[]), $3, $4, $5
-       ON CONFLICT DO NOTHING`,
+       ON CONFLICT DO NOTHING RETURNING id, to_user, to_char(date, 'YYYY-MM-DD') AS date`,
       [fromUser, toUsers, date, meal, JSON.stringify(recipe)],
     );
+    return rows;
   },
 
   async findShare(id: string): Promise<MealShareRow | null> {

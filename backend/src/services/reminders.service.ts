@@ -1,11 +1,13 @@
 import { db } from '../config/database.js';
 import { env } from '../config/env.js';
 import { emailTemplates, type Locale } from '../lib/email-templates.js';
-import { mailer } from '../lib/mailer.js';
 import { formatDue } from './notifications.service.js';
+import { channels, deliver, type Channels } from './notify.service.js';
 
 /** Tarea pendiente con fecha y la persona que recibe sus recordatorios (responsable o, si no hay, quien la creó) */
-interface Candidate {
+const reminders = channels('email_reminders', 'push_reminders', 'u.');
+
+interface Candidate extends Channels {
   item_id: string;
   text: string;
   description: string | null;
@@ -16,7 +18,6 @@ interface Candidate {
   start_days: number;
   every_days: number;
   user_id: string;
-  email: string;
   locale: Locale;
   timezone: string;
   reminder_hour: number;
@@ -54,14 +55,14 @@ export function shouldRemind(c: Pick<Candidate, 'due_date' | 'due_at' | 'start_d
 }
 
 export const remindersService = {
-  /** Lo llama el workflow de GitHub cada hora. Devuelve cuántos correos se enviaron. */
+  /** Lo llama el workflow de GitHub cada hora. Devuelve cuántos recordatorios se enviaron (correo y/o push). */
   async run(now = new Date()): Promise<{ sent: number }> {
     const { rows } = await db().query<Candidate>(
       `SELECT i.id AS item_id, i.text, i.description, l.id AS list_id, l.name AS list_name, i.due_date,
               CASE WHEN i.due_time IS NOT NULL THEN (i.due_date + i.due_time) AT TIME ZONE COALESCE(i.due_tz, 'UTC') END AS due_at,
               COALESCE(i.reminder_start_days, u.reminder_start_days) AS start_days,
               COALESCE(i.reminder_every_days, u.reminder_every_days) AS every_days,
-              u.id AS user_id, u.email, u.locale, u.timezone, u.reminder_hour
+              u.id AS user_id, u.id, u.email, u.locale, u.timezone, u.reminder_hour, ${reminders.select}
          FROM list_items i
          JOIN lists l ON l.id = i.list_id
          JOIN users u ON u.id = COALESCE(i.assignee_id, i.created_by)
@@ -69,7 +70,7 @@ export const remindersService = {
         WHERE i.completed_at IS NULL AND i.due_date IS NOT NULL AND NOT i.reminders_off
           AND 'due' = ANY(l.features) AND l.archived_at IS NULL
           AND (NOT l.is_private OR l.created_by = u.id)
-          AND u.email_reminders AND u.email_verified_at IS NOT NULL
+          AND ${reminders.where}
           -- Margen amplio: el cálculo exacto por zona horaria se hace abajo
           AND i.due_date BETWEEN ($1::timestamptz - interval '1 day')::date
                              AND ($1::timestamptz + make_interval(days => COALESCE(i.reminder_start_days, u.reminder_start_days) + 1))::date`,
@@ -87,8 +88,9 @@ export const remindersService = {
       );
       if (!claimed.rowCount) continue;
       try {
-        await mailer.send(
-          c.email,
+        await deliver(
+          c,
+          'reminders',
           emailTemplates.reminder(c.locale, {
             task: c.text,
             description: c.description,
@@ -98,6 +100,8 @@ export const remindersService = {
             url: `${env.appUrl}/listas/${c.list_id}`,
             settingsUrl: `${env.appUrl}/perfil#notificaciones`,
           }),
+          `${env.appUrl}/listas/${c.list_id}`,
+          { tag: `task-${c.item_id}`, snooze: true },
         );
         sent++;
       } catch (err) {

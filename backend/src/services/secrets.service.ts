@@ -5,7 +5,7 @@ import { env } from '../config/env.js';
 import { runInBackground } from '../lib/background.js';
 import { emailTemplates, type Locale } from '../lib/email-templates.js';
 import { badRequest, forbidden, HttpError } from '../lib/http-error.js';
-import { mailer } from '../lib/mailer.js';
+import { channels, deliver, type Channels } from './notify.service.js';
 import { openItem, sealItem } from '../lib/vault.js';
 import { listsRepository } from '../repositories/lists.repository.js';
 import { secretItemsRepository, type SecretItemRow } from '../repositories/secret-items.repository.js';
@@ -74,22 +74,26 @@ function notifyViewers(access: ListAccess, viewerId: string): void {
   runInBackground('correo secretos vistos', async () => {
     const owners = await secretItemsRepository.creatorsOtherThan(access.list.id, viewerId);
     if (!owners.length) return;
-    const { rows } = await db().query<{ email: string; locale: Locale; viewer: string }>(
-      `SELECT u.email, u.locale, v.nickname AS viewer
+    const ch = channels('email_secret_views', 'push_secret_views', 'u.');
+    const { rows } = await db().query<Channels & { locale: Locale; viewer: string }>(
+      `SELECT u.id, u.email, u.locale, v.nickname AS viewer, ${ch.select}
          FROM users u, users v
-        WHERE u.id = ANY($1) AND v.id = $2 AND u.email_secret_views AND u.email_verified_at IS NOT NULL`,
+        WHERE u.id = ANY($1) AND v.id = $2 AND ${ch.where}`,
       [owners, viewerId],
     );
+    const url = `${env.appUrl}/listas/${access.list.id}`;
     await Promise.all(
       rows.map((r) =>
-        mailer.send(
-          r.email,
+        deliver(
+          r,
+          'secretViews',
           emailTemplates.secretsViewed(r.locale, {
             viewer: r.viewer,
             list: access.list.name,
-            url: `${env.appUrl}/listas/${access.list.id}`,
+            url,
             settingsUrl: `${env.appUrl}/perfil#notificaciones`,
           }),
+          url,
         ),
       ),
     );

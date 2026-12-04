@@ -8,7 +8,9 @@ import { cardPaymentsService } from '../services/card-payments.service.js';
 import { debtsService } from '../services/debts.service.js';
 import { ratesService } from '../services/rates.service.js';
 import { reopenDueItems } from '../services/repeat.service.js';
+import { pushService } from '../services/push.service.js';
 import { remindersService } from '../services/reminders.service.js';
+import { wellnessPushService } from '../services/wellness-push.service.js';
 
 /** Solo quien tiene CRON_SECRET (el workflow de GitHub) puede disparar los envíos programados. */
 function requireCronSecret(req: Request): void {
@@ -44,6 +46,16 @@ export const cronController = {
     await cardPaymentsService.reconcile().catch((err) => console.error('[calendario tarjeta] repaso', err));
     // De paso, el calendario: borra eventos de tareas eliminadas y reintenta lo que falló
     await calendarService.reconcile().catch((err) => console.error('[calendario] repaso', err));
-    res.json({ ...reminders, ...scheduled, ...cards, ...debts });
+    // Bienestar: entrenamiento, pesaje, agua, comidas, proteína y el resumen del domingo
+    const wellness = await wellnessPushService.run().catch((err) => {
+      console.error('[push bienestar] proceso', err);
+      return { wellnessPush: 0 };
+    });
+    // Push que esperaban: los de horas de silencio y los de "Recordarme en 1 hora"
+    const pushQueued = await pushService.flush().catch((err) => {
+      console.error('[push] cola', err);
+      return 0;
+    });
+    res.json({ ...reminders, ...scheduled, ...cards, ...debts, ...wellness, pushQueued });
   },
 };

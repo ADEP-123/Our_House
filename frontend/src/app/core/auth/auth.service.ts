@@ -19,6 +19,8 @@ export interface User {
   locale: Locale;
   timezone: string;
   notifications: UserNotifications;
+  push?: UserPush;
+  wellnessPush?: UserWellnessPush;
   /** Recordatorios de tareas con fecha: valores por defecto */
   reminders: ReminderDefaults;
   /** Ya no mostrar el aviso de conectar Google Calendar */
@@ -34,6 +36,26 @@ export interface UserNotifications {
   secretViews: boolean;
   finance: boolean;
   scheduled: boolean;
+}
+
+/** Los mismos avisos por push y las horas de silencio */
+export interface UserPush extends UserNotifications {
+  quietStart: number;
+  quietEnd: number;
+}
+
+/** Avisos de Bienestar (solo push) y la hora del de entrenamiento */
+export interface UserWellnessPush {
+  training: boolean;
+  weigh: boolean;
+  water: boolean;
+  meals: boolean;
+  protein: boolean;
+  familyMeals: boolean;
+  weekSummary: boolean;
+  celebrations: boolean;
+  groupCelebrations: boolean;
+  trainingHour: number;
 }
 
 export interface ReminderDefaults {

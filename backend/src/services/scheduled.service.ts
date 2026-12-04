@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { env } from '../config/env.js';
 import { emailTemplates, type Locale } from '../lib/email-templates.js';
 import { HttpError, badRequest, forbidden, notFound } from '../lib/http-error.js';
-import { mailer } from '../lib/mailer.js';
 import { addDays, finished, nextDate, todayIn, type RepeatRule } from '../lib/recurrence.js';
 import { accountsRepository } from '../repositories/accounts.repository.js';
 import { categoriesRepository } from '../repositories/categories.repository.js';
@@ -18,6 +17,7 @@ import {
 } from '../repositories/scheduled.repository.js';
 import { usersRepository } from '../repositories/users.repository.js';
 import { computeAccess, getAccountAccess } from './accounts.service.js';
+import { deliver } from './notify.service.js';
 import { requireMember } from './families.service.js';
 import { movementsService, transfersService } from './movements.service.js';
 import { savingsService } from './savings.service.js';
@@ -138,8 +138,17 @@ async function processDue(s: DueRow, today: string): Promise<void> {
   let next = s.next_date;
   let times = s.times_done;
   const what = s.description;
-  const send = (content: ReturnType<typeof emailTemplates.scheduledDone>) =>
-    s.can_email && s.email ? mailer.send(s.email, content).catch((err) => console.error('[programados] correo', err)) : Promise.resolve();
+  // Correo y/o push a quien lo creó; un fallo del correo no detiene el programado
+  const send = (content: ReturnType<typeof emailTemplates.scheduledDone>, url = listUrl()) =>
+    s.created_by
+      ? deliver(
+          { id: s.created_by, email: s.email ?? '', by_email: s.can_email && !!s.email, by_push: s.can_push },
+          'scheduled',
+          content,
+          url,
+          { tag: `scheduled-${s.id}` },
+        ).catch((err) => console.error('[programados] aviso', err))
+      : Promise.resolve();
 
   for (let i = 0; next && next <= today && i < MAX_CATCH_UP; i++) {
     const due = next;
@@ -170,6 +179,7 @@ async function processDue(s: DueRow, today: string): Promise<void> {
               url: `${env.appUrl}/finanzas?cuenta=${s.account_id}`,
               settingsUrl: settingsUrl(),
             }),
+            `${env.appUrl}/finanzas?cuenta=${s.account_id}`,
           );
         }
       } catch (err) {
@@ -200,10 +210,11 @@ async function remind(s: DueRow, today: string): Promise<void> {
   if (!s.remind_days || !s.next_date || s.next_date <= today || s.last_reminded_for === s.next_date) return;
   if (addDays(s.next_date, -s.remind_days) > today) return;
   await scheduledRepository.markReminded(s.id, s.next_date);
-  if (!s.can_email || !s.email) return;
+  if (!s.created_by || !((s.can_email && s.email) || s.can_push)) return;
   const daysLeft = Math.round((Date.parse(s.next_date) - Date.parse(today)) / 86_400_000);
-  await mailer.send(
-    s.email,
+  await deliver(
+    { id: s.created_by, email: s.email ?? '', by_email: s.can_email && !!s.email, by_push: s.can_push },
+    'scheduled',
     emailTemplates.scheduledReminder(s.locale, {
       what: s.description,
       amount: money(s.amount, s.currency, s.locale),
@@ -213,6 +224,8 @@ async function remind(s: DueRow, today: string): Promise<void> {
       url: listUrl(),
       settingsUrl: settingsUrl(),
     }),
+    listUrl(),
+    { tag: `scheduled-${s.id}`, snooze: true },
   );
 }
 
@@ -332,6 +345,7 @@ async function catchUp(id: string): Promise<void> {
       locale: (user.locale as Locale) ?? 'es',
       email: user.email,
       can_email: user.email_scheduled && !!user.email_verified_at,
+      can_push: user.push_scheduled,
       currency: family?.currency ?? 'USD',
     },
     today,

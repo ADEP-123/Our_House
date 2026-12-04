@@ -166,7 +166,7 @@ export const nutritionService = {
     if (!recipe) throw badRequest('VALIDATION', { fields: { recipeId: 'NUTRITION_REF_INVALID' } });
     const ids = new Set(companions.map((c) => c.id));
     if (input.to.some((id) => !ids.has(id))) throw badRequest('VALIDATION', { fields: { to: 'NUTRITION_SHARE_PEOPLE' } });
-    await nutritionRepository.createShares(userId, input.to, input.date, input.meal, {
+    const created = await nutritionRepository.createShares(userId, input.to, input.date, input.meal, {
       ref: `recipe:${recipe.id}`,
       name: recipe.name,
       servings: recipe.servings,
@@ -179,6 +179,7 @@ export const nutritionService = {
       sugar: recipe.sugar,
       sodium: recipe.sodium,
     });
+    return { created, dish: recipe.name };
   },
 
   /** "¿Cuánto comiste?": porciones o gramos de la receta cocinada; o "No comí". La entrada usa el id del aviso. */

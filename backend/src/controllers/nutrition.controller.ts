@@ -2,6 +2,8 @@ import type { Request, Response } from 'express';
 import { badRequest } from '../lib/http-error.js';
 import { currentUserId } from '../middlewares/auth.js';
 import { nutritionService } from '../services/nutrition.service.js';
+import { wellnessPushService } from '../services/wellness-push.service.js';
+import { runInBackground } from '../lib/background.js';
 
 const date = (req: Request) => {
   const d = String(req.params.date);
@@ -40,7 +42,9 @@ export const nutritionController = {
   },
 
   async share(req: Request, res: Response): Promise<void> {
-    await nutritionService.share(currentUserId(req), req.body);
+    const userId = currentUserId(req);
+    const { created, dish } = await nutritionService.share(userId, req.body);
+    runInBackground('push comida familiar', () => wellnessPushService.familyMeal(userId, created, dish));
     res.status(204).end();
   },
 
