@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toApiError } from '../../../core/api/api-error';
 import { I18n } from '../../../core/i18n/i18n.service';
 import { TPipe } from '../../../core/i18n/t.pipe';
@@ -72,6 +72,7 @@ export class TrainingPage implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   protected readonly live = inject(LiveSessionService);
   protected readonly i18n = inject(I18n);
   protected readonly locale = this.i18n.locale;
@@ -248,6 +249,20 @@ export class TrainingPage implements OnInit {
     void this.index.load();
     void this.live.ready;
     await this.reload(true);
+    if (this.route.snapshot.queryParamMap.get('empezar')) await this.startFromNotice();
+  }
+
+  /** "Empezar rutina" desde el aviso: la de hoy, o seguir la que esté a medias */
+  private async startFromNotice(): Promise<void> {
+    await this.live.ready;
+    if (this.live.session()) {
+      await this.router.navigate(['/bienestar/entrenamiento/sesion']);
+      return;
+    }
+    const day = this.todayDay();
+    const routine = day ? this.routineOf(this.active(), day) : null;
+    if (routine) await this.start(routine);
+    else await this.router.navigate([], { queryParams: {}, replaceUrl: true });
   }
 
   /** first: elegir hoy en la semana antes de mostrarla (después no se pisa lo que la persona tocó) */
