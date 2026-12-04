@@ -1,11 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { AuthService, User, UserNotifications } from '../../core/auth/auth.service';
+import { AuthService, User, UserNotifications, UserWellnessPush } from '../../core/auth/auth.service';
 import { Locale } from '../../core/i18n/i18n.service';
 
-/** Preferencia de push de cada tipo: pushNewLists, pushAssignments… */
-export type PushSetting = `push${Capitalize<keyof UserNotifications>}`;
+/** Preferencia de push de cada tipo: pushNewLists, pushAssignments… y los de Bienestar (pushTraining…) */
+export type PushSetting = `push${Capitalize<keyof UserNotifications | Exclude<keyof UserWellnessPush, 'trainingHour'>>}`;
 
 export interface ProfileChanges {
   firstName?: string;
@@ -40,6 +40,7 @@ export class ProfileService {
       calendarPromptDismissed?: boolean;
       quietStart?: number;
       quietEnd?: number;
+      trainingPushHour?: number;
     } & Partial<Record<PushSetting, boolean>>,
   ) {
     return this.apply(firstValueFrom(this.http.patch<{ user: User }>('/api/me/settings', changes)));

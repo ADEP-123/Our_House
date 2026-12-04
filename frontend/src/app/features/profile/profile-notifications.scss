@@ -129,3 +129,22 @@ h3 {
     border-top: 1px solid var(--oh-border);
   }
 }
+
+caption {
+  padding-bottom: 8px;
+  font-weight: 700;
+  text-align: start;
+}
+
+// Hora del aviso de entrenamiento, debajo de su texto
+.inline-hour {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.875rem;
+
+  select {
+    width: auto;
+  }
+}

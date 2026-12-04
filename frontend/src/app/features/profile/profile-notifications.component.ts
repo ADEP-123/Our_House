@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toApiError } from '../../core/api/api-error';
-import { AuthService, ReminderDefaults, UserNotifications, UserPush } from '../../core/auth/auth.service';
+import { AuthService, ReminderDefaults, UserNotifications, UserPush, UserWellnessPush } from '../../core/auth/auth.service';
 import { I18n, TranslationKey } from '../../core/i18n/i18n.service';
 import { TPipe } from '../../core/i18n/t.pipe';
 import { PushDevice, PushService } from '../../core/push/push.service';
@@ -13,6 +13,21 @@ const OPTIONS: { key: keyof UserNotifications; label: TranslationKey; hint: Tran
   { key: 'secretViews', label: 'profile.notifications.secretViews', hint: 'profile.notifications.secretViewsHint' },
   { key: 'finance', label: 'profile.notifications.finance', hint: 'profile.notifications.financeHint' },
   { key: 'scheduled', label: 'profile.notifications.scheduled', hint: 'profile.notifications.scheduledHint' },
+];
+
+type WellnessKey = Exclude<keyof UserWellnessPush, 'trainingHour'>;
+
+/** Avisos de Bienestar: solo por push */
+const WELLNESS: { key: WellnessKey; label: TranslationKey; hint: TranslationKey }[] = [
+  { key: 'training', label: 'profile.wellnessPush.training', hint: 'profile.wellnessPush.trainingHint' },
+  { key: 'weigh', label: 'profile.wellnessPush.weigh', hint: 'profile.wellnessPush.weighHint' },
+  { key: 'water', label: 'profile.wellnessPush.water', hint: 'profile.wellnessPush.waterHint' },
+  { key: 'meals', label: 'profile.wellnessPush.meals', hint: 'profile.wellnessPush.mealsHint' },
+  { key: 'protein', label: 'profile.wellnessPush.protein', hint: 'profile.wellnessPush.proteinHint' },
+  { key: 'familyMeals', label: 'profile.wellnessPush.familyMeals', hint: 'profile.wellnessPush.familyMealsHint' },
+  { key: 'weekSummary', label: 'profile.wellnessPush.weekSummary', hint: 'profile.wellnessPush.weekSummaryHint' },
+  { key: 'celebrations', label: 'profile.wellnessPush.celebrations', hint: 'profile.wellnessPush.celebrationsHint' },
+  { key: 'groupCelebrations', label: 'profile.wellnessPush.groupCelebrations', hint: 'profile.wellnessPush.groupCelebrationsHint' },
 ];
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -135,6 +150,46 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
       </table>
 
       @if (pushOn()) {
+        <table class="channels">
+          <caption>{{ 'profile.wellnessPush.title' | t }}</caption>
+          <thead>
+            <tr>
+              <th scope="col"><span class="oh-sr-only">{{ 'profile.push.notice' | t }}</span></th>
+              <th scope="col">{{ 'profile.push.push' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (option of wellness; track option.key) {
+              <tr>
+                <th scope="row">
+                  <strong>{{ option.label | t }}</strong>
+                  <small>{{ option.hint | t }}</small>
+                  @if (option.key === 'training' && wellnessSettings().training) {
+                    <label class="inline-hour">
+                      <span>{{ 'profile.wellnessPush.trainingHour' | t }}</span>
+                      <select class="oh-input" (change)="saveHour($event)">
+                        @for (h of hours; track h) {
+                          <option [value]="h" [selected]="h === wellnessSettings().trainingHour">{{ hourLabel(h) }}</option>
+                        }
+                      </select>
+                    </label>
+                  }
+                </th>
+                <td>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    [attr.aria-label]="('profile.push.push' | t) + ': ' + (option.label | t)"
+                    [checked]="wellnessSettings()[option.key]"
+                    [disabled]="busy() === pushKey(option.key)"
+                    (change)="save(pushKey(option.key), $any($event.target).checked)"
+                  />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+
         <div class="quiet">
           <h3>{{ 'profile.push.quietTitle' | t }}</h3>
           <div class="fields">
@@ -209,6 +264,7 @@ export class ProfileNotificationsComponent implements OnInit {
   private readonly i18n = inject(I18n);
 
   protected readonly options = OPTIONS;
+  protected readonly wellness = WELLNESS;
   protected readonly hours = HOURS;
   // Una sesión guardada antes de esta versión no trae preferencias: por defecto todo activado
   protected readonly settings = computed<UserNotifications>(() => ({
@@ -230,6 +286,19 @@ export class ProfileNotificationsComponent implements OnInit {
     quietStart: 22,
     quietEnd: 7,
     ...this.auth.user()?.push,
+  }));
+  protected readonly wellnessSettings = computed<UserWellnessPush>(() => ({
+    training: true,
+    weigh: true,
+    water: true,
+    meals: true,
+    protein: true,
+    familyMeals: true,
+    weekSummary: true,
+    celebrations: true,
+    groupCelebrations: true,
+    trainingHour: 7,
+    ...this.auth.user()?.wellnessPush,
   }));
   /** El servidor tiene push configurado */
   protected readonly pushOn = computed(() => !!this.push.config()?.enabled);
@@ -266,7 +335,7 @@ export class ProfileNotificationsComponent implements OnInit {
     }
   }
 
-  protected pushKey(key: keyof UserNotifications): PushSetting {
+  protected pushKey(key: keyof UserNotifications | WellnessKey): PushSetting {
     return `push${key[0]!.toUpperCase()}${key.slice(1)}` as PushSetting;
   }
 
@@ -318,6 +387,11 @@ export class ProfileNotificationsComponent implements OnInit {
       const sent = await this.push.test();
       this.message.set({ text: this.i18n.t(sent ? 'profile.push.testSent' : 'profile.push.testNone'), error: !sent });
     });
+  }
+
+  protected saveHour(event: Event): Promise<void> {
+    const value = Number((event.target as HTMLSelectElement).value);
+    return this.run('trainingPushHour', () => this.profile.setSettings({ trainingPushHour: value }), this.i18n.t('profile.notifications.saved'));
   }
 
   protected saveQuiet(key: 'quietStart' | 'quietEnd', event: Event): Promise<void> {
