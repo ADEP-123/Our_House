@@ -1,7 +1,24 @@
 import { env } from '../config/env.js';
 
 /** Tipos de aviso; cada uno tiene su preferencia de push (el de prueba siempre sale) */
-export type PushType = 'newLists' | 'assignments' | 'reminders' | 'secretViews' | 'finance' | 'scheduled' | 'test';
+export type PushType =
+  | 'newLists'
+  | 'assignments'
+  | 'reminders'
+  | 'secretViews'
+  | 'finance'
+  | 'scheduled'
+  | 'test'
+  // Bienestar (solo push)
+  | 'training'
+  | 'weigh'
+  | 'water'
+  | 'meals'
+  | 'protein'
+  | 'familyMeals'
+  | 'weekSummary'
+  | 'celebrations'
+  | 'groupCelebrations';
 
 /** Botón de la notificación: abre una pantalla o hace algo sin abrir la app (una sola vez) */
 export interface PushButton {
@@ -22,6 +39,8 @@ export interface PushMessage {
   tag?: string;
   /** Agrega "Recordarme en 1 hora" */
   snooze?: boolean;
+  /** En horas de silencio no se guarda para después: ya no sirve (agua, comidas, proteína) */
+  dropInQuiet?: boolean;
   buttons?: PushButton[];
 }
 

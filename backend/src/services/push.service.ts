@@ -90,7 +90,7 @@ export const pushService = {
       const t = await pushRepository.target(userId);
       if (!t) return 0;
       if (message.type !== 'test' && inQuiet(localParts(now, t.timezone).hour, t.quiet_start, t.quiet_end)) {
-        await pushRepository.enqueue(userId, message, nextLocalHour(now, t.timezone, t.quiet_end));
+        if (!message.dropInQuiet) await pushRepository.enqueue(userId, message, nextLocalHour(now, t.timezone, t.quiet_end));
         return 0;
       }
       return await deliver(userId, message, t.locale, now);
@@ -115,6 +115,11 @@ export const pushService = {
     const handler = a && handlers[a.action];
     if (!a || !handler) throw notFound('PUSH_ACTION_INVALID');
     await handler(a.user_id, a.data as never, now);
+  },
+
+  /** Bienestar agrega los suyos ("+ Vaso", "Anotar 1 porción") sin que push dependa de esos servicios */
+  registerAction(action: string, handler: (userId: string, data: never, now: Date) => Promise<void>): void {
+    handlers[action] = handler;
   },
 
   devices: (userId: string) => pushRepository.subscriptions(userId),
