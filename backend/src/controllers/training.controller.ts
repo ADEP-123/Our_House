@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express';
 import { currentUserId } from '../middlewares/auth.js';
+import { runInBackground } from '../lib/background.js';
+import { wellnessPushService } from '../services/wellness-push.service.js';
 import { trainingSessionsService } from '../services/training-sessions.service.js';
 import { trainingService } from '../services/training.service.js';
 
@@ -72,7 +74,10 @@ export const trainingController = {
   },
 
   async saveSession(req: Request, res: Response): Promise<void> {
-    res.json({ session: await trainingSessionsService.save(currentUserId(req), sessionId(req), req.body) });
+    const userId = currentUserId(req);
+    const session = await trainingSessionsService.save(userId, sessionId(req), req.body);
+    if (session.records.length) runInBackground('push récord', () => wellnessPushService.session(userId, session));
+    res.json({ session });
   },
 
   async removeSession(req: Request, res: Response): Promise<void> {
