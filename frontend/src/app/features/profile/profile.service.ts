@@ -4,6 +4,9 @@ import { firstValueFrom } from 'rxjs';
 import { AuthService, User, UserNotifications } from '../../core/auth/auth.service';
 import { Locale } from '../../core/i18n/i18n.service';
 
+/** Preferencia de push de cada tipo: pushNewLists, pushAssignments… */
+export type PushSetting = `push${Capitalize<keyof UserNotifications>}`;
+
 export interface ProfileChanges {
   firstName?: string;
   lastName?: string;
@@ -28,14 +31,16 @@ export class ProfileService {
     return this.apply(firstValueFrom(this.http.patch<{ user: User }>('/api/me', changes)));
   }
 
-  /** Preferencias de notificaciones: se guardan al cambiar cada interruptor */
+  /** Preferencias de notificaciones (correo y push): se guardan al cambiar cada interruptor */
   setSettings(
     changes: Partial<UserNotifications> & {
       reminderHour?: number;
       reminderStartDays?: number;
       reminderEveryDays?: number;
       calendarPromptDismissed?: boolean;
-    },
+      quietStart?: number;
+      quietEnd?: number;
+    } & Partial<Record<PushSetting, boolean>>,
   ) {
     return this.apply(firstValueFrom(this.http.patch<{ user: User }>('/api/me/settings', changes)));
   }

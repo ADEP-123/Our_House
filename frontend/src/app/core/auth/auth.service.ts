@@ -19,6 +19,7 @@ export interface User {
   locale: Locale;
   timezone: string;
   notifications: UserNotifications;
+  push?: UserPush;
   /** Recordatorios de tareas con fecha: valores por defecto */
   reminders: ReminderDefaults;
   /** Ya no mostrar el aviso de conectar Google Calendar */
@@ -34,6 +35,12 @@ export interface UserNotifications {
   secretViews: boolean;
   finance: boolean;
   scheduled: boolean;
+}
+
+/** Los mismos avisos por push y las horas de silencio */
+export interface UserPush extends UserNotifications {
+  quietStart: number;
+  quietEnd: number;
 }
 
 export interface ReminderDefaults {
