@@ -19,7 +19,7 @@ export class OfflineDb {
   // Se pide al usarla: PracticeMode depende de AuthService, que depende de este servicio
   private readonly injector = inject(Injector);
 
-  /** Durante la práctica de un tutorial no se lee ni se guarda nada en el dispositivo */
+  /** Durante la práctica de un tutorial no se lee, guarda ni borra nada en el dispositivo */
   private practicing(): boolean {
     return this.injector.get(PracticeMode).active();
   }
@@ -40,6 +40,7 @@ export class OfflineDb {
   }
 
   async delete(key: string): Promise<void> {
+    if (this.practicing()) return;
     if (!this.store) this.memory.delete(key);
     else await del(key, this.store).catch(() => undefined);
   }
