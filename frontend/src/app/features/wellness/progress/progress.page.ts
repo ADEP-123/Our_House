@@ -24,6 +24,7 @@ import { WellnessNavComponent } from '../wellness-nav.component';
 import type { Units } from '../wellness.models';
 import { CurveChartComponent, CurveChartPoint } from './curve-chart.component';
 import {
+  achievementText,
   calendarWeeks,
   direction,
   kcalStatus,
@@ -32,7 +33,10 @@ import {
   weeksElapsed,
 } from './progress-logic';
 import { YearCalendarComponent } from './year-calendar.component';
+import { ProgressGroupComponent } from './progress-group.component';
+import { buildSheets, toCsv } from './progress-export';
 import {
+  Achievement,
   CurvePoint,
   PROGRESS_RANGES,
   ProgressRange,
@@ -59,6 +63,7 @@ type Metric = 'weightKg' | 'e1rm' | 'reps';
     VolumePanelComponent,
     CurveChartComponent,
     YearCalendarComponent,
+    ProgressGroupComponent,
   ],
   templateUrl: './progress.page.html',
   styleUrl: './progress.page.scss',
@@ -144,6 +149,78 @@ export class ProgressPage implements OnInit {
     const v = this.view();
     return v ? calendarWeeks(v.calendar.from, v.today, v.calendar.trained, v.calendar.logged) : [];
   });
+
+  // ---------- Celebración ----------
+
+  private readonly dismissed = signal(false);
+  protected readonly celebrate = computed(() =>
+    this.dismissed() ? null : (this.view()?.celebrate ?? null),
+  );
+
+  protected achievement(a: Achievement) {
+    return achievementText(a, (k, p) => this.i18n.t(k as TranslationKey, p), this.i18n.locale());
+  }
+
+  /** Cerrar la tarjeta marca como vistos todos los logros */
+  protected async dismiss(): Promise<void> {
+    this.dismissed.set(true);
+    await this.service.seen().catch(() => undefined);
+  }
+
+  // ---------- Exportar ----------
+
+  protected readonly exporting = signal(false);
+  protected readonly exportError = signal<string | null>(null);
+
+  /** Excel con todas las hojas, o un .zip con un CSV por hoja; del período elegido */
+  protected async download(format: 'xlsx' | 'csv'): Promise<void> {
+    this.exporting.set(true);
+    this.exportError.set(null);
+    try {
+      const locale = this.i18n.locale();
+      const sheets = buildSheets(
+        await this.service.exportData(this.range()),
+        this.view(),
+        locale,
+        (source, id) => this.exerciseName(`${source}:${id}`),
+      );
+      const name = `${this.i18n.t('wellness.export.file')}-${this.view()?.to ?? ''}`;
+      if (format === 'csv') {
+        const { zipSync, strToU8 } = await import('fflate');
+        const files = Object.fromEntries(
+          sheets.map((s) => [`${s.name}.csv`, strToU8(toCsv(s, locale))]),
+        );
+        save(new Blob([zipSync(files)], { type: 'application/zip' }), `${name}.zip`);
+        return;
+      }
+      const { default: writeXlsxFile } = await import('write-excel-file/browser');
+      const data = sheets.map((s) =>
+        s.rows.map((row, i) =>
+          row.map((v, c) =>
+            i === 0
+              ? { value: v, fontWeight: 'bold' as const }
+              : s.dates.includes(c) && typeof v === 'string'
+                ? { value: new Date(`${v}T00:00:00Z`), type: Date, format: 'yyyy-mm-dd' }
+                : v === null
+                  ? null
+                  : { value: v },
+          ),
+        ),
+      );
+      const blob = await writeXlsxFile(
+        data.map((d, i) => ({
+          sheet: sheets[i]!.name,
+          data: d as never,
+          columns: sheets[i]!.rows[0]!.map((_, c) => ({ width: c === 0 ? 12 : 16 })),
+        })),
+      ).toBlob();
+      save(blob, `${name}.xlsx`);
+    } catch (err) {
+      this.exportError.set(this.i18n.error(toApiError(err).code));
+    } finally {
+      this.exporting.set(false);
+    }
+  }
 
   async ngOnInit(): Promise<void> {
     void this.index.load();
@@ -291,4 +368,15 @@ export class ProgressPage implements OnInit {
       month: 'short',
     });
   }
+}
+
+function save(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

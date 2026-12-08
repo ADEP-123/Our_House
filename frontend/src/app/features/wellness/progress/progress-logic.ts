@@ -61,3 +61,36 @@ export function calendarWeeks(
   }
   return weeks;
 }
+
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+const ICONS: Record<string, string> = {
+  record: '🏆',
+  streak: '🔥',
+  goal: '🎯',
+  first_training: '💪',
+  logging: '📒',
+  challenge: '🏅',
+};
+
+/** Ícono y texto de un logro (con apodo si es de otra persona) */
+export function achievementText(
+  a: {
+    kind: string;
+    data: { weeks?: number; days?: number; exercise?: { es: string; en: string }; title?: string };
+    person?: { nickname: string };
+  },
+  t: Translate,
+  locale: string,
+): { icon: string; text: string } {
+  const exercise = a.data.exercise?.[locale === 'en' ? 'en' : 'es'] ?? '';
+  const text = t(`wellness.achievements.kinds.${a.kind}`, {
+    n: a.data.weeks ?? a.data.days ?? 0,
+    exercise,
+    title: a.data.title ?? '',
+  });
+  return {
+    icon: ICONS[a.kind] ?? '⭐',
+    text: a.person ? t('wellness.achievements.of', { who: a.person.nickname, text }) : text,
+  };
+}

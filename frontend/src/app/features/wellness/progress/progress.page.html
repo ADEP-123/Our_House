@@ -39,6 +39,31 @@
       }
     </p>
 
+    <!-- ======== Celebración ======== -->
+    @if (celebrate(); as c) {
+      <section class="oh-panel celebrate" role="status" aria-live="polite">
+        <span class="c-icon" aria-hidden="true">{{ achievement(c.latest).icon }}</span>
+        <div>
+          <strong>{{ achievement(c.latest).text }}</strong>
+          <a routerLink="/bienestar/progreso/logros">
+            {{
+              c.more
+                ? ('wellness.achievements.andMore' | t: { n: c.more })
+                : ('wellness.achievements.see' | t)
+            }}
+          </a>
+        </div>
+        <button
+          type="button"
+          class="oh-btn oh-btn--text close"
+          [attr.aria-label]="'wellness.achievements.dismiss' | t"
+          (click)="dismiss()"
+        >
+          ✕
+        </button>
+      </section>
+    }
+
     <!-- ======== Esta semana ======== -->
     <section class="oh-panel week" aria-labelledby="week-title">
       <h2 id="week-title">{{ 'wellness.dash.week.title' | t }}</h2>
@@ -363,10 +388,42 @@
       </dl>
     </section>
 
+    <!-- ======== Tu grupo y retos ======== -->
+    @if (!v.offline) {
+      <oh-progress-group [range]="range()" [units]="units()" />
+    }
+
     <!-- ======== El año ======== -->
     <section class="oh-panel" aria-labelledby="year-title">
       <h2 id="year-title">{{ 'wellness.dash.year' | t }}</h2>
       <oh-year-calendar [weeks]="calendar()" />
+    </section>
+
+    <!-- ======== Exportar ======== -->
+    <section class="oh-panel" aria-labelledby="export-title">
+      <h2 id="export-title">{{ 'wellness.export.title' | t }}</h2>
+      <p class="oh-muted">{{ 'wellness.export.hint' | t: { period: rangeLabel(range()) } }}</p>
+      <div class="export">
+        <button
+          type="button"
+          class="oh-btn oh-btn--tonal"
+          [disabled]="exporting() || v.offline"
+          (click)="download('xlsx')"
+        >
+          {{ 'wellness.export.excel' | t }}
+        </button>
+        <button
+          type="button"
+          class="oh-btn oh-btn--tonal"
+          [disabled]="exporting() || v.offline"
+          (click)="download('csv')"
+        >
+          {{ 'wellness.export.csv' | t }}
+        </button>
+      </div>
+      @if (exportError(); as e) {
+        <p class="oh-alert is-error" role="alert">{{ e }}</p>
+      }
     </section>
   } @else if (!error()) {
     <p class="oh-muted" role="status">{{ 'common.loading' | t }}</p>

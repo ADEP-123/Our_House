@@ -78,8 +78,138 @@ export interface ProgressView {
     waterDaysMet: number;
   };
   calendar: { from: string; trained: { date: string; sessionId: string }[]; logged: string[] };
+  /** Logro más reciente sin ver y cuántos más hay */
+  celebrate: { latest: Achievement; more: number } | null;
   /** Copia guardada en el dispositivo (sin conexión) */
   offline?: boolean;
+}
+
+export type AchievementKind =
+  'record' | 'streak' | 'goal' | 'first_training' | 'logging' | 'challenge';
+
+export interface Achievement {
+  key: string;
+  kind: AchievementKind;
+  date: string;
+  /** { weeks } en rachas, { days } anotando, { exercise: {es, en}, recordKind, sessionId } en récords, { title } en retos */
+  data: {
+    weeks?: number;
+    days?: number;
+    exercise?: { es: string; en: string };
+    recordKind?: string;
+    sessionId?: string;
+    title?: string;
+  };
+  seen?: boolean;
+  person?: { id: string; nickname: string };
+}
+
+export interface GroupRow {
+  person: { id: string; nickname: string; avatarUrl: string | null; avatarPreset: string | null };
+  level: 'progress' | 'numbers';
+  streak: number;
+  compliance: number | null;
+  trainedDays: number;
+  loggedDays: number;
+  direction: 'down' | 'up' | 'steady';
+  weightChange: number | null;
+}
+
+export const CHALLENGE_METRICS = [
+  'training_days',
+  'cardio_minutes',
+  'logged_days',
+  'water_days',
+  'strength_sets',
+] as const;
+export type ChallengeMetric = (typeof CHALLENGE_METRICS)[number];
+
+export interface ChallengeInput {
+  title: string;
+  metric: ChallengeMetric;
+  target: number;
+  startsOn: string;
+  endsOn: string;
+}
+
+export interface Challenge extends ChallengeInput {
+  id: string;
+  status: 'upcoming' | 'active' | 'ended';
+  total: number;
+  done: boolean;
+  joined: boolean;
+  people: {
+    id: string;
+    nickname: string;
+    avatarUrl: string | null;
+    avatarPreset: string | null;
+    joined: boolean;
+    amount: number;
+  }[];
+}
+
+export interface ChallengeList {
+  today: string;
+  canManage: boolean;
+  challenges: Challenge[];
+}
+
+export interface ExportData {
+  from: string;
+  to: string;
+  units: Units | null;
+  measurements: {
+    date: string;
+    weightKg: number | null;
+    trendKg: number | null;
+    bodyFatPct: number | null;
+    estimatedFatPct: number | null;
+    waistCm: number | null;
+    neckCm: number | null;
+    hipCm: number | null;
+    armCm: number | null;
+    thighCm: number | null;
+    note: string | null;
+  }[];
+  sessions: {
+    date: string;
+    routine: string | null;
+    status: 'done' | 'partial';
+    minutes: number | null;
+    kcal: number | null;
+    loggedLater: boolean;
+  }[];
+  sets: {
+    date: string;
+    routine: string | null;
+    source: ExerciseSource;
+    exerciseId: string;
+    kind: 'strength' | 'cardio';
+    n: number;
+    done: boolean;
+    weightKg: number | null;
+    reps: number | null;
+    effort: number | null;
+    minutes: number | null;
+    distanceKm: number | null;
+  }[];
+  meals: ({
+    date: string;
+    meal: string;
+    name: string;
+    amount: number | null;
+    unit: string | null;
+    label: string | null;
+  } & Nutrients)[];
+  days: {
+    date: string;
+    waterMl: number;
+    closed: boolean;
+    kcal: number | null;
+    protein: number | null;
+    carbs: number | null;
+    fat: number | null;
+  }[];
 }
 
 export interface CurvePoint {
@@ -109,6 +239,50 @@ export class ProgressService {
       if (cached) return { ...cached, offline: true };
       throw err;
     }
+  }
+
+  group(range: ProgressRange): Promise<{ people: GroupRow[] }> {
+    return firstValueFrom(
+      this.http.get<{ people: GroupRow[] }>('/api/fitness/progress/group', { params: { range } }),
+    );
+  }
+
+  exportData(range: ProgressRange): Promise<ExportData> {
+    return firstValueFrom(
+      this.http.get<ExportData>('/api/fitness/progress/export', { params: { range } }),
+    );
+  }
+
+  achievements(): Promise<{ mine: Achievement[]; group: Achievement[] }> {
+    return firstValueFrom(
+      this.http.get<{ mine: Achievement[]; group: Achievement[] }>('/api/fitness/achievements'),
+    );
+  }
+
+  seen(): Promise<void> {
+    return firstValueFrom(this.http.post<void>('/api/fitness/achievements/seen', {}));
+  }
+
+  challenges(familyId: string): Promise<ChallengeList> {
+    return firstValueFrom(this.http.get<ChallengeList>(`/api/families/${familyId}/challenges`));
+  }
+
+  saveChallenge(familyId: string, id: string, input: ChallengeInput): Promise<ChallengeList> {
+    return firstValueFrom(
+      this.http.put<ChallengeList>(`/api/families/${familyId}/challenges/${id}`, input),
+    );
+  }
+
+  removeChallenge(familyId: string, id: string): Promise<ChallengeList> {
+    return firstValueFrom(
+      this.http.delete<ChallengeList>(`/api/families/${familyId}/challenges/${id}`),
+    );
+  }
+
+  join(familyId: string, id: string, joined: boolean): Promise<ChallengeList> {
+    return firstValueFrom(
+      this.http.put<ChallengeList>(`/api/families/${familyId}/challenges/${id}/joined`, { joined }),
+    );
   }
 
   async curve(key: string, range: ProgressRange): Promise<CurvePoint[]> {

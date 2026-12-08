@@ -1,4 +1,5 @@
 import {
+  achievementText,
   calendarWeeks,
   direction,
   kcalStatus,
@@ -54,5 +55,31 @@ describe('dashboard de progreso', () => {
       future: false,
     });
     expect(weeks[1]![3]!.future).toBe(true);
+  });
+});
+
+describe('logros', () => {
+  const t = (key: string, p: Record<string, string | number> = {}) =>
+    `${key}|${Object.entries(p)
+      .map(([k, v]) => `${k}=${v}`)
+      .join(',')}`;
+  it('texto con ícono y, si es de otra persona, con su apodo', () => {
+    expect(achievementText({ kind: 'streak', data: { weeks: 8 } }, t, 'es')).toEqual({
+      icon: '🔥',
+      text: 'wellness.achievements.kinds.streak|n=8,exercise=,title=',
+    });
+    const r = achievementText(
+      {
+        kind: 'record',
+        data: { exercise: { es: 'Sentadilla', en: 'Squat' } },
+        person: { nickname: 'Beto' },
+      },
+      t,
+      'en',
+    );
+    expect(r.icon).toBe('🏆');
+    expect(r.text).toBe(
+      'wellness.achievements.of|who=Beto,text=wellness.achievements.kinds.record|n=0,exercise=Squat,title=',
+    );
   });
 });

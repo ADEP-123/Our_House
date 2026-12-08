@@ -1,0 +1,248 @@
+<section class="oh-panel" aria-labelledby="group-title">
+  <div class="section-head">
+    <h2 id="group-title">{{ 'wellness.group.title' | t }}</h2>
+    <a class="oh-btn oh-btn--text" routerLink="/bienestar/progreso/logros">{{
+      'wellness.group.achievements' | t
+    }}</a>
+  </div>
+
+  @if (error(); as e) {
+    <p class="oh-alert is-error" role="alert">{{ e }}</p>
+  }
+
+  @if (people(); as rows) {
+    @if (rows.length) {
+      <div class="table-wrap">
+        <table>
+          <caption class="oh-sr-only">
+            {{
+              'wellness.group.caption' | t
+            }}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'wellness.group.person' | t }}</th>
+              <th scope="col">{{ 'wellness.group.streak' | t }}</th>
+              <th scope="col">{{ 'wellness.group.compliance' | t }}</th>
+              <th scope="col">{{ 'wellness.group.trained' | t }}</th>
+              <th scope="col">{{ 'wellness.group.logged' | t }}</th>
+              <th scope="col">{{ 'wellness.group.weight' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of rows; track r.person.id) {
+              <tr>
+                <th scope="row">
+                  <span class="who">
+                    <oh-avatar
+                      [name]="r.person.nickname"
+                      [url]="r.person.avatarUrl"
+                      [presetId]="r.person.avatarPreset"
+                      [size]="28"
+                    />
+                    {{ r.person.nickname }}
+                  </span>
+                </th>
+                <td>{{ 'wellness.dash.weeksN' | t: { n: r.streak } }}</td>
+                <td>{{ r.compliance !== null ? r.compliance + ' %' : '—' }}</td>
+                <td>{{ r.trainedDays }}</td>
+                <td>{{ r.loggedDays }}</td>
+                <td>{{ weight(r) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="oh-muted">{{ 'wellness.group.empty' | t }}</p>
+    }
+  }
+
+  @if (family(); as f) {
+    <div class="section-head challenges-head">
+      <h3>{{ 'wellness.challenges.title' | t }}</h3>
+      @if ((families.families()?.length ?? 0) > 1) {
+        <label>
+          <span class="oh-sr-only">{{ 'home.switchGroup' | t }}</span>
+          <select
+            class="oh-input"
+            [value]="f.id"
+            (change)="families.setActive($any($event.target).value)"
+          >
+            @for (fam of families.families(); track fam.id) {
+              <option [value]="fam.id" [selected]="fam.id === f.id">{{ fam.name }}</option>
+            }
+          </select>
+        </label>
+      }
+      @if (list()?.canManage) {
+        <button type="button" class="oh-btn oh-btn--tonal" (click)="open(null)">
+          {{ 'wellness.challenges.new' | t }}
+        </button>
+      }
+    </div>
+
+    @if (list(); as l) {
+      <ul class="challenges">
+        @for (c of l.challenges; track c.id) {
+          <li class="challenge" [class.done]="c.done" [class.ended]="c.status === 'ended'">
+            <div class="c-head">
+              <strong>{{ c.title }}</strong>
+              <span class="badge">{{ status(c) }}</span>
+            </div>
+            <p class="oh-muted c-meta">{{ metricLabel(c.metric) }} · {{ dates(c) }}</p>
+            <div class="c-bar">
+              <span
+                class="meter"
+                role="progressbar"
+                [attr.aria-valuenow]="c.total"
+                aria-valuemin="0"
+                [attr.aria-valuemax]="c.target"
+                [attr.aria-label]="c.title"
+              >
+                <i [style.width.%]="pct(c)"></i>
+              </span>
+              <small>{{
+                'wellness.challenges.ofTarget'
+                  | t: { done: amount(c.metric, c.total), target: num(c.target) }
+              }}</small>
+            </div>
+            <ul class="people">
+              @for (p of c.people; track p.id) {
+                <li [class.out]="!p.joined">
+                  <oh-avatar
+                    [name]="p.nickname"
+                    [url]="p.avatarUrl"
+                    [presetId]="p.avatarPreset"
+                    [size]="24"
+                  />
+                  <span>{{ p.nickname }}</span>
+                  <small>{{ p.joined ? num(p.amount) : ('wellness.challenges.out' | t) }}</small>
+                </li>
+              }
+            </ul>
+            <div class="c-actions">
+              @if (c.status !== 'ended') {
+                <button
+                  type="button"
+                  class="oh-btn oh-btn--text"
+                  [disabled]="busy()"
+                  (click)="join(c, !c.joined)"
+                >
+                  {{ (c.joined ? 'wellness.challenges.leave' : 'wellness.challenges.join') | t }}
+                </button>
+              }
+              @if (l.canManage) {
+                @if (c.status !== 'ended') {
+                  <button type="button" class="oh-btn oh-btn--text" (click)="open(c)">
+                    {{ 'wellness.challenges.edit' | t }}
+                  </button>
+                }
+                <button type="button" class="oh-btn oh-btn--text danger" (click)="remove(c)">
+                  {{ 'wellness.challenges.delete' | t }}
+                </button>
+              }
+            </div>
+          </li>
+        } @empty {
+          <li class="oh-muted none">
+            {{
+              (l.canManage ? 'wellness.challenges.emptyLeader' : 'wellness.challenges.empty') | t
+            }}
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>
+
+<dialog
+  #challengeDialog
+  class="dish-dialog challenge-dialog"
+  aria-labelledby="challenge-dialog-title"
+>
+  <form (submit)="$event.preventDefault(); save()" novalidate>
+    <h2 id="challenge-dialog-title">
+      {{ (editing() ? 'wellness.challenges.editTitle' : 'wellness.challenges.newTitle') | t }}
+    </h2>
+    <label class="oh-field">
+      <span>{{ 'wellness.challenges.name' | t }}</span>
+      <input
+        class="oh-input"
+        maxlength="60"
+        autocomplete="off"
+        [placeholder]="'wellness.challenges.namePlaceholder' | t"
+        [value]="form().title"
+        (input)="set({ title: $any($event.target).value })"
+      />
+    </label>
+    <div class="row">
+      <label class="oh-field">
+        <span>{{ 'wellness.challenges.metric' | t }}</span>
+        <select
+          class="oh-input"
+          [value]="form().metric"
+          (change)="set({ metric: $any($event.target).value })"
+        >
+          @for (m of metrics; track m) {
+            <option [value]="m" [selected]="m === form().metric">{{ metricLabel(m) }}</option>
+          }
+        </select>
+      </label>
+      <label class="oh-field">
+        <span>{{ 'wellness.challenges.target' | t }}</span>
+        <input
+          class="oh-input"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          [value]="form().target"
+          (input)="set({ target: +$any($event.target).value || 0 })"
+        />
+      </label>
+    </div>
+    <div class="shortcuts" role="group" [attr.aria-label]="'wellness.challenges.dates' | t">
+      <button type="button" class="chip" (click)="shortcut('week')">
+        {{ 'wellness.challenges.thisWeek' | t }}
+      </button>
+      <button type="button" class="chip" (click)="shortcut('month')">
+        {{ 'wellness.challenges.thisMonth' | t }}
+      </button>
+      <button type="button" class="chip" (click)="shortcut('four')">
+        {{ 'wellness.challenges.nextFour' | t }}
+      </button>
+    </div>
+    <div class="row">
+      <label class="oh-field">
+        <span>{{ 'wellness.challenges.starts' | t }}</span>
+        <input
+          class="oh-input"
+          type="date"
+          [value]="form().startsOn"
+          (change)="set({ startsOn: $any($event.target).value || form().startsOn })"
+        />
+      </label>
+      <label class="oh-field">
+        <span>{{ 'wellness.challenges.ends' | t }}</span>
+        <input
+          class="oh-input"
+          type="date"
+          [value]="form().endsOn"
+          (change)="set({ endsOn: $any($event.target).value || form().endsOn })"
+        />
+      </label>
+    </div>
+    <p class="oh-hint">{{ 'wellness.challenges.hint' | t }}</p>
+    @if (formError(); as e) {
+      <p class="oh-alert is-error" role="alert">{{ e }}</p>
+    }
+    <div class="actions">
+      <button type="button" class="oh-btn oh-btn--text" (click)="close()">
+        {{ 'wellness.measure.cancel' | t }}
+      </button>
+      <button type="submit" class="oh-btn oh-btn--filled" [disabled]="busy() || !canSave()">
+        {{ 'wellness.challenges.save' | t }}
+      </button>
+    </div>
+  </form>
+</dialog>

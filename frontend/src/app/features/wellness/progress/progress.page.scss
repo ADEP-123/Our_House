@@ -289,3 +289,30 @@ dt {
     }
   }
 }
+
+/* ---------- Celebración y exportar ---------- */
+.celebrate {
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  background: color-mix(in srgb, var(--oh-secondary) 16%, var(--oh-surface));
+
+  div {
+    display: grid;
+    gap: 2px;
+  }
+
+  a {
+    color: var(--oh-primary);
+    font-weight: 600;
+  }
+}
+
+.c-icon {
+  font-size: 2rem;
+}
+
+.export {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
