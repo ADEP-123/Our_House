@@ -1,5 +1,6 @@
-import { Injectable } from '@angular/core';
+import { Injectable, Injector, inject } from '@angular/core';
 import { clear, createStore, del, get, set, type UseStore } from 'idb-keyval';
+import { PracticeMode } from '../../features/tutorial/practice-mode.service';
 
 /**
  * Almacenamiento en el dispositivo (IndexedDB) para usar la app sin conexión.
@@ -15,13 +16,22 @@ export class OfflineDb {
     }
   })();
   private readonly memory = new Map<string, unknown>();
+  // Se pide al usarla: PracticeMode depende de AuthService, que depende de este servicio
+  private readonly injector = inject(Injector);
+
+  /** Durante la práctica de un tutorial no se lee ni se guarda nada en el dispositivo */
+  private practicing(): boolean {
+    return this.injector.get(PracticeMode).active();
+  }
 
   async get<T>(key: string): Promise<T | undefined> {
+    if (this.practicing()) return undefined;
     if (!this.store) return this.memory.get(key) as T | undefined;
     return get<T>(key, this.store).catch(() => undefined);
   }
 
   async set(key: string, value: unknown): Promise<void> {
+    if (this.practicing()) return;
     if (!this.store) {
       this.memory.set(key, structuredClone(value));
       return;

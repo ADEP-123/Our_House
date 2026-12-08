@@ -93,6 +93,7 @@ export class PracticeMode {
           reminderStartDays,
           reminderEveryDays,
           calendarPromptDismissed,
+          hideNumbers,
           ...notifications
         } = body;
         return {
@@ -108,6 +109,7 @@ export class PracticeMode {
           },
           calendarPromptDismissed:
             (calendarPromptDismissed as boolean | undefined) ?? user.calendarPromptDismissed,
+          hideNumbers: (hideNumbers as boolean | undefined) ?? user.hideNumbers,
         };
       }
       case 'PUT /api/me/theme':
