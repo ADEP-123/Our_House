@@ -251,5 +251,22 @@ describe('avisos push de Bienestar', () => {
     expect(send).not.toHaveBeenCalled();
     await run(sunday, 18);
     expect(pushed()).toEqual([expect.objectContaining({ title: 'Tu semana', body: '1 entrenamientos · 1800 kcal de promedio por día' })]);
+
+    // Modo sin números: días anotados en lugar de calorías, y la proteína sin cifras
+    await ana.agent.patch('/api/me/settings').send({ hideNumbers: true }).expect(200);
+    const { db } = await import('../src/config/database.js');
+    await db().query('DELETE FROM wellness_push_log');
+    send.mockClear();
+    await run(sunday, 18);
+    expect(pushed()[0].body).toBe('1 entrenamientos · comidas anotadas 1 días');
+    await ana.agent.patch('/api/me/settings').send({ pushProtein: true, pushWeekSummary: false }).expect(200);
+    send.mockClear();
+    await run(today(), 17);
+    expect(pushed()).toEqual([
+      expect.objectContaining({
+        title: 'Te falta proteína hoy',
+        body: 'Vas por debajo de la mitad. Una porción en la cena te acerca a la meta.',
+      }),
+    ]);
   });
 });
