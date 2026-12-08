@@ -11,7 +11,26 @@ import type {
   ProgressView,
   RecordHit,
 } from '../progress/progress.service';
-import { bestOf, setRecord, type Best } from '../training/training-calc';
+import { MUSCLES } from '../exercises/muscles';
+import { setsCount, volumeKg } from '../training/session-logic';
+import type {
+  LastTime,
+  SessionExercise,
+  SessionRecord,
+  SessionSummary,
+  TrainingSession,
+} from '../training/sessions.service';
+import {
+  bestOf,
+  defaultMinimum,
+  sessionKcal,
+  setRecord,
+  type Best,
+  type PlanItem,
+  type PlanRoutine,
+  type Weekday,
+} from '../training/training-calc';
+import type { TrainingPlan } from '../training/training.service';
 import type {
   FitnessMe,
   FitnessProfile,
@@ -34,26 +53,6 @@ export interface WellnessPracticeUser {
   hour: number;
 }
 
-interface PSet {
-  done: boolean;
-  weightKg: number | null;
-  reps: number | null;
-  minutes?: number | null;
-}
-
-interface PSession {
-  id: string;
-  date: string;
-  routineName: string | null;
-  exercises: {
-    id: string;
-    source: 'drawn';
-    exerciseId: string;
-    kind: 'strength' | 'cardio';
-    sets: PSet[];
-  }[];
-}
-
 interface PDay extends Nutrients {
   date: string;
   waterMl: number;
@@ -74,6 +73,12 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 const monday = (iso: string) =>
   shiftIso(iso, -((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7));
 const between = (d: string, from: string, to: string) => d >= from && d <= to;
+/** Parámetro de la llamada (en params o escrito en la dirección) */
+const param = (req: HttpRequest<unknown>, name: string) =>
+  req.params.get(name) ?? new URL(req.urlWithParams, 'http://x').searchParams.get(name);
+/** Orden de las sesiones: fecha y hora de inicio */
+const byTime = (a: TrainingSession, b: TrainingSession) =>
+  a.date.localeCompare(b.date) || (a.startedAt ?? '').localeCompare(b.startedAt ?? '');
 
 /** Días del plan de práctica: lunes, miércoles y viernes */
 const PLAN_DAYS = [1, 3, 5];
@@ -87,7 +92,11 @@ const WATER_GOAL = 2400;
 export class WellnessPractice implements PracticeHandler {
   private profile: FitnessProfile;
   private measurements: Measurement[] = [];
-  private sessions: PSession[] = [];
+  private sessions: TrainingSession[] = [];
+  private plan!: TrainingPlan;
+  private notes: Record<string, string> = {};
+  /** La última sesión guardada en la práctica (el tutorial abre su ficha) */
+  lastSaved: string | null = null;
   private days: PDay[] = [];
   private achievements: Achievement[];
   private joined = true;
@@ -180,11 +189,57 @@ export class WellnessPractice implements PracticeHandler {
         /^\/api\/families\/[^/]+\/challenges\/[^/]+\/joined$/,
         (_, req) => this.join((req.body as { joined: boolean }).joined),
       ],
+      // Entrenamiento: el plan, las sesiones, la semana, la última vez y las notas
+      [
+        'GET',
+        /^\/api\/training\/plans$/,
+        () => ok({ today: t, plans: [this.plan], minimums: this.minimums() }),
+      ],
+      ['GET', /^\/api\/training\/plans\/([^/]+)$/, (m) => this.getPlan(m[1]!)],
+      [
+        'PUT',
+        /^\/api\/training\/plans\/([^/]+)$/,
+        (m, req) => this.savePlan(m[1]!, req.body as Partial<TrainingPlan>),
+      ],
+      ['GET', /^\/api\/training\/minimums$/, () => ok({ minimums: this.minimums() })],
+      ['GET', /^\/api\/training\/shared$/, () => ok({ plans: [] })],
+      [
+        'GET',
+        /^\/api\/training\/settings$/,
+        () =>
+          ok({ calendar: false, reminderHour: 7, google: { available: false, connected: false } }),
+      ],
+      ['GET', /^\/api\/training\/sessions$/, () => ok(this.sessionList())],
+      ['GET', /^\/api\/training\/sessions\/([^/]+)$/, (m) => this.getSession(m[1]!)],
+      [
+        'PUT',
+        /^\/api\/training\/sessions\/([^/]+)$/,
+        (m, req) => this.saveSession(m[1]!, req.body as Omit<TrainingSession, 'id'>),
+      ],
+      ['DELETE', /^\/api\/training\/sessions\/([^/]+)$/, (m) => this.removeSession(m[1]!)],
+      [
+        'GET',
+        /^\/api\/training\/last$/,
+        (_, req) =>
+          ok({
+            last: this.last((param(req, 'exercises') ?? '').split(','), param(req, 'except')),
+          }),
+      ],
+      ['GET', /^\/api\/training\/week$/, () => ok(this.week())],
+      ['GET', /^\/api\/training\/notes$/, () => ok({ notes: this.notes })],
+      [
+        'PUT',
+        /^\/api\/training\/notes$/,
+        (_, req) => this.setNote(req.body as { source: string; exerciseId: string; note: string }),
+      ],
     ];
   }
 
   owns(url: string): boolean {
-    return /^\/api\/fitness\//.test(url) || /^\/api\/families\/[^/]+\/challenges(\/|$)/.test(url);
+    return (
+      /^\/api\/(fitness|training)\//.test(url) ||
+      /^\/api\/families\/[^/]+\/challenges(\/|$)/.test(url)
+    );
   }
 
   handle(req: HttpRequest<unknown>): PracticeResponse | null {
@@ -211,8 +266,7 @@ export class WellnessPractice implements PracticeHandler {
   }
 
   private range(req: HttpRequest<unknown>): ProgressRange {
-    const r =
-      req.params.get('range') ?? new URL(req.urlWithParams, 'http://x').searchParams.get('range');
+    const r = param(req, 'range');
     return r && r in RANGES ? (r as ProgressRange) : '3m';
   }
 
@@ -323,52 +377,123 @@ export class WellnessPractice implements PracticeHandler {
 
   // ---------- Entrenamiento y comidas de ejemplo ----------
 
-  /** Cuatro semanas de lunes, miércoles y viernes (falta un viernes) y lo que va de esta */
+  /**
+   * El programa "Primera vez" en casa (A lunes y viernes, B miércoles) y cuatro semanas siguiéndolo (falta un
+   * viernes) más lo que va de esta. El primer ejercicio de cada rutina ya tiene el peso subido en el plan: al
+   * marcar su primera serie sale un récord.
+   */
   private seedTraining(): void {
     const t = this.user.today;
+    const es = this.user.locale === 'es';
+    // [ejercicio, series, peso inicial (null = peso corporal)]
+    const A: [string, number, number | null][] = [
+      ['goblet_squat', 3, 12],
+      ['push_up', 3, null],
+      ['dumbbell_row', 3, 10],
+      ['dumbbell_shoulder_press', 2, 6],
+      ['crunch', 2, null],
+    ];
+    const B: [string, number, number | null][] = [
+      ['romanian_deadlift', 3, 14],
+      ['glute_bridge', 2, null],
+      ['band_row', 3, null],
+      ['dumbbell_bench_press', 3, 8],
+      ['dumbbell_curl', 2, 5],
+      ['overhead_triceps_extension', 2, 5],
+      ['calf_raise', 2, null],
+      ['leg_raise', 2, null],
+    ];
+    const routines: PlanRoutine[] = [
+      { id: 'practice-a', name: es ? 'Cuerpo completo A' : 'Full body A', items: [] },
+      { id: 'practice-b', name: es ? 'Cuerpo completo B' : 'Full body B', items: [] },
+    ];
+    const byDay: Partial<Record<number, number>> = { 1: 0, 3: 1, 5: 0 };
     const start = shiftIso(monday(t), -28);
     let n = 0;
     for (let d = start; d < t; d = shiftIso(d, 1)) {
       const weekday = (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7 || 7;
-      if (!PLAN_DAYS.includes(weekday) || d === shiftIso(start, 11)) continue;
-      const kg = (base: number) => base + Math.floor(n / 3) * 2.5;
+      const r = byDay[weekday];
+      if (r === undefined || d === shiftIso(start, 11)) continue;
+      const step = Math.floor(n / 3);
+      const startedAt = new Date(`${d}T18:00:00`).toISOString();
+      const exercises: SessionExercise[] = (r ? B : A).map(([id, sets, kg]) => ({
+        id: this.newId(),
+        kind: 'strength',
+        source: 'drawn',
+        exerciseId: id,
+        planItemId: `practice-${id}`,
+        targetSets: sets,
+        targetRepsMin: 10,
+        targetRepsMax: 12,
+        restS: 90,
+        sets: Array.from({ length: sets }, () => ({
+          id: this.newId(),
+          done: true,
+          weightKg: kg === null ? null : kg + step * 2.5,
+          reps: kg === null ? 10 + step : 10,
+          effort: 2 as const,
+          minutes: null,
+          distanceKm: null,
+        })),
+      }));
       this.sessions.push({
         id: this.newId(),
+        planId: 'practice-plan',
+        routineId: routines[r]!.id,
+        routineName: routines[r]!.name,
         date: d,
-        routineName: n % 2 ? 'B' : 'A',
-        exercises: [
-          {
-            id: this.newId(),
-            source: 'drawn',
-            exerciseId: 'goblet_squat',
-            kind: 'strength',
-            sets: [1, 2, 3].map(() => ({ done: true, weightKg: kg(12), reps: 10 })),
-          },
-          {
-            id: this.newId(),
-            source: 'drawn',
-            exerciseId: 'dumbbell_bench_press',
-            kind: 'strength',
-            sets: [1, 2, 3].map(() => ({ done: true, weightKg: kg(8), reps: 10 })),
-          },
-          {
-            id: this.newId(),
-            source: 'drawn',
-            exerciseId: 'dumbbell_row',
-            kind: 'strength',
-            sets: [1, 2, 3].map(() => ({ done: true, weightKg: kg(10), reps: 10 })),
-          },
-          {
-            id: this.newId(),
-            source: 'drawn',
-            exerciseId: 'push_up',
-            kind: 'strength',
-            sets: [1, 2].map(() => ({ done: true, weightKg: null, reps: 8 + Math.floor(n / 3) })),
-          },
-        ],
+        startedAt,
+        endedAt: new Date(Date.parse(startedAt) + 45 * 60_000).toISOString(),
+        status: 'done',
+        loggedLater: false,
+        factor: 1,
+        exercises,
       });
       n++;
     }
+    // El plan con el peso de la última vez (el primero de cada rutina, 2,5 kg más)
+    const lastKg = (id: string) =>
+      this.sessions
+        .flatMap((s) => s.exercises)
+        .filter((e) => e.exerciseId === id)
+        .at(-1)?.sets[0]?.weightKg ?? null;
+    [A, B].forEach((list, r) => {
+      routines[r]!.items = list.map(([id, sets, kg], i): PlanItem => {
+        const w = kg === null ? null : lastKg(id);
+        return {
+          id: `practice-${id}`,
+          kind: 'strength',
+          source: 'drawn',
+          exerciseId: id,
+          sets,
+          repsMin: 10,
+          repsMax: 12,
+          weightKg: w !== null && i === 0 ? w + 2.5 : w,
+          restS: 90,
+          minutes: null,
+          distanceKm: null,
+        };
+      });
+    });
+    this.plan = {
+      id: 'practice-plan',
+      name: es ? 'Primera vez' : 'First time',
+      place: 'home',
+      warmup: true,
+      shared: false,
+      program: 'first_time',
+      active: true,
+      rampStart: null,
+      deloadUntil: null,
+      routines,
+      days: Object.fromEntries(
+        [1, 2, 3, 4, 5, 6, 7].map((d) => [
+          d,
+          byDay[d] === undefined ? null : routines[byDay[d]!]!.id,
+        ]),
+      ) as Record<Weekday, string | null>,
+      updatedAt: new Date(`${start}T12:00:00Z`).toISOString(),
+    };
   }
 
   /** Doce días de comidas (falta uno) con el agua de cada día */
@@ -389,6 +514,177 @@ export class WellnessPractice implements PracticeHandler {
         waterMl: 1600 + ((i * 230) % 1100),
       });
     }
+  }
+
+  // ---------- Entrenamiento ----------
+
+  private minimums(): Record<string, number> {
+    return Object.fromEntries(MUSCLES.map((m) => [m, defaultMinimum(m)]));
+  }
+
+  private getPlan(id: string): PracticeResponse {
+    return id === this.plan.id
+      ? ok({ plan: this.plan })
+      : { status: 404, body: { error: 'TRAINING_PLAN_NOT_FOUND' } };
+  }
+
+  private savePlan(id: string, input: Partial<TrainingPlan>): PracticeResponse {
+    if (id !== this.plan.id) return { status: 404, body: { error: 'TRAINING_PLAN_NOT_FOUND' } };
+    const { name, place, warmup, shared, routines, days } = input;
+    this.plan = {
+      ...this.plan,
+      ...{ name, place, warmup, shared, routines, days },
+      updatedAt: new Date().toISOString(),
+    } as TrainingPlan;
+    this.emit('plan.saved');
+    return ok({ plan: this.plan });
+  }
+
+  /** Peso de la persona de ejemplo hoy (tendencia del último pesaje) */
+  private bodyKg(): number {
+    return (
+      this.withTrend()
+        .filter((m) => m.trendKg !== null)
+        .at(-1)?.trendKg ?? 70
+    );
+  }
+
+  private kcal(s: TrainingSession): number {
+    const minutes =
+      s.startedAt && s.endedAt ? (Date.parse(s.endedAt) - Date.parse(s.startedAt)) / 60_000 : null;
+    return Math.min(5000, sessionKcal(s.exercises, minutes, this.bodyKg()));
+  }
+
+  private summary(s: TrainingSession): SessionSummary {
+    const { exercises, ...rest } = s;
+    const count = setsCount(exercises);
+    return {
+      ...rest,
+      kcal: this.kcal(s),
+      exercises: exercises.length,
+      setsDone: count.done,
+      setsTotal: count.total,
+      volumeKg: r1(volumeKg(exercises)),
+      cardioMinutes: 0,
+    };
+  }
+
+  private sessionList() {
+    const today = this.user.today;
+    const from = shiftIso(today, -90);
+    return {
+      today,
+      from,
+      to: today,
+      sessions: this.sessions
+        .filter((s) => between(s.date, from, today))
+        .reverse()
+        .map((s) => this.summary(s)),
+    };
+  }
+
+  /** Mejores marcas de un ejercicio en las sesiones que cumplen la condición */
+  private bestIn(key: string, sessions: TrainingSession[]): Best | null {
+    const sets = sessions.flatMap((s) =>
+      s.exercises.filter((e) => `${e.source}:${e.exerciseId}` === key).flatMap((e) => e.sets),
+    );
+    return sets.length ? bestOf(sets) : null;
+  }
+
+  /** La ficha con sus récords (contra las sesiones anteriores, misma regla del servidor) */
+  private detail(s: TrainingSession): TrainingSession {
+    const before = this.sessions.filter((x) => x !== s && byTime(x, s) < 0);
+    const records: SessionRecord[] = [];
+    for (const e of s.exercises) {
+      let best = this.bestIn(`${e.source}:${e.exerciseId}`, before);
+      for (const set of e.sets) {
+        const kind = setRecord(set, best);
+        if (kind)
+          records.push({
+            exerciseId: e.id,
+            setId: set.id,
+            kind,
+            value:
+              kind === 'reps' ? set.reps! : kind === 'weight' ? set.weightKg! : bestOf([set]).e1rm!,
+          });
+        if (best) best = bestOf([set], best);
+      }
+    }
+    return { ...s, kcal: this.kcal(s), records };
+  }
+
+  private getSession(id: string): PracticeResponse {
+    const s = this.sessions.find((x) => x.id === id);
+    return s
+      ? ok({ session: this.detail(s) })
+      : { status: 404, body: { error: 'TRAINING_SESSION_NOT_FOUND' } };
+  }
+
+  private saveSession(id: string, input: Omit<TrainingSession, 'id'>): PracticeResponse {
+    if (input.date > shiftIso(this.user.today, 1))
+      return {
+        status: 400,
+        body: { error: 'VALIDATION', fields: { date: 'TRAINING_DATE_FUTURE' } },
+      };
+    const session: TrainingSession = { ...input, id };
+    this.sessions = [...this.sessions.filter((s) => s.id !== id), session].sort(byTime);
+    this.lastSaved = id;
+    this.emit('session.saved');
+    return ok({ session: this.detail(session) });
+  }
+
+  private removeSession(id: string): PracticeResponse {
+    this.sessions = this.sessions.filter((s) => s.id !== id);
+    return { status: 204, body: null };
+  }
+
+  /** La última vez de cada ejercicio y sus mejores marcas (sin contar la sesión que se edita) */
+  last(keys: string[], except: string | null): LastTime {
+    const others = this.sessions.filter((s) => s.id !== except);
+    const out: LastTime = {};
+    for (const key of keys.filter(Boolean)) {
+      const s = [...others]
+        .reverse()
+        .find((x) => x.exercises.some((e) => `${e.source}:${e.exerciseId}` === key));
+      const e = s?.exercises.find((x) => `${x.source}:${x.exerciseId}` === key);
+      if (s && e) out[key] = { date: s.date, sets: e.sets, best: this.bestIn(key, others) };
+    }
+    return out;
+  }
+
+  private week() {
+    const today = this.user.today;
+    const from = monday(today);
+    const to = shiftIso(from, 6);
+    const sessions = this.sessions.filter((s) => between(s.date, from, to));
+    const sets = new Map<string, number>();
+    for (const e of sessions.flatMap((s) => s.exercises).filter((x) => x.kind === 'strength'))
+      sets.set(e.exerciseId, (sets.get(e.exerciseId) ?? 0) + e.sets.filter((x) => x.done).length);
+    return {
+      today,
+      from,
+      to,
+      sessions: sessions.map((s) => this.summary(s)),
+      sets: [...sets].map(([exerciseId, n]) => ({ source: 'drawn' as const, exerciseId, sets: n })),
+    };
+  }
+
+  private setNote(input: { source: string; exerciseId: string; note: string }): PracticeResponse {
+    const key = `${input.source}:${input.exerciseId}`;
+    if (input.note) this.notes = { ...this.notes, [key]: input.note };
+    else delete this.notes[key];
+    return ok({ notes: this.notes });
+  }
+
+  /** La sesión que abre el tutorial: la recién guardada o, si no, la última */
+  latestSession(): string | null {
+    return this.lastSaved ?? this.sessions.at(-1)?.id ?? null;
+  }
+
+  /** La rutina del plan para un día (1 lunes … 7 domingo) */
+  routineOn(weekday: Weekday): PlanRoutine | null {
+    const id = this.plan.days[weekday];
+    return this.plan.routines.find((r) => r.id === id) ?? null;
   }
 
   // ---------- Progreso ----------

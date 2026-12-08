@@ -1,5 +1,7 @@
 import { HttpParams, HttpRequest } from '@angular/common/http';
 import { shiftIso } from '../wellness-logic';
+import type { SessionsView, TrainingSession, WeekView } from '../training/sessions.service';
+import type { TrainingPlan } from '../training/training.service';
 import { WellnessPractice } from './wellness-practice';
 
 const today = '2026-12-09'; // miércoles
@@ -62,6 +64,70 @@ describe('práctica de Bienestar', () => {
     expect(p.curve('drawn:goblet_squat', '4w').length).toBeGreaterThan(3);
     expect(p.owns('/api/fitness/progress/export')).toBe(true);
     expect(p.handle(get('/api/fitness/progress/export'))).toBeNull();
-    expect(p.owns('/api/training/plans')).toBe(false);
+    expect(p.owns('/api/training/plans')).toBe(true);
+  });
+
+  it('Entrenamiento: plan "Primera vez", la última vez con su mejor marca y el récord de ejemplo al guardar', () => {
+    const p = practice();
+    const view = p.handle(get('/api/training/plans'))!.body as { plans: TrainingPlan[] };
+    const plan = view.plans[0]!;
+    expect(plan.program).toBe('first_time');
+    expect(plan.days[1]).toBe(plan.days[5]);
+    expect(plan.days[2]).toBeNull();
+    const a = p.routineOn(1)!;
+    const first = a.items[0]!;
+    const key = `drawn:${first.exerciseId}`;
+    const last = p.last([key, 'drawn:nada'], null);
+    expect(Object.keys(last)).toEqual([key]);
+    // El plan ya subió el peso: más que la mejor marca
+    expect(first.weightKg).toBeGreaterThan(last[key]!.best!.weightKg!);
+
+    const set = {
+      id: 's1',
+      done: true,
+      weightKg: first.weightKg,
+      reps: 10,
+      effort: null,
+      minutes: null,
+      distanceKm: null,
+    };
+    const res = p.handle(
+      send('PUT', '/api/training/sessions/nueva', {
+        planId: plan.id,
+        routineId: a.id,
+        routineName: a.name,
+        date: today,
+        startedAt: null,
+        endedAt: null,
+        status: 'partial',
+        loggedLater: false,
+        factor: 1,
+        exercises: [
+          {
+            id: 'e1',
+            kind: 'strength',
+            source: 'drawn',
+            exerciseId: first.exerciseId,
+            planItemId: first.id,
+            targetSets: 3,
+            targetRepsMin: 10,
+            targetRepsMax: 12,
+            restS: 90,
+            sets: [set],
+          },
+        ],
+      }),
+    )!;
+    expect(res.status).toBe(200);
+    expect((res.body as { session: TrainingSession }).session.records).toEqual([
+      { exerciseId: 'e1', setId: 's1', kind: 'weight', value: first.weightKg },
+    ]);
+    expect(p.counts()['session.saved']).toBe(1);
+    expect(p.lastSaved).toBe('nueva');
+    const week = p.handle(get('/api/training/week'))!.body as WeekView;
+    expect(week.sessions.map((s) => s.id)).toContain('nueva');
+    const list = p.handle(get('/api/training/sessions'))!.body as SessionsView;
+    expect(list.sessions[0]!.id).toBe('nueva');
+    expect(p.handle(get('/api/training/sessions/otra'))!.status).toBe(404);
   });
 });
