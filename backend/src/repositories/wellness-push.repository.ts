@@ -14,13 +14,17 @@ export const WELLNESS_PUSH = {
 } as const;
 export type WellnessPush = keyof typeof WELLNESS_PUSH;
 
-export type WellnessTarget = { id: string; locale: 'es' | 'en'; timezone: string; nickname: string; training_push_hour: number } & Record<
-  (typeof WELLNESS_PUSH)[WellnessPush],
-  boolean
->;
+export type WellnessTarget = {
+  id: string;
+  locale: 'es' | 'en';
+  timezone: string;
+  nickname: string;
+  training_push_hour: number;
+  hide_numbers: boolean;
+} & Record<(typeof WELLNESS_PUSH)[WellnessPush], boolean>;
 
 const HAS_DEVICE = 'EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.user_id = u.id)';
-const COLUMNS = `u.id, u.locale, u.timezone, u.nickname, u.training_push_hour, ${Object.values(WELLNESS_PUSH)
+const COLUMNS = `u.id, u.locale, u.timezone, u.nickname, u.training_push_hour, u.hide_numbers, ${Object.values(WELLNESS_PUSH)
   .map((c) => `u.${c}`)
   .join(', ')}`;
 

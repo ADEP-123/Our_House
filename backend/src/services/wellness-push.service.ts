@@ -41,6 +41,7 @@ const T = {
     mealsBody: 'Aún no anotas la cena. Anótala o toca "Terminé por hoy".',
     proteinTitle: 'Te falta proteína hoy',
     proteinBody: (has: string, goal: string) => `Llevas ${has} de ${goal} g. Una porción en la cena te acerca a la meta.`,
+    proteinBodyPlain: 'Vas por debajo de la mitad. Una porción en la cena te acerca a la meta.',
     shareTitle: (from: string, dish: string) => `${from} anotó ${dish}`,
     shareBody: '¿Cuánto comiste? Toca para anotar tu porción.',
     onePortion: 'Anotar 1 porción',
@@ -71,6 +72,7 @@ const T = {
     mealsBody: 'Dinner isn\'t logged yet. Log it or tap "I\'m done for today".',
     proteinTitle: 'Low on protein today',
     proteinBody: (has: string, goal: string) => `You've had ${has} of ${goal} g. A serving at dinner gets you closer.`,
+    proteinBodyPlain: "You're under halfway. A serving at dinner gets you closer.",
     shareTitle: (from: string, dish: string) => `${from} logged ${dish}`,
     shareBody: 'How much did you eat? Tap to log your serving.',
     onePortion: 'Log 1 serving',
@@ -193,7 +195,8 @@ async function mealsAndProtein(u: WellnessTarget, date: string, hour: number, no
       {
         type: 'protein',
         title: t.proteinTitle,
-        body: t.proteinBody(num(day.totals.protein, u.locale), num(day.target.protein, u.locale)),
+        // Modo sin números: sin cifras en el aviso
+        body: u.hide_numbers ? t.proteinBodyPlain : t.proteinBody(num(day.totals.protein, u.locale), num(day.target.protein, u.locale)),
         url: '/bienestar/nutricion',
         tag: 'protein',
         dropInQuiet: true,
@@ -216,7 +219,7 @@ async function weekSummary(u: WellnessTarget, date: string, now: Date): Promise<
   const t = T[u.locale];
   const avg = days.length ? days.reduce((s, d) => s + d.kcal, 0) / days.length : 0;
   const parts = [t.weekTraining(done, planned)];
-  if (days.length) parts.push(base.habits ? t.weekDays(days.length) : t.weekKcal(num(avg, u.locale)));
+  if (days.length) parts.push(base.habits || u.hide_numbers ? t.weekDays(days.length) : t.weekKcal(num(avg, u.locale)));
   return once(
     u.id,
     `week:${date}`,
