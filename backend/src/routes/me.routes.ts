@@ -94,6 +94,7 @@ meRoutes.patch(
         pushCelebrations: z.boolean(),
         pushGroupCelebrations: z.boolean(),
         trainingPushHour: z.int('QUIET_HOUR_INVALID').min(0, 'QUIET_HOUR_INVALID').max(23, 'QUIET_HOUR_INVALID'),
+        hideNumbers: z.boolean(),
       })
       .partial()
       .refine((v) => Object.keys(v).length > 0, 'SETTINGS_EMPTY'),

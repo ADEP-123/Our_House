@@ -4,6 +4,7 @@ import { db } from '../src/config/database.js';
 import { env } from '../src/config/env.js';
 import { settleBackground } from '../src/lib/background.js';
 import { inQuiet, toPayload } from '../src/lib/push.js';
+import { addDays, todayIn } from '../src/lib/recurrence.js';
 import { nextLocalHour, pushService } from '../src/services/push.service.js';
 import { api, createList, resetDb, setupFamily, type User } from './helpers.js';
 
@@ -138,10 +139,12 @@ describe('notificaciones push', () => {
     await ana.agent.patch('/api/me/settings').send({ quietStart: 22, quietEnd: 7 }).expect(200);
     const message = { type: 'reminders' as const, title: 'Recordatorio', body: 'Pagar la luz', url: '/listas/1', snooze: true };
 
-    expect(await pushService.send(ana.user.id, message, new Date('2026-12-03T23:10:00Z'))).toBe(0);
-    expect(await pushService.flush(new Date('2026-12-04T06:07:00Z'))).toBe(0);
-    expect(await pushService.flush(new Date('2026-12-04T07:07:00Z'))).toBe(1);
-    expect(await pushService.flush(new Date('2026-12-04T08:07:00Z'))).toBe(0);
+    // Fechas de ayer y hoy: el botón vence 24 horas después de enviarse
+    const [yesterday, today] = [addDays(todayIn('UTC'), -1), todayIn('UTC')];
+    expect(await pushService.send(ana.user.id, message, new Date(`${yesterday}T23:10:00Z`))).toBe(0);
+    expect(await pushService.flush(new Date(`${today}T06:07:00Z`))).toBe(0);
+    expect(await pushService.flush(new Date(`${today}T07:07:00Z`))).toBe(1);
+    expect(await pushService.flush(new Date(`${today}T08:07:00Z`))).toBe(0);
 
     const [n] = pushed();
     expect(n.actions).toEqual([{ action: 'snooze', title: 'Recordarme en 1 hora' }]);

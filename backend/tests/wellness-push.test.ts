@@ -210,7 +210,9 @@ describe('avisos push de Bienestar', () => {
     });
     await ana.agent.put(`/api/training/sessions/${randomUUID()}`).send(session(60)).expect(200);
     await settleBackground();
-    expect(send).not.toHaveBeenCalled();
+    // La primera sesión no tiene récord, pero sí el logro del primer entrenamiento (solo a ella)
+    expect(titles()).toEqual(['💪 ¡Primer entrenamiento!']);
+    send.mockClear();
     const id = randomUUID();
     await ana.agent.put(`/api/training/sessions/${id}`).send(session(70)).expect(200);
     await settleBackground();
@@ -247,9 +249,28 @@ describe('avisos push de Bienestar', () => {
       .send({ date: sunday, meal: 'lunch', kind: 'quick', name: 'Almuerzo', kcal: 1800 })
       .expect(200);
     await ana.agent.put(`/api/training/sessions/${randomUUID()}`).send({ date: sunday, status: 'done', exercises: [] }).expect(200);
+    await settleBackground();
+    send.mockClear(); // el aviso del primer entrenamiento
     await run(sunday, 17);
     expect(send).not.toHaveBeenCalled();
     await run(sunday, 18);
     expect(pushed()).toEqual([expect.objectContaining({ title: 'Tu semana', body: '1 entrenamientos · 1800 kcal de promedio por día' })]);
+
+    // Modo sin números: días anotados en lugar de calorías, y la proteína sin cifras
+    await ana.agent.patch('/api/me/settings').send({ hideNumbers: true }).expect(200);
+    const { db } = await import('../src/config/database.js');
+    await db().query('DELETE FROM wellness_push_log');
+    send.mockClear();
+    await run(sunday, 18);
+    expect(pushed()[0].body).toBe('1 entrenamientos · comidas anotadas 1 días');
+    await ana.agent.patch('/api/me/settings').send({ pushProtein: true, pushWeekSummary: false }).expect(200);
+    send.mockClear();
+    await run(today(), 17);
+    expect(pushed()).toEqual([
+      expect.objectContaining({
+        title: 'Te falta proteína hoy',
+        body: 'Vas por debajo de la mitad. Una porción en la cena te acerca a la meta.',
+      }),
+    ]);
   });
 });

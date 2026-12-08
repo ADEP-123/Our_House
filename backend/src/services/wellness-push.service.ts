@@ -14,7 +14,7 @@ import { nutritionService } from './nutrition.service.js';
 import { pushEnabled, pushService } from './push.service.js';
 import { localParts } from './reminders.service.js';
 
-type Locale = 'es' | 'en';
+export type Locale = 'es' | 'en';
 const num = (n: number, locale: Locale, digits = 0) =>
   new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'es-ES', { maximumFractionDigits: digits }).format(n);
 const liters = (ml: number, locale: Locale) => `${num(ml / 1000, locale, 2)} L`;
@@ -41,6 +41,7 @@ const T = {
     mealsBody: 'Aún no anotas la cena. Anótala o toca "Terminé por hoy".',
     proteinTitle: 'Te falta proteína hoy',
     proteinBody: (has: string, goal: string) => `Llevas ${has} de ${goal} g. Una porción en la cena te acerca a la meta.`,
+    proteinBodyPlain: 'Vas por debajo de la mitad. Una porción en la cena te acerca a la meta.',
     shareTitle: (from: string, dish: string) => `${from} anotó ${dish}`,
     shareBody: '¿Cuánto comiste? Toca para anotar tu porción.',
     onePortion: 'Anotar 1 porción',
@@ -57,6 +58,19 @@ const T = {
     groupGoalTitle: (who: string) => `🎯 ${who} llegó a su meta`,
     groupGoalBody: '¡Felicítalo!',
     reps: (n: number) => `${n} repeticiones`,
+    streakTitle: (n: number) => `🔥 ¡${n} semanas seguidas!`,
+    streakBody: (n: number) => `Cumpliste tu plan ${n} semanas seguidas. Míralo en Logros.`,
+    groupStreakTitle: (who: string, n: number) => `🔥 ${who} lleva ${n} semanas seguidas`,
+    firstTitle: '💪 ¡Primer entrenamiento!',
+    firstBody: 'Ya empezaste. Mira cómo vas en Progreso.',
+    loggingTitle: (n: number) => `📒 ${n} días anotando`,
+    loggingBody: (n: number) => `Anotaste tus comidas ${n} días seguidos.`,
+    groupLoggingTitle: (who: string, n: number) => `📒 ${who} lleva ${n} días anotando sus comidas`,
+    cheer: '¡Felicítalo!',
+    halfTitle: (title: string) => `Reto «${title}»: van a la mitad`,
+    halfBody: (done: string, target: string) => `Llevan ${done} de ${target}. ¡Sigan así!`,
+    doneTitle: (title: string) => `🏅 ¡Cumplieron el reto «${title}»!`,
+    doneBody: (target: string) => `Entre todos llegaron a ${target}. Quedó en sus Logros.`,
   },
   en: {
     trainingTitle: (r: string) => `Today: ${r}`,
@@ -71,6 +85,7 @@ const T = {
     mealsBody: 'Dinner isn\'t logged yet. Log it or tap "I\'m done for today".',
     proteinTitle: 'Low on protein today',
     proteinBody: (has: string, goal: string) => `You've had ${has} of ${goal} g. A serving at dinner gets you closer.`,
+    proteinBodyPlain: "You're under halfway. A serving at dinner gets you closer.",
     shareTitle: (from: string, dish: string) => `${from} logged ${dish}`,
     shareBody: 'How much did you eat? Tap to log your serving.',
     onePortion: 'Log 1 serving',
@@ -87,6 +102,19 @@ const T = {
     groupGoalTitle: (who: string) => `🎯 ${who} reached their goal`,
     groupGoalBody: 'Congratulate them!',
     reps: (n: number) => `${n} reps`,
+    streakTitle: (n: number) => `🔥 ${n} weeks in a row!`,
+    streakBody: (n: number) => `You kept your plan ${n} weeks in a row. See it in Achievements.`,
+    groupStreakTitle: (who: string, n: number) => `🔥 ${who} is on a ${n}-week streak`,
+    firstTitle: '💪 First workout!',
+    firstBody: "You've started. See how you're doing in Progress.",
+    loggingTitle: (n: number) => `📒 ${n} days logging`,
+    loggingBody: (n: number) => `You logged your meals ${n} days in a row.`,
+    groupLoggingTitle: (who: string, n: number) => `📒 ${who} has logged meals ${n} days in a row`,
+    cheer: 'Congratulate them!',
+    halfTitle: (title: string) => `"${title}" challenge: halfway there`,
+    halfBody: (done: string, target: string) => `${done} of ${target} so far. Keep going!`,
+    doneTitle: (title: string) => `🏅 You completed the "${title}" challenge!`,
+    doneBody: (target: string) => `Together you reached ${target}. It's in your Achievements.`,
   },
 };
 
@@ -193,7 +221,8 @@ async function mealsAndProtein(u: WellnessTarget, date: string, hour: number, no
       {
         type: 'protein',
         title: t.proteinTitle,
-        body: t.proteinBody(num(day.totals.protein, u.locale), num(day.target.protein, u.locale)),
+        // Modo sin números: sin cifras en el aviso
+        body: u.hide_numbers ? t.proteinBodyPlain : t.proteinBody(num(day.totals.protein, u.locale), num(day.target.protein, u.locale)),
         url: '/bienestar/nutricion',
         tag: 'protein',
         dropInQuiet: true,
@@ -216,7 +245,7 @@ async function weekSummary(u: WellnessTarget, date: string, now: Date): Promise<
   const t = T[u.locale];
   const avg = days.length ? days.reduce((s, d) => s + d.kcal, 0) / days.length : 0;
   const parts = [t.weekTraining(done, planned)];
-  if (days.length) parts.push(base.habits ? t.weekDays(days.length) : t.weekKcal(num(avg, u.locale)));
+  if (days.length) parts.push(base.habits || u.hide_numbers ? t.weekDays(days.length) : t.weekKcal(num(avg, u.locale)));
   return once(
     u.id,
     `week:${date}`,
@@ -341,6 +370,51 @@ export const wellnessPushService = {
     }));
   },
 
+  /**
+   * Logros con aviso: racha de semanas y días anotando (a la persona y, si comparte su progreso, al grupo) y el
+   * primer entrenamiento (solo a la persona). Una vez por logro.
+   */
+  async milestone(userId: string, key: string, kind: 'streak' | 'logging' | 'first_training', n = 0): Promise<void> {
+    await toWanting([userId], 'celebrations', `milestone:${key}`, (u) => {
+      const t = T[u.locale];
+      return {
+        type: 'celebrations',
+        title: kind === 'streak' ? t.streakTitle(n) : kind === 'logging' ? t.loggingTitle(n) : t.firstTitle,
+        body: kind === 'streak' ? t.streakBody(n) : kind === 'logging' ? t.loggingBody(n) : t.firstBody,
+        url: kind === 'first_training' ? '/bienestar/progreso' : '/bienestar/progreso/logros',
+        tag: 'milestone',
+      };
+    });
+    if (kind === 'first_training') return;
+    const who = await nickname(userId);
+    await toWanting(await repo.progressViewers(userId), 'groupCelebrations', `milestone:${userId}:${key}`, (u) => ({
+      type: 'groupCelebrations',
+      title: kind === 'streak' ? T[u.locale].groupStreakTitle(who, n) : T[u.locale].groupLoggingTitle(who, n),
+      body: T[u.locale].cheer,
+      url: '/bienestar/progreso/logros',
+      tag: `milestone-${userId}`,
+    }));
+  },
+
+  /** Reto de grupo a la mitad o cumplido: a los participantes, una vez cada uno */
+  async challenge(
+    userIds: string[],
+    c: { id: string; title: string; done: number; target: number; unit: (locale: Locale, n: string) => string },
+    stage: 'half' | 'done',
+  ): Promise<void> {
+    await toWanting(userIds, 'groupCelebrations', `challenge:${c.id}:${stage}`, (u) => {
+      const t = T[u.locale];
+      const target = c.unit(u.locale, num(c.target, u.locale));
+      return {
+        type: 'groupCelebrations',
+        title: stage === 'half' ? t.halfTitle(c.title) : t.doneTitle(c.title),
+        body: stage === 'half' ? t.halfBody(num(c.done, u.locale), target) : t.doneBody(target),
+        url: '/bienestar/progreso',
+        tag: `challenge-${c.id}`,
+      };
+    });
+  },
+
   /** Meta de peso alcanzada: una vez por objetivo (fecha de inicio y peso meta) */
   async goal(userId: string, key: string): Promise<void> {
     const who = await nickname(userId);
@@ -366,7 +440,7 @@ const NAMES = new Map<string, { es: string; en: string }>([
   ...LIBRARY_EXERCISES.map((e) => [`library:${e.id}`, e.name] as const),
 ]);
 
-async function exerciseName(userId: string, source: string, id: string): Promise<{ es: string; en: string }> {
+export async function exerciseName(userId: string, source: string, id: string): Promise<{ es: string; en: string }> {
   if (source !== 'custom') return NAMES.get(`${source}:${id}`) ?? { es: 'un ejercicio', en: 'an exercise' };
   const name = (await exercisesRepository.visible(userId)).find((e) => e.id === id)?.name ?? '';
   return { es: name || 'un ejercicio', en: name || 'an exercise' };

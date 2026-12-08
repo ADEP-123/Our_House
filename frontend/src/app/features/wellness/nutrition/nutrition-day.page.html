@@ -78,28 +78,30 @@
     } @else if (d.target; as t) {
       <section class="oh-panel budget" aria-labelledby="kcal-title">
         <h2 id="kcal-title" class="oh-sr-only">{{ 'wellness.log.kcalTitle' | t }}</h2>
-        <div class="kcal-row">
-          <p class="eaten">
-            <strong>{{ num(d.totals.kcal) }}</strong>
-            <span>kcal</span>
-          </p>
-          <p class="goal">
-            @if (t.trainingKcal) {
-              {{
-                'wellness.log.goalTraining'
-                  | t: { goal: num(t.kcal), training: num(t.trainingKcal) }
-              }}
-            } @else {
-              {{ 'wellness.log.goal' | t: { goal: num(t.kcal) } }}
-            }
-            @if (alert() !== 'over') {
-              <br />
-              <span class="left">
-                {{ 'wellness.log.left' | t: { n: num((goal() ?? 0) - d.totals.kcal) } }}
-              </span>
-            }
-          </p>
-        </div>
+        @if (!plain()) {
+          <div class="kcal-row">
+            <p class="eaten">
+              <strong>{{ num(d.totals.kcal) }}</strong>
+              <span>kcal</span>
+            </p>
+            <p class="goal">
+              @if (t.trainingKcal) {
+                {{
+                  'wellness.log.goalTraining'
+                    | t: { goal: num(t.kcal), training: num(t.trainingKcal) }
+                }}
+              } @else {
+                {{ 'wellness.log.goal' | t: { goal: num(t.kcal) } }}
+              }
+              @if (alert() !== 'over') {
+                <br />
+                <span class="left">
+                  {{ 'wellness.log.left' | t: { n: num((goal() ?? 0) - d.totals.kcal) } }}
+                </span>
+              }
+            </p>
+          </div>
+        }
         <div
           class="track"
           [class.near]="alert() === 'near'"
@@ -116,7 +118,7 @@
           <p class="alert" role="status">{{ 'wellness.log.alertNear' | t: { pct: pct() } }}</p>
         } @else if (alert() === 'over') {
           <p class="alert over" role="status">
-            @if (d.totals.kcal > (goal() ?? 0)) {
+            @if (d.totals.kcal > (goal() ?? 0) && !plain()) {
               {{ 'wellness.log.overBy' | t: { n: num(d.totals.kcal - (goal() ?? 0)) } }}
             } @else {
               {{ 'wellness.log.alertOver' | t }}
@@ -128,13 +130,15 @@
           @for (m of macros(); track m.key) {
             <li [class]="m.key">
               <span class="label">{{ macroName(m.key) }}</span>
-              <span class="value">{{ num(m.eaten) }} / {{ num(m.goal) }} g</span>
+              @if (!plain()) {
+                <span class="value">{{ num(m.eaten) }} / {{ num(m.goal) }} g</span>
+              }
               <span class="mini" aria-hidden="true"><i [style.width.%]="m.pct"></i></span>
             </li>
           }
         </ul>
 
-        @if (d.totals.fiber !== null || d.totals.sodium !== null) {
+        @if (!plain() && (d.totals.fiber !== null || d.totals.sodium !== null)) {
           <p class="refs">
             @if (d.totals.fiber !== null) {
               <span>{{
@@ -198,7 +202,7 @@
       <section class="meal" [attr.aria-labelledby]="'meal-' + m.id">
         <div class="meal-head">
           <h2 [id]="'meal-' + m.id">{{ m.name }}</h2>
-          @if (!d.habits && m.entries.length) {
+          @if (!d.habits && !plain() && m.entries.length) {
             <span class="meal-kcal">{{ num(m.kcal) }} kcal</span>
           }
         </div>
@@ -210,7 +214,7 @@
                   <span class="name">{{ e.name }}</span>
                   <small>{{ amount(e) }}</small>
                 </div>
-                @if (!d.habits) {
+                @if (!d.habits && !plain()) {
                   <span class="kcal">{{ num(e.kcal) }}</span>
                 }
                 <button
@@ -294,7 +298,7 @@
       </div>
       @if (summary(); as s) {
         @if (s.average; as a) {
-          @if (d.habits) {
+          @if (d.habits || plain()) {
             <p>{{ 'wellness.log.daysLogged' | t: { n: s.days } }}</p>
           } @else {
             <p class="big-line">

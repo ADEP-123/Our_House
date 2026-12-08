@@ -45,6 +45,8 @@ export function toUserView(user: UserRow) {
       groupCelebrations: user.push_group_celebrations,
       trainingHour: user.training_push_hour,
     },
+    /** Modo sin números en Bienestar */
+    hideNumbers: user.hide_numbers,
     /** Recordatorios de tareas con fecha: valores por defecto de esta persona */
     reminders: {
       hour: user.reminder_hour,

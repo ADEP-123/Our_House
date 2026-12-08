@@ -43,6 +43,7 @@ export interface UserRow {
   push_celebrations: boolean;
   push_group_celebrations: boolean;
   training_push_hour: number;
+  hide_numbers: boolean;
   tutorials: Record<string, { state: string; step?: number }>;
   created_at: Date;
 }
@@ -77,6 +78,7 @@ export const USER_SETTINGS = {
   pushCelebrations: 'push_celebrations',
   pushGroupCelebrations: 'push_group_celebrations',
   trainingPushHour: 'training_push_hour',
+  hideNumbers: 'hide_numbers',
 } as const;
 export type UserSettings = Partial<Record<keyof typeof USER_SETTINGS, unknown>>;
 

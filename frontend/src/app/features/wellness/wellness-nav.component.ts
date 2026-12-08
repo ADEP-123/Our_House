@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TPipe } from '../../core/i18n/t.pipe';
 
-/** Pestañas de Bienestar: Mi perfil, Ejercicios, Entrenamiento y Nutrición */
+/** Pestañas de Bienestar: Mi perfil, Progreso, Ejercicios, Entrenamiento y Nutrición */
 @Component({
   selector: 'oh-wellness-nav',
   imports: [RouterLink, RouterLinkActive, TPipe],
@@ -16,6 +16,14 @@ import { TPipe } from '../../core/i18n/t.pipe';
         [routerLinkActiveOptions]="{ exact: true }"
         ariaCurrentWhenActive="page"
         >{{ 'wellness.nav.profile' | t }}</a
+      >
+      <a
+        #t5
+        routerLink="/bienestar/progreso"
+        routerLinkActive="on"
+        (isActiveChange)="reveal($event, t5)"
+        ariaCurrentWhenActive="page"
+        >{{ 'wellness.nav.progress' | t }}</a
       >
       <a
         #t2
@@ -44,7 +52,7 @@ import { TPipe } from '../../core/i18n/t.pipe';
     </nav>
   `,
   styles: `
-    /* Con 4 pestañas no caben en el celular: la barra se desplaza sola sin ensanchar la página */
+    /* Con 5 pestañas no caben en el celular: la barra se desplaza sola sin ensanchar la página */
     :host {
       display: block;
       min-width: 0;

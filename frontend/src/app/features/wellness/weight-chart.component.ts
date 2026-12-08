@@ -33,7 +33,10 @@ const PAD = { top: 14, right: 12, bottom: 28, left: 40 };
       <span><i class="sw trend"></i>{{ 'wellness.chart.trend' | t }}</span>
       <span><i class="sw dot"></i>{{ 'wellness.chart.weight' | t }}</span>
       @if (target(); as t) {
-        <span><i class="sw goal"></i>{{ 'wellness.chart.target' | t }} · {{ weight(t) }}</span>
+        <span
+          ><i class="sw goal"></i>{{ 'wellness.chart.target' | t
+          }}{{ plain() ? '' : ' · ' + weight(t) }}</span
+        >
       }
     </div>
     <div class="wrap" (mouseleave)="hover.set(null)">
@@ -52,9 +55,11 @@ const PAD = { top: 14, right: 12, bottom: 28, left: 40 };
             [attr.y1]="y(t)"
             [attr.y2]="y(t)"
           />
-          <text class="axis" [attr.x]="PAD.left - 8" [attr.y]="y(t) + 4" text-anchor="end">
-            {{ fmt(t) }}
-          </text>
+          @if (!plain()) {
+            <text class="axis" [attr.x]="PAD.left - 8" [attr.y]="y(t) + 4" text-anchor="end">
+              {{ fmt(t) }}
+            </text>
+          }
         }
         @for (l of xLabels(); track l.x) {
           <text class="axis" [attr.x]="l.x" [attr.y]="H() - 8" [attr.text-anchor]="l.anchor">
@@ -99,8 +104,10 @@ const PAD = { top: 14, right: 12, bottom: 28, left: 40 };
       @if (hovered(); as p) {
         <div class="tip" [style.left.%]="tipLeft(p.x)" role="status">
           <strong>{{ p.label }}</strong>
-          <span>{{ 'wellness.chart.weight' | t }}: {{ weight(p.weightKg) }}</span>
-          <span>{{ 'wellness.chart.trend' | t }}: {{ weight(p.trendKg) }}</span>
+          @if (!plain()) {
+            <span>{{ 'wellness.chart.weight' | t }}: {{ weight(p.weightKg) }}</span>
+            <span>{{ 'wellness.chart.trend' | t }}: {{ weight(p.trendKg) }}</span>
+          }
         </div>
       }
     </div>
@@ -112,6 +119,8 @@ export class WeightChartComponent {
   readonly points = input.required<WeightPoint[]>();
   readonly units = input.required<Units>();
   readonly target = input<number | null>(null);
+  /** Modo sin números: sin cifras en el eje ni en el globo */
+  readonly plain = input(false);
 
   protected readonly i18n = inject(I18n);
   protected readonly PAD = PAD;

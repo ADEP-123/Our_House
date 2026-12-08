@@ -41,6 +41,7 @@ export class ProfileService {
       quietStart?: number;
       quietEnd?: number;
       trainingPushHour?: number;
+      hideNumbers?: boolean;
     } & Partial<Record<PushSetting, boolean>>,
   ) {
     return this.apply(firstValueFrom(this.http.patch<{ user: User }>('/api/me/settings', changes)));

@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { toApiError } from '../../../core/api/api-error';
 import { I18n } from '../../../core/i18n/i18n.service';
 import { TPipe } from '../../../core/i18n/t.pipe';
+import { hideNumbers } from '../numbers-mode';
 import { defaultUnits, formatNumber, weightIn, weightUnit } from '../units';
 import type { Units } from '../wellness.models';
 import { WellnessService } from '../wellness.service';
@@ -80,6 +81,8 @@ export class HistoryPage implements OnInit {
   private readonly sessions = inject(SessionsService);
   private readonly wellness = inject(WellnessService);
   private readonly i18n = inject(I18n);
+  /** Modo sin números: sin las calorías de la sesión */
+  private readonly plain = hideNumbers();
 
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
@@ -145,7 +148,7 @@ export class HistoryPage implements OnInit {
       parts.push(this.i18n.t('wellness.training.cardioMinutes', { n: s.cardioMinutes }));
     const min = durationMin(s);
     if (min) parts.push(this.i18n.t('wellness.training.history.duration', { n: min }));
-    if (s.kcal) parts.push(this.i18n.t('wellness.training.history.kcal', { n: s.kcal }));
+    if (s.kcal && !this.plain()) parts.push(this.i18n.t('wellness.training.history.kcal', { n: s.kcal }));
     return parts.join(' · ');
   }
 }

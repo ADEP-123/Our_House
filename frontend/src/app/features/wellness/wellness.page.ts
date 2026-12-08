@@ -8,6 +8,8 @@ import { AvatarComponent } from '../../shared/avatar.component';
 import { BodyFigureComponent } from './body-figure.component';
 import type { FitnessPlan } from './fitness-calc';
 import { MeasurementDialogComponent } from './measurement-dialog.component';
+import { NumbersToggleComponent, hideNumbers } from './numbers-mode';
+import { direction } from './progress/progress-logic';
 import {
   defaultUnits,
   formatHeight,
@@ -46,6 +48,7 @@ const HISTORY_ROWS = 8;
     WeightChartComponent,
     MeasurementDialogComponent,
     WellnessNavComponent,
+    NumbersToggleComponent,
   ],
   templateUrl: './wellness.page.html',
   styleUrls: ['./wellness.page.scss', './wellness-hero.scss'],
@@ -64,6 +67,8 @@ export class WellnessPage implements OnInit {
   protected readonly showAll = signal(false);
   protected readonly ranges = CHART_RANGES;
   protected readonly dialog = viewChild(MeasurementDialogComponent);
+  /** Modo sin números: tendencias en lugar de peso, medidas y calorías */
+  protected readonly plain = hideNumbers();
 
   protected readonly profile = computed(() => this.me()?.profile ?? null);
   protected readonly plan = computed(() => this.me()?.plan ?? null);
@@ -202,6 +207,10 @@ export class WellnessPage implements OnInit {
 
   protected directionLabel(d: 'down' | 'up' | 'steady'): string {
     return this.i18n.t(`wellness.shared.${d}`);
+  }
+
+  protected dir(kg: number) {
+    return direction(kg, 0.3);
   }
 
   protected rangeLabel(id: ChartRange): string {
