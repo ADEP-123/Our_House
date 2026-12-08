@@ -15,6 +15,8 @@ import { I18n, TranslationKey } from '../../../core/i18n/i18n.service';
 import { TPipe } from '../../../core/i18n/t.pipe';
 import { AvatarComponent } from '../../../shared/avatar.component';
 import { ConfirmService } from '../../../shared/confirm.service';
+import { openModal } from '../../../shared/modal';
+import { PracticeMode } from '../../tutorial/practice-mode.service';
 import { FamiliesService } from '../../families/families.service';
 import { hideNumbers } from '../numbers-mode';
 import { formatWeightDelta } from '../units';
@@ -56,6 +58,7 @@ export class ProgressGroupComponent {
 
   private readonly service = inject(ProgressService);
   private readonly confirm = inject(ConfirmService);
+  private readonly practice = inject(PracticeMode);
   protected readonly i18n = inject(I18n);
   protected readonly families = inject(FamiliesService);
   protected readonly family = this.families.active;
@@ -73,12 +76,15 @@ export class ProgressGroupComponent {
 
   constructor() {
     if (this.families.families() === null) void this.families.load().catch(() => undefined);
+    // También al entrar o salir de la práctica del tutorial
     effect(() => {
       const r = this.range();
+      this.practice.revision();
       untracked(() => void this.loadPeople(r));
     });
     effect(() => {
       const f = this.family();
+      this.practice.revision();
       untracked(() => (f ? void this.loadChallenges(f.id) : this.list.set(null)));
     });
   }
@@ -169,7 +175,8 @@ export class ProgressGroupComponent {
         : blank(today),
     );
     this.formError.set(null);
-    this.dialog()?.nativeElement.showModal();
+    const d = this.dialog()?.nativeElement;
+    if (d) openModal(d);
   }
 
   protected close(): void {

@@ -1,5 +1,9 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { PracticeMode } from '../../tutorial/practice-mode.service';
+import { WellnessPracticeBannerComponent } from '../tutorial/wellness-practice-banner.component';
+import { WellnessTour } from '../tutorial/wellness-tour';
+import { InfoTipComponent } from '../info-tip.component';
 import { toApiError } from '../../../core/api/api-error';
 import { I18n, TranslationKey } from '../../../core/i18n/i18n.service';
 import { TPipe } from '../../../core/i18n/t.pipe';
@@ -64,6 +68,8 @@ type Metric = 'weightKg' | 'e1rm' | 'reps';
     CurveChartComponent,
     YearCalendarComponent,
     ProgressGroupComponent,
+    WellnessPracticeBannerComponent,
+    InfoTipComponent,
   ],
   templateUrl: './progress.page.html',
   styleUrl: './progress.page.scss',
@@ -222,13 +228,29 @@ export class ProgressPage implements OnInit {
     }
   }
 
-  async ngOnInit(): Promise<void> {
+  private readonly practice = inject(PracticeMode);
+  private readonly tour = inject(WellnessTour);
+
+  constructor() {
+    this.tour.register();
+    // Al entrar o salir de la práctica del tutorial: los datos de práctica o los reales
+    effect(() => {
+      this.practice.revision();
+      untracked(() => {
+        this.dismissed.set(false);
+        void this.load();
+      });
+    });
+  }
+
+  ngOnInit(): void {
     void this.index.load();
     this.training
       .list()
       .then((p) => this.minimums.set(p.minimums))
       .catch(() => undefined);
-    await this.load();
+    // La primera vez en Bienestar, la vuelta rápida (Progreso no tiene tutorial propio)
+    this.tour.offer(null);
   }
 
   protected async setRange(r: ProgressRange): Promise<void> {
@@ -239,8 +261,10 @@ export class ProgressPage implements OnInit {
 
   private async load(): Promise<void> {
     this.loading.set(true);
+    const revision = this.practice.revision();
     try {
       const v = await this.service.overview(this.range());
+      if (revision !== this.practice.revision()) return;
       this.view.set(v);
       this.error.set(null);
       const keep = v.training.exercises.some((e) => e.key === this.curveKey());
