@@ -1,0 +1,291 @@
+// Progreso: mismos encabezado, paneles y chips que Mi perfil
+.page {
+  display: grid;
+  gap: 16px;
+  max-width: 960px;
+}
+
+.head .title {
+  display: grid;
+  gap: 6px;
+}
+
+.intro {
+  max-width: 60ch;
+  color: var(--oh-text-muted);
+}
+
+h2 {
+  font-size: 1.0625rem;
+}
+
+h3 {
+  margin: 4px 0 0;
+  font-size: 0.9375rem;
+
+  small {
+    margin-left: 6px;
+    font-weight: 500;
+  }
+}
+
+.oh-panel {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 20px;
+  min-width: 0;
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ---------- Período y modo sin números ---------- */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--oh-border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--oh-text);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    border-color: var(--oh-primary);
+    background: var(--oh-primary-soft);
+    color: var(--oh-primary);
+  }
+}
+
+.compare {
+  margin: -6px 0 0;
+  font-size: 0.8125rem;
+
+  &[aria-busy='true'] {
+    opacity: 0.6;
+  }
+}
+
+/* ---------- Esta semana ---------- */
+.week {
+  background: var(--oh-primary-soft);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--oh-radius);
+  background: var(--oh-surface);
+  color: var(--oh-text);
+  text-decoration: none;
+
+  strong {
+    font-size: 1.25rem;
+  }
+}
+
+a.tile:hover {
+  outline: 2px solid var(--oh-primary);
+}
+
+.label,
+dt {
+  font-size: 0.8125rem;
+  color: var(--oh-text-muted);
+}
+
+/* ---------- Cifras ---------- */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 14px 16px;
+  margin: 0;
+
+  dd {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+  }
+
+  strong {
+    font-size: 1.25rem;
+  }
+
+  small {
+    color: var(--oh-text-muted);
+  }
+}
+
+/* ---------- Volumen por semana ---------- */
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 120px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    flex: 1;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: 4px;
+    height: 100%;
+    min-width: 0;
+  }
+
+  .bar {
+    display: flex;
+    align-items: flex-end;
+  }
+
+  i {
+    display: block;
+    width: 100%;
+    min-height: 2px;
+    border-radius: 4px 4px 0 0;
+    background: var(--oh-primary);
+  }
+
+  small {
+    text-align: center;
+    font-size: 0.6875rem;
+    color: var(--oh-text-muted);
+  }
+}
+
+.bars-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -6px 0 0;
+  font-size: 0.75rem;
+}
+
+/* ---------- Récords ---------- */
+.records {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    border-top: 1px solid var(--oh-border);
+  }
+
+  a {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 12px;
+    padding: 10px 0;
+    color: var(--oh-text);
+    text-decoration: none;
+  }
+
+  a:hover .name {
+    color: var(--oh-primary);
+  }
+
+  small {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- Curva ---------- */
+.curve-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+
+  select {
+    max-width: 100%;
+  }
+}
+
+/* ---------- Nutrición ---------- */
+.kcal {
+  display: grid;
+  gap: 6px;
+
+  small {
+    color: var(--oh-text-muted);
+  }
+}
+
+.kcal-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.meter {
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--oh-text) 10%, transparent);
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--oh-primary);
+  }
+}
+
+.macros {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 12px;
+  }
+
+  .meter {
+    grid-column: 1 / -1;
+    height: 6px;
+
+    i {
+      background: var(--oh-secondary);
+    }
+  }
+}

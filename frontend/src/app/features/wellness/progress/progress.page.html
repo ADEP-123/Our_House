@@ -1,0 +1,374 @@
+<div class="page">
+  <header class="head">
+    <div class="title">
+      <h1>{{ 'wellness.title' | t }}</h1>
+      <oh-wellness-nav />
+      <p class="intro">{{ 'wellness.dash.intro' | t }}</p>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="ranges" role="group" [attr.aria-label]="'wellness.dash.period' | t">
+      @for (r of ranges; track r) {
+        <button
+          type="button"
+          class="chip"
+          [attr.aria-pressed]="range() === r"
+          (click)="setRange(r)"
+        >
+          {{ rangeLabel(r) }}
+        </button>
+      }
+    </div>
+    <oh-numbers-toggle />
+  </div>
+
+  @if (view()?.offline) {
+    <p class="oh-alert" role="status">{{ 'wellness.dash.offline' | t }}</p>
+  }
+  @if (error(); as e) {
+    <p class="oh-alert is-error" role="alert">{{ e }}</p>
+  }
+
+  @if (view(); as v) {
+    <p class="compare oh-muted" [attr.aria-busy]="loading()">
+      @if (v.prev) {
+        {{ 'wellness.dash.compared' | t: { from: date(v.prev.from), to: date(v.prev.to) } }}
+      } @else {
+        {{ 'wellness.dash.since' | t: { from: date(v.from) } }}
+      }
+    </p>
+
+    <!-- ======== Esta semana ======== -->
+    <section class="oh-panel week" aria-labelledby="week-title">
+      <h2 id="week-title">{{ 'wellness.dash.week.title' | t }}</h2>
+      <div class="tiles">
+        <a class="tile" routerLink="/bienestar/entrenamiento">
+          <span class="label">{{ 'wellness.dash.week.training' | t }}</span>
+          <strong>{{
+            v.thisWeek.plannedDays
+              ? ('wellness.dash.ofN' | t: { n: v.thisWeek.trainedDays, of: v.thisWeek.plannedDays })
+              : v.thisWeek.trainedDays
+          }}</strong>
+        </a>
+        <div class="tile">
+          <span class="label">{{ 'wellness.dash.week.records' | t }}</span>
+          <strong>{{ v.thisWeek.records }}</strong>
+        </div>
+        <a class="tile" routerLink="/bienestar/nutricion">
+          <span class="label">{{ 'wellness.dash.week.meals' | t }}</span>
+          <strong>{{ 'wellness.dash.daysN' | t: { n: v.thisWeek.daysLogged } }}</strong>
+        </a>
+        <div class="tile">
+          <span class="label">{{ 'wellness.dash.week.water' | t }}</span>
+          <strong>{{ 'wellness.dash.daysN' | t: { n: v.thisWeek.waterDaysMet } }}</strong>
+        </div>
+        @if (!noKcal() && v.thisWeek.avgKcal !== null) {
+          <div class="tile">
+            <span class="label">{{ 'wellness.dash.week.kcal' | t }}</span>
+            <strong>{{ num(v.thisWeek.avgKcal) }} kcal</strong>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- ======== Peso y medidas ======== -->
+    <section class="oh-panel" aria-labelledby="body-title">
+      <div class="section-head">
+        <h2 id="body-title">{{ 'wellness.dash.body.title' | t }}</h2>
+        <a class="oh-btn oh-btn--text" routerLink="/bienestar">{{
+          'wellness.dash.body.log' | t
+        }}</a>
+      </div>
+      <dl class="stats">
+        <div>
+          <dt>{{ 'wellness.dash.body.weight' | t }}</dt>
+          <dd>
+            <strong>{{
+              v.body.weightChange !== null ? weightChange(v.body.weightChange) : '—'
+            }}</strong>
+            @if (v.body.prevWeightChange !== null) {
+              <small>{{
+                'wellness.dash.before' | t: { value: weightChange(v.body.prevWeightChange) }
+              }}</small>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'wellness.dash.body.waist' | t }}</dt>
+          <dd>
+            <strong>{{
+              v.body.waistChange !== null ? lengthChange(v.body.waistChange) : '—'
+            }}</strong>
+            @if (v.body.prevWaistChange !== null) {
+              <small>{{
+                'wellness.dash.before' | t: { value: lengthChange(v.body.prevWaistChange) }
+              }}</small>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'wellness.dash.body.fat' | t }}</dt>
+          <dd>
+            <strong>{{ v.body.fatChange !== null ? fatChange(v.body.fatChange) : '—' }}</strong>
+          </dd>
+        </div>
+      </dl>
+      @if (v.body.points.length >= 2) {
+        <oh-weight-chart
+          [points]="v.body.points"
+          [units]="units()"
+          [target]="v.body.targetKg"
+          [plain]="plain()"
+        />
+      } @else {
+        <p class="oh-muted">{{ 'wellness.dash.body.empty' | t }}</p>
+      }
+    </section>
+
+    <!-- ======== Entrenamiento ======== -->
+    <section class="oh-panel" aria-labelledby="training-title">
+      <div class="section-head">
+        <h2 id="training-title">{{ 'wellness.dash.training.title' | t }}</h2>
+        <a class="oh-btn oh-btn--text" routerLink="/bienestar/entrenamiento/historial">{{
+          'wellness.dash.training.history' | t
+        }}</a>
+      </div>
+      <dl class="stats">
+        <div>
+          <dt>{{ 'wellness.dash.training.compliance' | t }}</dt>
+          <dd>
+            <strong>{{
+              v.training.compliance.pct !== null ? v.training.compliance.pct + ' %' : '—'
+            }}</strong>
+            @if (vsPoints(v.training.compliance.pct, v.training.prevCompliance); as d) {
+              <small>{{ d }}</small>
+            } @else if (v.training.compliance.pct === null) {
+              <small>{{ 'wellness.dash.training.noPlan' | t }}</small>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'wellness.dash.training.streak' | t }}</dt>
+          <dd>
+            <strong>{{ 'wellness.dash.weeksN' | t: { n: v.training.streak.current } }}</strong>
+            <small>{{ 'wellness.dash.bestN' | t: { n: v.training.streak.best } }}</small>
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'wellness.dash.training.days' | t }}</dt>
+          <dd>
+            <strong>{{ v.training.trainedDays }}</strong>
+            @if (vsPct(v.training.trainedDays, v.training.prevTrainedDays); as d) {
+              <small>{{ d }}</small>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'wellness.dash.training.volume' | t }}</dt>
+          <dd>
+            <strong>{{ kg(v.training.volumeKg) }}</strong>
+            @if (vsPct(v.training.volumeKg, v.training.prevVolumeKg); as d) {
+              <small>{{ d }}</small>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'wellness.dash.training.sets' | t }}</dt>
+          <dd>
+            <strong>{{ num(v.training.sets) }}</strong>
+            @if (vsPct(v.training.sets, v.training.prevSets); as d) {
+              <small>{{ d }}</small>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'wellness.dash.training.cardio' | t }}</dt>
+          <dd>
+            <strong>{{
+              'wellness.dash.minutesN' | t: { n: num(v.training.cardioMinutes) }
+            }}</strong>
+            @if (vsPct(v.training.cardioMinutes, v.training.prevCardioMinutes); as d) {
+              <small>{{ d }}</small>
+            }
+          </dd>
+        </div>
+      </dl>
+      <p class="oh-hint">{{ 'wellness.dash.training.volumeNote' | t }}</p>
+
+      @if (v.training.volumeKg > 0) {
+        <h3>{{ 'wellness.dash.training.byWeek' | t }}</h3>
+        <ol class="bars" [attr.aria-label]="'wellness.dash.training.byWeek' | t">
+          @for (w of volumeWeeks(); track w.week) {
+            <li>
+              <span class="bar" [title]="kg(w.volumeKg)"><i [style.height.%]="w.pct"></i></span>
+              <span class="oh-sr-only"
+                >{{ w.label }}: {{ kg(w.volumeKg) }},
+                {{ 'wellness.dash.daysN' | t: { n: w.days } }}</span
+              >
+              <small aria-hidden="true">{{ w.days }}</small>
+            </li>
+          }
+        </ol>
+        <p class="bars-caption oh-muted" aria-hidden="true">
+          <span>{{ volumeWeeks()[0]?.label }}</span>
+          <span>{{ 'wellness.dash.training.barsNote' | t }}</span>
+          <span>{{ volumeWeeks().at(-1)?.label }}</span>
+        </p>
+      }
+
+      <h3>
+        {{ 'wellness.dash.training.records' | t: { n: v.training.records.count } }}
+        @if (vsPct(v.training.records.count, v.training.records.prevCount); as d) {
+          <small class="oh-muted">{{ d }}</small>
+        }
+      </h3>
+      @if (v.training.records.latest.length) {
+        <ul class="records">
+          @for (r of v.training.records.latest; track r.sessionId + r.key + r.kind + r.value) {
+            <li>
+              <a [routerLink]="['/bienestar/entrenamiento/historial', r.sessionId]">
+                <span class="name">{{ exerciseName(r.key) }}</span>
+                <strong>{{ recordValue(r) }}</strong>
+                <small class="oh-muted">{{ recordKind(r) }} · {{ short(r.date) }}</small>
+              </a>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="oh-muted">{{ 'wellness.dash.training.noRecords' | t }}</p>
+      }
+
+      @if (exercises().length) {
+        <h3 id="curve-title">{{ 'wellness.dash.curve.title' | t }}</h3>
+        <div class="curve-controls">
+          <label class="oh-field">
+            <span class="oh-sr-only">{{ 'wellness.dash.curve.exercise' | t }}</span>
+            <select [value]="curveKey()" (change)="pickExercise($any($event.target).value)">
+              @for (e of exercises(); track e.key) {
+                <option [value]="e.key" [selected]="e.key === curveKey()">{{ e.name }}</option>
+              }
+            </select>
+          </label>
+          @if (metrics().length > 1) {
+            <div class="ranges" role="group" [attr.aria-label]="'wellness.dash.curve.metric' | t">
+              @for (m of metrics(); track m) {
+                <button
+                  type="button"
+                  class="chip"
+                  [attr.aria-pressed]="curveMetric() === m"
+                  (click)="curveMetric.set(m)"
+                >
+                  {{ key('wellness.dash.curve.' + m) | t }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+        @if (curvePoints().length) {
+          <oh-curve-chart
+            [points]="curvePoints()"
+            [format]="curveFormat()"
+            [label]="'wellness.dash.curve.aria' | t: { name: exerciseName(curveKey()!) }"
+          />
+          <p class="oh-hint">{{ 'wellness.dash.curve.hint' | t }}</p>
+        } @else if (v.offline) {
+          <p class="oh-muted">{{ 'wellness.dash.curve.offline' | t }}</p>
+        }
+      }
+    </section>
+
+    <!-- ======== Mapa muscular ======== -->
+    @if (muscleSets(); as sets) {
+      <section class="oh-panel" aria-labelledby="muscles-title">
+        <oh-volume-panel
+          headingId="muscles-title"
+          [volume]="sets"
+          [minimums]="muscleMinimums()"
+          [editable]="false"
+          [note]="'wellness.dash.musclesNote' | t"
+        />
+      </section>
+    }
+
+    <!-- ======== Nutrición ======== -->
+    <section class="oh-panel" aria-labelledby="nutrition-title">
+      <div class="section-head">
+        <h2 id="nutrition-title">{{ 'wellness.dash.nutrition.title' | t }}</h2>
+        <a class="oh-btn oh-btn--text" routerLink="/bienestar/nutricion">{{
+          'wellness.dash.nutrition.today' | t
+        }}</a>
+      </div>
+      @if (!v.habits && v.nutrition.average; as a) {
+        @if (v.nutrition.target; as goal) {
+          <div class="kcal">
+            <div class="kcal-head">
+              <span>{{ 'wellness.dash.nutrition.kcal' | t }}</span>
+              @if (!plain()) {
+                <strong>{{
+                  'wellness.dash.nutrition.kcalOf' | t: { n: num(a.kcal), goal: num(goal.kcal) }
+                }}</strong>
+              }
+            </div>
+            <span class="meter" aria-hidden="true"
+              ><i [style.width.%]="barPct(a.kcal, goal.kcal)"></i
+            ></span>
+            <small>{{ kcalState(a.kcal, goal.kcal) }}</small>
+          </div>
+          <ul class="macros">
+            @for (m of ['protein', 'carbs', 'fat']; track m) {
+              <li>
+                <span>{{ key('wellness.dash.nutrition.' + m) | t }}</span>
+                @if (!plain()) {
+                  <span class="oh-muted">{{ num($any(a)[m]) }} / {{ num($any(goal)[m]) }} g</span>
+                }
+                <span class="meter" aria-hidden="true"
+                  ><i [style.width.%]="barPct($any(a)[m], $any(goal)[m])"></i
+                ></span>
+              </li>
+            }
+          </ul>
+        } @else if (!plain()) {
+          <p>{{ 'wellness.dash.nutrition.avgOnly' | t: { n: num(a.kcal) } }}</p>
+        }
+      }
+      <dl class="stats">
+        <div>
+          <dt>{{ 'wellness.dash.nutrition.days' | t }}</dt>
+          <dd>
+            <strong>{{ 'wellness.dash.daysN' | t: { n: v.nutrition.daysLogged } }}</strong>
+            @if (vsPct(v.nutrition.daysLogged, v.nutrition.prevDaysLogged); as d) {
+              <small>{{ d }}</small>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'wellness.dash.nutrition.streak' | t }}</dt>
+          <dd>
+            <strong>{{ 'wellness.dash.daysN' | t: { n: v.nutrition.streak.current } }}</strong>
+            <small>{{ 'wellness.dash.bestN' | t: { n: v.nutrition.streak.best } }}</small>
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'wellness.dash.nutrition.water' | t }}</dt>
+          <dd>
+            <strong>{{
+              v.nutrition.water.avgMl !== null ? liters(v.nutrition.water.avgMl) : '—'
+            }}</strong>
+            <small>{{
+              'wellness.dash.nutrition.waterMet' | t: { n: v.nutrition.water.daysMet }
+            }}</small>
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <!-- ======== El año ======== -->
+    <section class="oh-panel" aria-labelledby="year-title">
+      <h2 id="year-title">{{ 'wellness.dash.year' | t }}</h2>
+      <oh-year-calendar [weeks]="calendar()" />
+    </section>
+  } @else if (!error()) {
+    <p class="oh-muted" role="status">{{ 'common.loading' | t }}</p>
+  }
+</div>
