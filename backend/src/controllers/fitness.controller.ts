@@ -4,6 +4,7 @@ import { runInBackground } from '../lib/background.js';
 import { RANGES, type ProgressRange } from '../lib/progress.js';
 import { fitnessService } from '../services/fitness.service.js';
 import { achievementsService } from '../services/achievements.service.js';
+import { progressRepository } from '../repositories/progress.repository.js';
 import { progressService } from '../services/progress.service.js';
 import { wellnessPushService } from '../services/wellness-push.service.js';
 
@@ -34,6 +35,10 @@ export const fitnessController = {
 
   async exportProgress(req: Request, res: Response): Promise<void> {
     res.json(await progressService.export(currentUserId(req), rangeOf(req.query.range)));
+  },
+
+  async firstSteps(req: Request, res: Response): Promise<void> {
+    res.json(await progressRepository.firstSteps(currentUserId(req)));
   },
 
   async achievements(req: Request, res: Response): Promise<void> {
