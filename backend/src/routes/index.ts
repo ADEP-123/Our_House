@@ -21,6 +21,7 @@ import { foodsRoutes } from './foods.routes.js';
 import { recipesRoutes } from './recipes.routes.js';
 import { nutritionRoutes } from './nutrition.routes.js';
 import { familyMenuRoutes } from './menu.routes.js';
+import { familyChallengesRoutes } from './challenges.routes.js';
 import { pushRoutes } from './push.routes.js';
 import { trainingRoutes } from './training.routes.js';
 
@@ -41,6 +42,7 @@ apiRouter.use('/families/:familyId/budgets', familyBudgetsRoutes);
 apiRouter.use('/families/:familyId/scheduled', familyScheduledRoutes);
 apiRouter.use('/families/:familyId/debts', familyDebtsRoutes);
 apiRouter.use('/families/:familyId/menu', familyMenuRoutes);
+apiRouter.use('/families/:familyId/challenges', familyChallengesRoutes);
 apiRouter.use('/families/:familyId', familyFinanceIoRoutes);
 apiRouter.use('/families', familiesRoutes);
 apiRouter.use('/lists', listsRoutes);

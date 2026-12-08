@@ -11,6 +11,7 @@ import { reopenDueItems } from '../services/repeat.service.js';
 import { pushService } from '../services/push.service.js';
 import { remindersService } from '../services/reminders.service.js';
 import { wellnessPushService } from '../services/wellness-push.service.js';
+import { challengesService } from '../services/challenges.service.js';
 
 /** Solo quien tiene CRON_SECRET (el workflow de GitHub) puede disparar los envíos programados. */
 function requireCronSecret(req: Request): void {
@@ -51,11 +52,16 @@ export const cronController = {
       console.error('[push bienestar] proceso', err);
       return { wellnessPush: 0 };
     });
+    // Retos de grupo: aviso a la mitad y al cumplirse (con el logro)
+    const challengeNotices = await challengesService.run().catch((err) => {
+      console.error('[retos] proceso', err);
+      return 0;
+    });
     // Push que esperaban: los de horas de silencio y los de "Recordarme en 1 hora"
     const pushQueued = await pushService.flush().catch((err) => {
       console.error('[push] cola', err);
       return 0;
     });
-    res.json({ ...reminders, ...scheduled, ...cards, ...debts, ...wellness, pushQueued });
+    res.json({ ...reminders, ...scheduled, ...cards, ...debts, ...wellness, challengeNotices, pushQueued });
   },
 };
