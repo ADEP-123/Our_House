@@ -44,6 +44,7 @@ import { TrainingPlan, TrainingService } from './training.service';
 import { VolumePanelComponent } from './volume-panel.component';
 import { SharedPlansComponent } from './shared-plans.component';
 import { CalendarRemindersComponent } from './calendar-reminders.component';
+import { WellnessTour } from '../tutorial/wellness-tour';
 
 /**
  * Entrenamiento: el plan activo (la semana, el detalle de cada día con calentamiento y descarga, el volumen
@@ -67,6 +68,7 @@ import { CalendarRemindersComponent } from './calendar-reminders.component';
 })
 export class TrainingPage implements OnInit {
   private readonly service = inject(TrainingService);
+  private readonly tour = inject(WellnessTour);
   private readonly wellness = inject(WellnessService);
   private readonly index = inject(ExerciseIndexService);
   private readonly sessions = inject(SessionsService);
@@ -248,6 +250,7 @@ export class TrainingPage implements OnInit {
   protected readonly dayRoutine = computed(() => this.routineOf(this.active(), this.selected()));
 
   async ngOnInit(): Promise<void> {
+    this.tour.offer(null);
     void this.index.load();
     void this.live.ready;
     await this.reload(true);

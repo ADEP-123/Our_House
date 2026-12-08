@@ -33,6 +33,7 @@ import {
   toItem,
   withEntries,
 } from './nutrition-log.service';
+import { WellnessTour } from '../tutorial/wellness-tour';
 
 /**
  * Registro del día: calorías contra la meta (más el entrenamiento si la persona lo activó), macros, fibra y sodio
@@ -55,6 +56,7 @@ import {
 })
 export class NutritionDayPage implements OnInit {
   private readonly service = inject(NutritionLogService);
+  private readonly tour = inject(WellnessTour);
   private readonly i18n = inject(I18n);
   private readonly toast = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
@@ -82,6 +84,7 @@ export class NutritionDayPage implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
+    this.tour.offer(null);
     const fecha = this.route.snapshot.queryParamMap.get('fecha');
     const asked = fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : null;
     await this.load(asked ?? this.localDate);

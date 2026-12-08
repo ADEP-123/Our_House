@@ -1,6 +1,7 @@
 <a class="back" routerLink="/bienestar">← {{ 'wellness.form.back' | t }}</a>
 
 <div class="page">
+  <oh-wellness-practice-banner />
   <header class="head">
     <h1>{{ (creating() ? 'wellness.form.createTitle' : 'wellness.form.editTitle') | t }}</h1>
     <p class="oh-muted">{{ 'wellness.form.intro' | t }}</p>
@@ -183,7 +184,7 @@
       </section>
 
       <!-- Objetivo -->
-      <section class="oh-panel">
+      <section class="oh-panel" data-tour="goal">
         @if (habits(); as reason) {
           <h2>{{ 'wellness.energy.habitsTitle' | t }}</h2>
           <p>
@@ -338,7 +339,7 @@
       </section>
 
       <!-- Recordatorio de pesaje -->
-      <section class="oh-panel">
+      <section class="oh-panel" data-tour="reminder">
         <fieldset>
           <legend class="h2">{{ 'wellness.form.reminder' | t }}</legend>
           <div class="chips">
@@ -409,7 +410,7 @@
       </section>
 
       <!-- Privacidad -->
-      <section class="oh-panel">
+      <section class="oh-panel" data-tour="privacy">
         <fieldset>
           <legend class="h2">{{ 'wellness.form.privacy' | t }}</legend>
           <div class="segmented three">

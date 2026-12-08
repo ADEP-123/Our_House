@@ -1,16 +1,17 @@
 <div class="page">
+  <oh-wellness-practice-banner />
   <header class="head">
     <div class="title">
-      <h1>{{ 'wellness.title' | t }}</h1>
+      <h1 class="title-row">{{ 'wellness.title' | t }} <oh-tutorial-button tutorial="wellness-profile" /></h1>
       <oh-wellness-nav />
       <p class="intro">{{ 'wellness.intro' | t }}</p>
     </div>
     @if (profile() && !viewing() && !me()?.offline) {
       <div class="head-actions">
-        <a class="oh-btn oh-btn--outline" routerLink="/bienestar/perfil">{{
+        <a class="oh-btn oh-btn--outline" routerLink="/bienestar/perfil" data-tour="edit-profile">{{
           'wellness.editProfile' | t
         }}</a>
-        <button type="button" class="oh-btn oh-btn--filled" (click)="openMeasure()">
+        <button type="button" class="oh-btn oh-btn--filled" (click)="openMeasure()" data-tour="add-measure">
           {{ 'wellness.addMeasurement' | t }}
         </button>
       </div>
@@ -160,7 +161,7 @@
       }
     }
 
-    <section class="oh-panel hero" aria-labelledby="hero-title">
+    <section class="oh-panel hero" aria-labelledby="hero-title" data-tour="hero">
       <h2 id="hero-title" class="goal-name">{{ goalLabel(profile()!.goal) }}</h2>
       @if (plan()?.currentKg; as current) {
         <div class="hero-numbers">
@@ -234,7 +235,7 @@
       }
     </section>
 
-    <section class="oh-panel energy" aria-labelledby="energy-title">
+    <section class="oh-panel energy" aria-labelledby="energy-title" data-tour="energy">
       <h2 id="energy-title">
         {{ (me()!.habits ? 'wellness.energy.habitsTitle' : 'wellness.energy.title') | t }}
       </h2>
@@ -310,7 +311,7 @@
 
     <ng-container *ngTemplateOutlet="numbersBlock; context: { readonly: false }" />
 
-    <section class="oh-panel" aria-label="{{ 'wellness.numbers.label' | t }}">
+    <section class="oh-panel" aria-label="{{ 'wellness.numbers.label' | t }}" data-tour="numbers">
       <oh-numbers-toggle />
     </section>
 
@@ -329,7 +330,7 @@
 
 <!-- Medidas, gráfica e historial: los míos o los de quien comparte sus cifras -->
 <ng-template #numbersBlock let-readonly="readonly">
-  <section class="oh-panel body" aria-labelledby="body-title">
+  <section class="oh-panel body" aria-labelledby="body-title" data-tour="body">
     <h2 id="body-title">{{ 'wellness.body.title' | t }}</h2>
     <div class="body-grid">
       <oh-body-figure [measures]="measures()" [units]="units()" [plain]="plain()" />
@@ -363,7 +364,7 @@
     </div>
   </section>
 
-  <section class="oh-panel chart" aria-labelledby="chart-title">
+  <section class="oh-panel chart" aria-labelledby="chart-title" data-tour="chart">
     <div class="section-head">
       <h2 id="chart-title">{{ 'wellness.chart.title' | t }}</h2>
       <div class="ranges" role="group" [attr.aria-label]="'wellness.chart.title' | t">

@@ -10,6 +10,7 @@ import { ExerciseLibraryService, LibraryData, libraryPhoto } from './exercise-li
 import type { Drawing } from './figure-engine';
 import { MuscleMapComponent } from './muscle-map.component';
 import { EQUIPMENT, EquipmentId, MUSCLES, Muscle, fold } from './muscles';
+import { WellnessTour } from '../tutorial/wellness-tour';
 
 /** Una tarjeta del catálogo: un ejercicio dibujado o uno propio (mío o de alguien de mis grupos) */
 interface Card {
@@ -56,7 +57,7 @@ const PAGE = 30;
         }
       </div>
 
-      <div class="seg" role="group" [attr.aria-label]="'wellness.library.tabs' | t">
+      <div class="seg" role="group" [attr.aria-label]="'wellness.library.tabs' | t" data-tour="exercise-sources">
         <button type="button" [attr.aria-pressed]="!library()" (click)="setLibrary(false)">
           {{ 'wellness.library.drawn' | t }}
         </button>
@@ -68,7 +69,7 @@ const PAGE = 30;
         <p class="lib-intro">{{ 'wellness.library.intro' | t }}</p>
       }
 
-      <div class="filters">
+      <div class="filters" data-tour="exercise-filters">
         <label class="search">
           <span class="oh-sr-only">{{ 'wellness.exercises.search' | t }}</span>
           <input
@@ -219,6 +220,7 @@ export class ExercisesPage implements OnInit {
   private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly tour = inject(WellnessTour);
   private readonly customService = inject(CustomExercisesService);
   private readonly libraryService = inject(ExerciseLibraryService);
 
@@ -318,6 +320,8 @@ export class ExercisesPage implements OnInit {
   );
 
   async ngOnInit(): Promise<void> {
+    // La primera vez en Bienestar, la vuelta rápida
+    this.tour.offer(null);
     if (this.library()) void this.loadLibrary();
     try {
       const { exercises, offline } = await this.customService.list();

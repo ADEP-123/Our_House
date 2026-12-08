@@ -1,0 +1,750 @@
+import { HttpRequest } from '@angular/common/http';
+import { PracticeHandler, PracticeResponse } from '../../tutorial/practice-mode.service';
+import { fitnessPlan, navyBodyFat, weighReminder, weightTrend } from '../fitness-calc';
+import type { Nutrients } from '../nutrition/food-calc';
+import type {
+  Achievement,
+  ChallengeList,
+  CurvePoint,
+  GroupRow,
+  ProgressRange,
+  ProgressView,
+  RecordHit,
+} from '../progress/progress.service';
+import { bestOf, setRecord, type Best } from '../training/training-calc';
+import type {
+  FitnessMe,
+  FitnessProfile,
+  HabitsReason,
+  Measurement,
+  MeasurementInput,
+  ProfileInput,
+  Units,
+} from '../wellness.models';
+import { isoTime, shiftIso } from '../wellness-logic';
+
+/** Quién hace el tutorial: su nombre, idioma, unidades y si está en modo hábitos */
+export interface WellnessPracticeUser {
+  id: string;
+  nickname: string;
+  locale: 'es' | 'en';
+  habits: HabitsReason;
+  /** Hoy en el dispositivo (AAAA-MM-DD) y la hora, para el aviso de pesaje */
+  today: string;
+  hour: number;
+}
+
+interface PSet {
+  done: boolean;
+  weightKg: number | null;
+  reps: number | null;
+  minutes?: number | null;
+}
+
+interface PSession {
+  id: string;
+  date: string;
+  routineName: string | null;
+  exercises: {
+    id: string;
+    source: 'drawn';
+    exerciseId: string;
+    kind: 'strength' | 'cardio';
+    sets: PSet[];
+  }[];
+}
+
+interface PDay extends Nutrients {
+  date: string;
+  waterMl: number;
+}
+
+type Route = [string, RegExp, (m: RegExpMatchArray, req: HttpRequest<unknown>) => PracticeResponse];
+
+const RANGES: Record<ProgressRange, number | null> = {
+  '4w': 4,
+  '3m': 13,
+  '6m': 26,
+  '1y': 52,
+  all: null,
+};
+const ok = (body: unknown): PracticeResponse => ({ status: 200, body });
+const r1 = (n: number) => Math.round(n * 10) / 10;
+/** Lunes de la semana de una fecha */
+const monday = (iso: string) =>
+  shiftIso(iso, -((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7));
+const between = (d: string, from: string, to: string) => d >= from && d <= to;
+
+/** Días del plan de práctica: lunes, miércoles y viernes */
+const PLAN_DAYS = [1, 3, 5];
+const WATER_GOAL = 2400;
+
+/**
+ * Práctica de Bienestar: una persona de ejemplo con perfil (70 kg, objetivo bajar), un mes de entrenamientos de
+ * lunes, miércoles y viernes y unos días de comidas. Responde en memoria el perfil, las medidas y Progreso; nada
+ * llega al servidor. Lo que cambia la persona (perfil, pesaje) se ve en toda la pantalla.
+ */
+export class WellnessPractice implements PracticeHandler {
+  private profile: FitnessProfile;
+  private measurements: Measurement[] = [];
+  private sessions: PSession[] = [];
+  private days: PDay[] = [];
+  private achievements: Achievement[];
+  private joined = true;
+  private readonly events: Record<string, number> = {};
+  private seq = 0;
+  private readonly routes: Route[];
+
+  constructor(private readonly user: WellnessPracticeUser) {
+    const t = user.today;
+    const units: Units = user.locale === 'en' ? 'imperial' : 'metric';
+    const habits = user.habits !== null;
+    this.profile = {
+      sex: 'female',
+      birthDate: habits ? shiftIso(t, -365 * 15) : '1990-04-12',
+      heightCm: 165,
+      activity: 'moderate',
+      units,
+      goal: habits ? 'maintain' : 'lose',
+      targetWeightKg: habits ? null : 65,
+      targetDate: null,
+      adjustPct: null,
+      goalStartedOn: shiftIso(t, -35),
+      shareMode: 'private',
+      shareNumbers: false,
+      addTrainingKcal: false,
+      weighEveryDays: 7,
+      weighWeekday: null,
+      weighHour: 8,
+      viewers: [],
+    };
+    // Un pesaje por semana: hoy toca el siguiente
+    [70.4, 70, 69.6, 69.3, 68.9].forEach((kg, i) =>
+      this.addMeasurement({
+        date: shiftIso(t, -35 + i * 7),
+        weightKg: kg,
+        waistCm: i === 0 ? 84 : i === 4 ? 82 : null,
+        neckCm: i === 0 ? 33 : null,
+      }),
+    );
+    this.seedTraining();
+    this.seedNutrition();
+    this.achievements = [
+      {
+        key: 'first_training',
+        kind: 'first_training',
+        date: this.sessions[0]?.date ?? t,
+        data: {},
+        seen: true,
+      },
+      {
+        key: 'streak4:practice',
+        kind: 'streak',
+        date: shiftIso(t, -3),
+        data: { weeks: 4 },
+        seen: false,
+      },
+    ];
+    this.routes = [
+      ['GET', /^\/api\/fitness\/profile$/, () => ok(this.me())],
+      ['PUT', /^\/api\/fitness\/profile$/, (_, req) => this.saveProfile(req.body as ProfileInput)],
+      [
+        'POST',
+        /^\/api\/fitness\/measurements$/,
+        (_, req) => this.postMeasurement(req.body as MeasurementInput),
+      ],
+      [
+        'PATCH',
+        /^\/api\/fitness\/measurements\/([^/]+)$/,
+        (m, req) => this.patchMeasurement(m[1]!, req.body as MeasurementInput),
+      ],
+      ['DELETE', /^\/api\/fitness\/measurements\/([^/]+)$/, (m) => this.deleteMeasurement(m[1]!)],
+      ['GET', /^\/api\/fitness\/people$/, () => ok({ people: [] })],
+      ['GET', /^\/api\/fitness\/progress$/, (_, req) => ok(this.overview(this.range(req)))],
+      [
+        'GET',
+        /^\/api\/fitness\/progress\/exercise$/,
+        (_, req) => ok({ points: this.curve(req.params.get('key') ?? '', this.range(req)) }),
+      ],
+      ['GET', /^\/api\/fitness\/progress\/group$/, () => ok({ people: this.group() })],
+      [
+        'GET',
+        /^\/api\/fitness\/achievements$/,
+        () => ok({ mine: this.achievements, group: this.groupAchievements() }),
+      ],
+      ['POST', /^\/api\/fitness\/achievements\/seen$/, () => this.markSeen()],
+      ['GET', /^\/api\/fitness\/first-steps$/, () => ok({ profile: true, plan: true, meal: true })],
+      ['GET', /^\/api\/families\/[^/]+\/challenges$/, () => ok(this.challenges())],
+      [
+        'PUT',
+        /^\/api\/families\/[^/]+\/challenges\/[^/]+\/joined$/,
+        (_, req) => this.join((req.body as { joined: boolean }).joined),
+      ],
+    ];
+  }
+
+  owns(url: string): boolean {
+    return /^\/api\/fitness\//.test(url) || /^\/api\/families\/[^/]+\/challenges(\/|$)/.test(url);
+  }
+
+  handle(req: HttpRequest<unknown>): PracticeResponse | null {
+    const url = req.url.split('?')[0]!;
+    for (const [method, pattern, handler] of this.routes) {
+      if (method !== req.method) continue;
+      const m = url.match(pattern);
+      if (m) return handler(m, req);
+    }
+    return null;
+  }
+
+  /** Cuántas veces pasó cada cosa (los pasos que piden una acción avanzan con esto) */
+  counts(): Record<string, number> {
+    return { ...this.events };
+  }
+
+  private emit(event: string): void {
+    this.events[event] = (this.events[event] ?? 0) + 1;
+  }
+
+  private newId(): string {
+    return crypto.randomUUID?.() ?? `p-${Date.now()}-${++this.seq}`;
+  }
+
+  private range(req: HttpRequest<unknown>): ProgressRange {
+    const r =
+      req.params.get('range') ?? new URL(req.urlWithParams, 'http://x').searchParams.get('range');
+    return r && r in RANGES ? (r as ProgressRange) : '3m';
+  }
+
+  // ---------- Perfil y medidas ----------
+
+  me(): FitnessMe {
+    const today = this.user.today;
+    const habits = this.user.habits !== null;
+    const plan = fitnessPlan(this.profile, this.measurements, today, habits);
+    return {
+      today,
+      profile: this.profile,
+      habits: this.user.habits,
+      plan,
+      weigh: weighReminder(
+        {
+          everyDays: this.profile.weighEveryDays,
+          weekday: this.profile.weighWeekday,
+          hour: this.profile.weighHour,
+        },
+        plan.lastWeighIn ?? null,
+        today,
+        this.user.hour,
+      ),
+      measurements: this.withTrend(),
+      contacts: [],
+    };
+  }
+
+  private withTrend(): Measurement[] {
+    const trend = weightTrend(
+      this.measurements
+        .filter((m) => m.weightKg !== null)
+        .map((m) => ({ date: m.date, weightKg: m.weightKg! })),
+    );
+    let i = 0;
+    return this.measurements.map((m) => ({
+      ...m,
+      trendKg: m.weightKg !== null ? trend[i++]! : null,
+      estimatedFatPct: navyBodyFat(
+        this.profile.sex,
+        this.profile.heightCm,
+        m.waistCm,
+        m.neckCm,
+        m.hipCm,
+      ),
+    }));
+  }
+
+  private addMeasurement(input: MeasurementInput): Measurement {
+    const m: Measurement = {
+      id: input.id ?? this.newId(),
+      date: input.date,
+      weightKg: input.weightKg ?? null,
+      trendKg: null,
+      bodyFatPct: input.bodyFatPct ?? null,
+      estimatedFatPct: null,
+      waistCm: input.waistCm ?? null,
+      neckCm: input.neckCm ?? null,
+      hipCm: input.hipCm ?? null,
+      armCm: input.armCm ?? null,
+      thighCm: input.thighCm ?? null,
+      note: input.note ?? null,
+    };
+    this.measurements = [...this.measurements.filter((x) => x.date !== m.date), m].sort((a, b) =>
+      a.date.localeCompare(b.date),
+    );
+    return m;
+  }
+
+  private saveProfile(input: ProfileInput): PracticeResponse {
+    const { weightKg, ...rest } = input;
+    const changed =
+      rest.goal !== this.profile.goal || rest.targetWeightKg !== this.profile.targetWeightKg;
+    this.profile = {
+      ...this.profile,
+      ...rest,
+      goalStartedOn: changed ? this.user.today : this.profile.goalStartedOn,
+    };
+    if (weightKg != null) this.addMeasurement({ date: this.user.today, weightKg });
+    this.emit('profile.saved');
+    return ok(this.me());
+  }
+
+  private postMeasurement(input: MeasurementInput): PracticeResponse {
+    if (input.date > this.user.today)
+      return { status: 400, body: { error: 'FITNESS_DATE_FUTURE' } };
+    if (this.measurements.some((m) => m.date === input.date && m.id !== input.id))
+      return { status: 409, body: { error: 'FITNESS_DATE_TAKEN' } };
+    this.addMeasurement(input);
+    this.emit('measurement.saved');
+    return { status: 201, body: this.me() };
+  }
+
+  private patchMeasurement(id: string, input: MeasurementInput): PracticeResponse {
+    const before = this.measurements.find((m) => m.id === id);
+    if (!before) return { status: 404, body: { error: 'FITNESS_MEASUREMENT_NOT_FOUND' } };
+    this.measurements = this.measurements.filter((m) => m.id !== id);
+    this.addMeasurement({ ...before, ...input, id });
+    this.emit('measurement.saved');
+    return ok(this.me());
+  }
+
+  private deleteMeasurement(id: string): PracticeResponse {
+    this.measurements = this.measurements.filter((m) => m.id !== id);
+    return ok(this.me());
+  }
+
+  // ---------- Entrenamiento y comidas de ejemplo ----------
+
+  /** Cuatro semanas de lunes, miércoles y viernes (falta un viernes) y lo que va de esta */
+  private seedTraining(): void {
+    const t = this.user.today;
+    const start = shiftIso(monday(t), -28);
+    let n = 0;
+    for (let d = start; d < t; d = shiftIso(d, 1)) {
+      const weekday = (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7 || 7;
+      if (!PLAN_DAYS.includes(weekday) || d === shiftIso(start, 11)) continue;
+      const kg = (base: number) => base + Math.floor(n / 3) * 2.5;
+      this.sessions.push({
+        id: this.newId(),
+        date: d,
+        routineName: n % 2 ? 'B' : 'A',
+        exercises: [
+          {
+            id: this.newId(),
+            source: 'drawn',
+            exerciseId: 'goblet_squat',
+            kind: 'strength',
+            sets: [1, 2, 3].map(() => ({ done: true, weightKg: kg(12), reps: 10 })),
+          },
+          {
+            id: this.newId(),
+            source: 'drawn',
+            exerciseId: 'dumbbell_bench_press',
+            kind: 'strength',
+            sets: [1, 2, 3].map(() => ({ done: true, weightKg: kg(8), reps: 10 })),
+          },
+          {
+            id: this.newId(),
+            source: 'drawn',
+            exerciseId: 'dumbbell_row',
+            kind: 'strength',
+            sets: [1, 2, 3].map(() => ({ done: true, weightKg: kg(10), reps: 10 })),
+          },
+          {
+            id: this.newId(),
+            source: 'drawn',
+            exerciseId: 'push_up',
+            kind: 'strength',
+            sets: [1, 2].map(() => ({ done: true, weightKg: null, reps: 8 + Math.floor(n / 3) })),
+          },
+        ],
+      });
+      n++;
+    }
+  }
+
+  /** Doce días de comidas (falta uno) con el agua de cada día */
+  private seedNutrition(): void {
+    const t = this.user.today;
+    for (let i = 12; i >= 1; i--) {
+      if (i === 5) continue;
+      const kcal = 1700 + ((i * 37) % 260);
+      this.days.push({
+        date: shiftIso(t, -i),
+        kcal,
+        protein: 95 + ((i * 7) % 30),
+        carbs: Math.round((kcal * 0.45) / 4),
+        fat: Math.round((kcal * 0.3) / 9),
+        fiber: 20,
+        sugar: 40,
+        sodium: 2000,
+        waterMl: 1600 + ((i * 230) % 1100),
+      });
+    }
+  }
+
+  // ---------- Progreso ----------
+
+  private period(range: ProgressRange) {
+    const today = this.user.today;
+    const n = RANGES[range];
+    if (n === null) {
+      const first =
+        [this.measurements[0]?.date, this.sessions[0]?.date, this.days[0]?.date]
+          .filter(Boolean)
+          .sort()[0] ?? today;
+      const from = monday(first);
+      return {
+        from,
+        weeks: Math.round((isoTime(monday(today)) - isoTime(from)) / (7 * 86_400_000)) + 1,
+        prev: null,
+      };
+    }
+    const from = shiftIso(monday(today), -7 * (n - 1));
+    return { from, weeks: n, prev: { from: shiftIso(from, -7 * n), to: shiftIso(from, -1) } };
+  }
+
+  /** Récords con la misma regla del detalle de la sesión (la primera vez de un ejercicio no hay) */
+  private records(): RecordHit[] {
+    const prior = new Map<string, Best>();
+    const out: RecordHit[] = [];
+    for (const s of this.sessions)
+      for (const e of s.exercises.filter((x) => x.kind === 'strength')) {
+        const key = `drawn:${e.exerciseId}`;
+        let best = prior.get(key) ?? null;
+        for (const set of e.sets) {
+          const kind = setRecord(set, best);
+          if (kind)
+            out.push({
+              date: s.date,
+              sessionId: s.id,
+              key,
+              kind,
+              value:
+                kind === 'reps'
+                  ? set.reps!
+                  : kind === 'weight'
+                    ? set.weightKg!
+                    : bestOf([set]).e1rm!,
+            });
+          if (best) best = bestOf([set], best);
+        }
+        prior.set(key, bestOf(e.sets, prior.get(key)));
+      }
+    return out;
+  }
+
+  private trainedDates = () => [...new Set(this.sessions.map((s) => s.date))].sort();
+
+  private stats(from: string, to: string) {
+    const sessions = this.sessions.filter((s) => between(s.date, from, to));
+    const sets = sessions.flatMap((s) =>
+      s.exercises
+        .filter((e) => e.kind === 'strength')
+        .flatMap((e) => e.sets.filter((x) => x.done && x.reps)),
+    );
+    const body =
+      this.withTrend()
+        .filter((m) => m.trendKg !== null)
+        .at(-1)?.trendKg ?? 70;
+    return {
+      days: new Set(sessions.map((s) => s.date)).size,
+      sets: sets.length,
+      volumeKg: Math.round(sets.reduce((n, x) => n + (x.weightKg || body) * (x.reps ?? 0), 0)),
+    };
+  }
+
+  private compliance(from: string, to: string): number | null {
+    const trained = new Set(this.trainedDates());
+    let done = 0;
+    let planned = 0;
+    for (let w = monday(from); w <= to; w = shiftIso(w, 7)) {
+      const days = PLAN_DAYS.map((d) => shiftIso(w, d - 1)).filter((d) => between(d, from, to));
+      planned += days.length;
+      done += Math.min(
+        days.length,
+        [...trained].filter((d) => between(d, w, shiftIso(w, 6))).length,
+      );
+    }
+    return planned ? Math.round((done / planned) * 100) : null;
+  }
+
+  /** Semanas seguidas con los 3 días del plan; la actual suma si ya se cumplió */
+  private weekStreak(): { current: number; best: number } {
+    const trained = this.trainedDates();
+    const thisWeek = monday(this.user.today);
+    let run = 0;
+    let best = 0;
+    for (let w = monday(trained[0] ?? thisWeek); w <= thisWeek; w = shiftIso(w, 7)) {
+      const met = trained.filter((d) => between(d, w, shiftIso(w, 6))).length >= PLAN_DAYS.length;
+      if (w === thisWeek) run += met ? 1 : 0;
+      else run = met ? run + 1 : 0;
+      best = Math.max(best, run);
+    }
+    return { current: run, best };
+  }
+
+  private dayStreak(): { current: number; best: number } {
+    const set = new Set(this.days.map((d) => d.date));
+    let current = 0;
+    for (
+      let d = set.has(this.user.today) ? this.user.today : shiftIso(this.user.today, -1);
+      set.has(d);
+      d = shiftIso(d, -1)
+    )
+      current++;
+    let best = 0;
+    let run = 0;
+    let prev = '';
+    for (const d of [...set].sort()) {
+      run = prev && shiftIso(prev, 1) === d ? run + 1 : 1;
+      best = Math.max(best, run);
+      prev = d;
+    }
+    return { current, best };
+  }
+
+  private average(from: string, to: string): Nutrients | null {
+    const days = this.days.filter((d) => between(d.date, from, to));
+    if (!days.length) return null;
+    const avg = (k: keyof Nutrients) => r1(days.reduce((n, d) => n + (d[k] ?? 0), 0) / days.length);
+    return {
+      kcal: Math.round(avg('kcal')),
+      protein: avg('protein'),
+      carbs: avg('carbs'),
+      fat: avg('fat'),
+      fiber: avg('fiber'),
+      sugar: avg('sugar'),
+      sodium: avg('sodium'),
+    };
+  }
+
+  private change(
+    from: string,
+    to: string,
+    value: (m: Measurement) => number | null,
+  ): number | null {
+    const known = this.withTrend().filter((m) => value(m) !== null && m.date <= to);
+    const start = known.filter((m) => m.date < from).at(-1) ?? known.find((m) => m.date >= from);
+    const end = known.filter((m) => m.date >= from).at(-1);
+    return start && end && start !== end ? r1(value(end)! - value(start)!) : null;
+  }
+
+  overview(range: ProgressRange): ProgressView {
+    const today = this.user.today;
+    const p = this.period(range);
+    const prev = p.prev;
+    const now = this.stats(p.from, today);
+    const before = prev ? this.stats(prev.from, prev.to) : null;
+    const hits = this.records();
+    const inPeriod = hits.filter((h) => between(h.date, p.from, today));
+    const bySets = new Map<string, { sets: number; sessions: Set<string> }>();
+    for (const s of this.sessions.filter((x) => between(x.date, p.from, today)))
+      for (const e of s.exercises) {
+        const k = bySets.get(e.exerciseId) ?? { sets: 0, sessions: new Set<string>() };
+        k.sets += e.sets.filter((x) => x.done && x.reps).length;
+        k.sessions.add(s.id);
+        bySets.set(e.exerciseId, k);
+      }
+    const weeks: ProgressView['training']['weeks'] = [];
+    for (let w = p.from; w <= today; w = shiftIso(w, 7)) {
+      const st = this.stats(w, shiftIso(w, 6));
+      weeks.push({ week: w, days: st.days, sets: st.sets, volumeKg: st.volumeKg });
+    }
+    const thisMonday = monday(today);
+    const calendarFrom = shiftIso(thisMonday, -7 * 52);
+    const water = this.days.filter((d) => between(d.date, p.from, today));
+    const unseen = this.achievements.filter((a) => !a.seen);
+    const goal = this.me().plan?.energy?.target ?? null;
+    return {
+      today,
+      range,
+      from: p.from,
+      to: today,
+      weeks: p.weeks,
+      prev,
+      habits: this.user.habits !== null,
+      units: this.profile.units,
+      body: {
+        points: this.withTrend()
+          .filter((m) => m.weightKg !== null && between(m.date, p.from, today))
+          .map((m) => ({ date: m.date, weightKg: m.weightKg!, trendKg: m.trendKg! })),
+        targetKg: this.profile.targetWeightKg,
+        weightChange: this.change(p.from, today, (m) => m.trendKg),
+        prevWeightChange: prev ? this.change(prev.from, prev.to, (m) => m.trendKg) : null,
+        waistChange: this.change(p.from, today, (m) => m.waistCm),
+        prevWaistChange: prev ? this.change(prev.from, prev.to, (m) => m.waistCm) : null,
+        fatChange: this.change(p.from, today, (m) => m.bodyFatPct ?? m.estimatedFatPct),
+      },
+      training: {
+        plannedDays: PLAN_DAYS.length,
+        compliance: { pct: this.compliance(p.from, today), done: now.days, planned: 0 },
+        prevCompliance: prev ? this.compliance(prev.from, prev.to) : null,
+        streak: this.weekStreak(),
+        trainedDays: now.days,
+        prevTrainedDays: before?.days ?? null,
+        sets: now.sets,
+        prevSets: before?.sets ?? null,
+        volumeKg: now.volumeKg,
+        prevVolumeKg: before?.volumeKg ?? null,
+        cardioMinutes: 0,
+        prevCardioMinutes: prev ? 0 : null,
+        weeks,
+        records: {
+          count: inPeriod.length,
+          prevCount: prev ? hits.filter((h) => between(h.date, prev.from, prev.to)).length : null,
+          latest: inPeriod.slice(-8).reverse(),
+        },
+        doneSets: [...bySets].map(([exerciseId, v]) => ({
+          source: 'drawn' as const,
+          exerciseId,
+          sets: v.sets,
+        })),
+        exercises: [...bySets]
+          .map(([id, v]) => ({ key: `drawn:${id}`, sessions: v.sessions.size }))
+          .sort((a, b) => b.sessions - a.sessions),
+      },
+      nutrition: {
+        target: goal
+          ? { kcal: goal.kcal, protein: goal.proteinG, carbs: goal.carbsG, fat: goal.fatG }
+          : null,
+        daysLogged: water.length,
+        prevDaysLogged: prev
+          ? this.days.filter((d) => between(d.date, prev.from, prev.to)).length
+          : null,
+        average: this.average(p.from, today),
+        prevAverage: prev ? this.average(prev.from, prev.to) : null,
+        water: {
+          goal: WATER_GOAL,
+          avgMl: water.length
+            ? Math.round(water.reduce((n, d) => n + d.waterMl, 0) / water.length)
+            : null,
+          daysMet: water.filter((d) => d.waterMl >= WATER_GOAL).length,
+        },
+        streak: this.dayStreak(),
+      },
+      thisWeek: {
+        from: thisMonday,
+        trainedDays: this.sessions.filter((s) => between(s.date, thisMonday, today)).length,
+        plannedDays: PLAN_DAYS.length,
+        records: hits.filter((h) => between(h.date, thisMonday, today)).length,
+        daysLogged: this.days.filter((d) => between(d.date, thisMonday, today)).length,
+        avgKcal: this.average(thisMonday, today)?.kcal ?? null,
+        waterDaysMet: this.days.filter(
+          (d) => between(d.date, thisMonday, today) && d.waterMl >= WATER_GOAL,
+        ).length,
+      },
+      calendar: {
+        from: calendarFrom,
+        trained: this.sessions.map((s) => ({ date: s.date, sessionId: s.id })),
+        logged: this.days.map((d) => d.date),
+      },
+      celebrate: unseen[0] ? { latest: unseen[0], more: unseen.length - 1 } : null,
+    };
+  }
+
+  curve(key: string, range: ProgressRange): CurvePoint[] {
+    const from = this.period(range).from;
+    const id = key.replace(/^drawn:/, '');
+    return this.sessions
+      .filter((s) => s.date >= from)
+      .flatMap((s) => {
+        const e = s.exercises.find((x) => x.exerciseId === id);
+        if (!e) return [];
+        const b = bestOf(e.sets);
+        return [
+          { date: s.date, sessionId: s.id, weightKg: b.weightKg, e1rm: b.e1rm, reps: b.reps },
+        ];
+      });
+  }
+
+  private markSeen(): PracticeResponse {
+    this.achievements = this.achievements.map((a) => ({ ...a, seen: true }));
+    this.emit('achievements.seen');
+    return { status: 204, body: null };
+  }
+
+  // ---------- Tu grupo (de ejemplo) ----------
+
+  private readonly sample = {
+    id: 'practice-sam',
+    nickname: 'Sam',
+    avatarUrl: null,
+    avatarPreset: null,
+  };
+
+  private group(): GroupRow[] {
+    return [
+      {
+        person: this.sample,
+        level: 'progress',
+        streak: 3,
+        compliance: 92,
+        trainedDays: 11,
+        loggedDays: 14,
+        direction: 'down',
+        weightChange: null,
+      },
+    ];
+  }
+
+  private groupAchievements(): Achievement[] {
+    return [
+      {
+        key: 'streak4:sam',
+        kind: 'streak',
+        date: shiftIso(this.user.today, -2),
+        data: { weeks: 4 },
+        person: { id: this.sample.id, nickname: this.sample.nickname },
+      },
+    ];
+  }
+
+  private challenges(): ChallengeList {
+    const t = this.user.today;
+    const start = monday(t);
+    const mine = this.joined ? this.sessions.filter((s) => s.date >= start).length : 0;
+    return {
+      today: t,
+      canManage: false,
+      challenges: [
+        {
+          id: 'practice-challenge',
+          title: this.user.locale === 'en' ? 'Active week' : 'Semana activa',
+          metric: 'training_days',
+          target: 8,
+          startsOn: start,
+          endsOn: shiftIso(start, 6),
+          status: 'active',
+          total: 3 + mine,
+          done: 3 + mine >= 8,
+          joined: this.joined,
+          people: [
+            { ...this.sample, joined: true, amount: 3 },
+            {
+              id: this.user.id,
+              nickname: this.user.nickname,
+              avatarUrl: null,
+              avatarPreset: null,
+              joined: this.joined,
+              amount: mine,
+            },
+          ],
+        },
+      ],
+    };
+  }
+
+  private join(joined: boolean): PracticeResponse {
+    this.joined = joined;
+    return ok(this.challenges());
+  }
+}
