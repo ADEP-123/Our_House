@@ -90,5 +90,9 @@ one.delete('/', fitnessController.deleteMeasurement);
 
 fitnessRoutes.get('/progress', fitnessController.progress);
 fitnessRoutes.get('/progress/exercise', fitnessController.exerciseProgress);
+fitnessRoutes.get('/progress/group', fitnessController.groupProgress);
+fitnessRoutes.get('/progress/export', fitnessController.exportProgress);
+fitnessRoutes.get('/achievements', fitnessController.achievements);
+fitnessRoutes.post('/achievements/seen', fitnessController.achievementsSeen);
 fitnessRoutes.get('/people', fitnessController.people);
 fitnessRoutes.get('/people/:userId', checkIds, fitnessController.person);

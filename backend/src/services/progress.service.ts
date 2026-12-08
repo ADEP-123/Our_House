@@ -15,6 +15,8 @@ import {
 } from '../lib/progress.js';
 import { addDays, todayIn } from '../lib/recurrence.js';
 import { usersRepository } from '../repositories/users.repository.js';
+import { achievementsRepository } from '../repositories/achievements.repository.js';
+import { fitnessRepository } from '../repositories/fitness.repository.js';
 import { nutritionRepository } from '../repositories/nutrition.repository.js';
 import { progressRepository as repo } from '../repositories/progress.repository.js';
 import { fitnessService } from './fitness.service.js';
@@ -54,13 +56,14 @@ function training(sets: readonly DoneSet[], trained: readonly string[], weights:
 export const progressService = {
   /** El dashboard de la persona para un período, comparado con el anterior del mismo largo */
   async overview(userId: string, range: ProgressRange) {
-    const [me, goals, first, trained, logged, planDays] = await Promise.all([
+    const [me, goals, first, trained, logged, planDays, achievements] = await Promise.all([
       fitnessService.me(userId),
       nutritionService.goals(userId),
       repo.firstDate(userId),
       repo.trainedDates(userId),
       repo.loggedDates(userId),
       repo.planDays(userId),
+      achievementsRepository.mine(userId),
     ]);
     const today = me.today;
     const p = period(range, today, first);
@@ -175,8 +178,110 @@ export const progressService = {
         avgKcal: averageOf(days(monday, today))?.kcal ?? null,
         waterDaysMet: waterIn(monday, today).filter((w) => w.ml >= goals.waterGoal).length,
       },
+      // La tarjeta de celebración: el logro más reciente sin ver y cuántos más hay
+      celebrate: (() => {
+        const unseen = achievements.filter((a) => !a.seen);
+        const a = unseen[0];
+        return a ? { latest: { key: a.key, kind: a.kind, date: a.achieved_on, data: a.data }, more: unseen.length - 1 } : null;
+      })(),
       // Días entrenados (con la primera sesión del día) y días anotados de las últimas 53 semanas
       calendar: { from: calendarFrom, trained: calendarSessions, logged: logged.filter((d) => d >= calendarFrom) },
+    };
+  },
+
+  /**
+   * Mi grupo: de cada persona que me comparte su progreso (y los supervisados si soy líder), racha, cumplimiento del
+   * período, días entrenados y anotados y hacia dónde va el peso. El cambio de peso solo si comparte sus cifras.
+   */
+  async group(viewerId: string, range: ProgressRange) {
+    const [people, visible] = await Promise.all([fitnessService.people(viewerId), fitnessRepository.visibleTo(viewerId)]);
+    const tz = new Map(visible.map((p) => [p.id, p.timezone]));
+    return {
+      people: await Promise.all(
+        people.map(async (p) => {
+          const today = todayIn(tz.get(p.id) ?? 'UTC');
+          const [first, trained, logged, planDays] = await Promise.all([
+            repo.firstDate(p.id),
+            repo.trainedDates(p.id),
+            repo.loggedDates(p.id),
+            repo.planDays(p.id),
+          ]);
+          const per = period(range, today, first);
+          let weightChange: number | null = null;
+          if (p.level === 'numbers') {
+            const shared = await fitnessService.person(viewerId, p.id);
+            const points = ('measurements' in shared ? shared.measurements : []).filter((m) => m.trendKg !== null);
+            weightChange = change(points, (m) => m.trendKg, per.from, today);
+          }
+          return {
+            person: { id: p.id, nickname: p.nickname, avatarUrl: p.avatarUrl, avatarPreset: p.avatarPreset },
+            level: p.level,
+            streak: weekStreak(trained, planDays.length, today).current,
+            compliance: compliance(trained, planDays, per.from, today).pct,
+            trainedDays: trained.filter((d) => between(d, per.from, today)).length,
+            loggedDays: logged.filter((d) => between(d, per.from, today)).length,
+            direction: p.direction,
+            weightChange,
+          };
+        }),
+      ),
+    };
+  },
+
+  /** Todo lo del período para el Excel o el CSV: medidas, sesiones, series, comidas y días */
+  async export(userId: string, range: ProgressRange) {
+    const [me, first, settings] = await Promise.all([fitnessService.me(userId), repo.firstDate(userId), nutritionService.settings(userId)]);
+    const p = period(range, me.today, first);
+    const [sessions, sets, meals, days, totals] = await Promise.all([
+      repo.exportSessions(userId, p.from, me.today),
+      repo.exportSets(userId, p.from, me.today),
+      repo.exportMeals(userId, p.from, me.today),
+      repo.exportDays(userId, p.from, me.today),
+      nutritionRepository.totals(userId, p.from, me.today),
+    ]);
+    const names = new Map(sessions.map((x) => [x.id, x.routine_name]));
+    return {
+      from: p.from,
+      to: me.today,
+      units: me.profile?.units ?? null,
+      measurements: me.measurements.filter((m) => between(m.date, p.from, me.today)),
+      sessions: sessions.map((x) => ({
+        date: x.date,
+        routine: x.routine_name,
+        status: x.status,
+        minutes: x.minutes,
+        kcal: x.kcal,
+        loggedLater: x.logged_later,
+      })),
+      sets: sets.map((x) => ({
+        date: x.date,
+        routine: names.get(x.session_id) ?? null,
+        source: x.source,
+        exerciseId: x.exercise_id,
+        kind: x.kind,
+        n: x.n,
+        done: x.done,
+        weightKg: x.weight_kg,
+        reps: x.reps,
+        effort: x.effort,
+        minutes: x.minutes,
+        distanceKm: x.distance_km,
+      })),
+      meals: meals.map((x) => ({ ...x, meal: settings.meals.find((m) => m.id === x.meal)?.name ?? x.meal })),
+      // Un día por fecha con algo anotado o con agua
+      days: [...new Set([...days.map((d) => d.date), ...totals.map((t) => t.date)])].sort().map((date) => {
+        const d = days.find((x) => x.date === date);
+        const t = totals.find((x) => x.date === date);
+        return {
+          date,
+          waterMl: d?.water_ml ?? 0,
+          closed: d?.closed ?? false,
+          kcal: t?.kcal ?? null,
+          protein: t?.protein ?? null,
+          carbs: t?.carbs ?? null,
+          fat: t?.fat ?? null,
+        };
+      }),
     };
   },
 

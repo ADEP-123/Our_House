@@ -79,6 +79,92 @@ export const progressRepository = {
     return rows[0]!.n;
   },
 
+  /** Para exportar: sesiones entre dos fechas */
+  async exportSessions(userId: string, from: string, to: string) {
+    const { rows } = await db().query<{
+      id: string;
+      date: string;
+      routine_name: string | null;
+      status: 'done' | 'partial';
+      minutes: number | null;
+      kcal: number | null;
+      logged_later: boolean;
+    }>(
+      `SELECT id, to_char(date, 'YYYY-MM-DD') AS date, routine_name, status, logged_later, kcal,
+              CASE WHEN started_at IS NOT NULL AND ended_at IS NOT NULL
+                   THEN round(extract(epoch FROM ended_at - started_at) / 60)::int END AS minutes
+         FROM training_sessions WHERE owner_id = $1 AND date BETWEEN $2 AND $3
+        ORDER BY date, coalesce(started_at, created_at)`,
+      [userId, from, to],
+    );
+    return rows;
+  },
+
+  /** Para exportar: cada serie (hecha o no) de las sesiones entre dos fechas */
+  async exportSets(userId: string, from: string, to: string) {
+    const { rows } = await db().query<{
+      session_id: string;
+      date: string;
+      source: string;
+      exercise_id: string;
+      kind: 'strength' | 'cardio';
+      n: number;
+      done: boolean;
+      weight_kg: number | null;
+      reps: number | null;
+      effort: number | null;
+      minutes: number | null;
+      distance_km: number | null;
+    }>(
+      `SELECT s.id AS session_id, to_char(s.date, 'YYYY-MM-DD') AS date, e.exercise_source AS source, e.exercise_id, e.kind,
+              row_number() OVER (PARTITION BY e.id ORDER BY t.position)::int AS n, t.done, t.weight_kg::float AS weight_kg, t.reps,
+              t.effort, t.minutes::float AS minutes, t.distance_km::float AS distance_km
+         FROM training_sets t
+         JOIN training_session_exercises e ON e.id = t.exercise_id
+         JOIN training_sessions s ON s.id = e.session_id
+        WHERE s.owner_id = $1 AND s.date BETWEEN $2 AND $3
+        ORDER BY s.date, coalesce(s.started_at, s.created_at), e.position, t.position`,
+      [userId, from, to],
+    );
+    return rows;
+  },
+
+  /** Para exportar: lo anotado entre dos fechas */
+  async exportMeals(userId: string, from: string, to: string) {
+    const { rows } = await db().query<{
+      date: string;
+      meal: string;
+      name: string;
+      amount: number | null;
+      unit: string | null;
+      label: string | null;
+      kcal: number;
+      protein: number;
+      carbs: number;
+      fat: number;
+      fiber: number | null;
+      sugar: number | null;
+      sodium: number | null;
+    }>(
+      `SELECT to_char(date, 'YYYY-MM-DD') AS date, meal, name, amount::float AS amount, unit, label, kcal::float AS kcal,
+              protein::float AS protein, carbs::float AS carbs, fat::float AS fat, fiber::float AS fiber, sugar::float AS sugar,
+              sodium::float AS sodium
+         FROM food_log WHERE user_id = $1 AND date BETWEEN $2 AND $3 ORDER BY date, created_at`,
+      [userId, from, to],
+    );
+    return rows;
+  },
+
+  /** Para exportar: agua y "Terminé por hoy" de cada día */
+  async exportDays(userId: string, from: string, to: string) {
+    const { rows } = await db().query<{ date: string; water_ml: number; closed: boolean }>(
+      `SELECT to_char(date, 'YYYY-MM-DD') AS date, water_ml, closed FROM nutrition_days
+        WHERE user_id = $1 AND date BETWEEN $2 AND $3 ORDER BY date`,
+      [userId, from, to],
+    );
+    return rows;
+  },
+
   /** Agua de cada día con algo tomado */
   async water(userId: string, from: string, to: string): Promise<{ date: string; ml: number }[]> {
     const { rows } = await db().query<{ date: string; ml: number }>(

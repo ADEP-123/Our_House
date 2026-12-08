@@ -3,6 +3,7 @@ import { currentUserId } from '../middlewares/auth.js';
 import { runInBackground } from '../lib/background.js';
 import { RANGES, type ProgressRange } from '../lib/progress.js';
 import { fitnessService } from '../services/fitness.service.js';
+import { achievementsService } from '../services/achievements.service.js';
 import { progressService } from '../services/progress.service.js';
 import { wellnessPushService } from '../services/wellness-push.service.js';
 
@@ -14,14 +15,34 @@ type Me = Awaited<ReturnType<typeof fitnessService.me>>;
 /** Con un pesaje nuevo, si llegó a la meta de peso, la celebración (una vez por objetivo) */
 function celebrate(userId: string, me: Me): Me {
   const p = me.profile;
-  if (p?.targetWeightKg != null && me.plan?.progress?.reached)
-    runInBackground('push meta', () => wellnessPushService.goal(userId, `${p.goalStartedOn}:${p.targetWeightKg}`));
+  if (p?.targetWeightKg != null && me.plan?.progress?.reached) {
+    const key = `${p.goalStartedOn}:${p.targetWeightKg}`;
+    runInBackground('push meta', () => wellnessPushService.goal(userId, key));
+    runInBackground('logro meta', () => achievementsService.fromGoal(userId, key));
+  }
   return me;
 }
 
 export const fitnessController = {
   async progress(req: Request, res: Response): Promise<void> {
     res.json(await progressService.overview(currentUserId(req), rangeOf(req.query.range)));
+  },
+
+  async groupProgress(req: Request, res: Response): Promise<void> {
+    res.json(await progressService.group(currentUserId(req), rangeOf(req.query.range)));
+  },
+
+  async exportProgress(req: Request, res: Response): Promise<void> {
+    res.json(await progressService.export(currentUserId(req), rangeOf(req.query.range)));
+  },
+
+  async achievements(req: Request, res: Response): Promise<void> {
+    res.json(await achievementsService.list(currentUserId(req)));
+  },
+
+  async achievementsSeen(req: Request, res: Response): Promise<void> {
+    await achievementsService.seen(currentUserId(req));
+    res.status(204).end();
   },
 
   async exerciseProgress(req: Request, res: Response): Promise<void> {
