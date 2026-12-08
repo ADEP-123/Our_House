@@ -46,6 +46,8 @@ function daysPerWeek(dates: readonly string[]): Map<string, number> {
 export interface Streak {
   current: number;
   best: number;
+  /** Primer día (o lunes) de la racha actual; null sin racha */
+  since: string | null;
 }
 
 /**
@@ -53,20 +55,22 @@ export interface Streak {
  * y no rompe la racha mientras no termina.
  */
 export function weekStreak(trained: readonly string[], plannedDays: number, today: string): Streak {
-  if (!trained.length) return { current: 0, best: 0 };
+  if (!trained.length) return { current: 0, best: 0, since: null };
   const goal = Math.max(1, plannedDays);
   const byWeek = daysPerWeek(trained);
   const thisWeek = weekStart(today);
   let run = 0;
   let best = 0;
+  let since: string | null = null;
   for (const w of mondays([...trained].sort()[0]!, today)) {
     const met = (byWeek.get(w) ?? 0) >= goal;
+    if (met && run === 0) since = w;
     if (w === thisWeek) {
       if (met) run++;
     } else run = met ? run + 1 : 0;
     best = Math.max(best, run);
   }
-  return { current: run, best };
+  return { current: run, best, since: run ? since : null };
 }
 
 /** Racha de días con algo anotado; hoy sin anotar todavía no la rompe */
@@ -81,8 +85,12 @@ export function dayStreak(dates: readonly string[], today: string): Streak {
     prev = d;
   }
   let current = 0;
-  for (let d = set.has(today) ? today : addDays(today, -1); set.has(d); d = addDays(d, -1)) current++;
-  return { current, best };
+  let since: string | null = null;
+  for (let d = set.has(today) ? today : addDays(today, -1); set.has(d); d = addDays(d, -1)) {
+    current++;
+    since = d;
+  }
+  return { current, best, since };
 }
 
 /**

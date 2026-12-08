@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { currentUserId } from '../middlewares/auth.js';
 import { runInBackground } from '../lib/background.js';
+import { achievementsService } from '../services/achievements.service.js';
 import { wellnessPushService } from '../services/wellness-push.service.js';
 import { trainingSessionsService } from '../services/training-sessions.service.js';
 import { trainingService } from '../services/training.service.js';
@@ -77,6 +78,7 @@ export const trainingController = {
     const userId = currentUserId(req);
     const session = await trainingSessionsService.save(userId, sessionId(req), req.body);
     if (session.records.length) runInBackground('push récord', () => wellnessPushService.session(userId, session));
+    runInBackground('logros de la sesión', () => achievementsService.fromSession(userId, session));
     res.json({ session });
   },
 

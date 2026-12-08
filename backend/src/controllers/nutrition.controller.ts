@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { badRequest } from '../lib/http-error.js';
 import { currentUserId } from '../middlewares/auth.js';
 import { nutritionService } from '../services/nutrition.service.js';
+import { achievementsService } from '../services/achievements.service.js';
 import { wellnessPushService } from '../services/wellness-push.service.js';
 import { runInBackground } from '../lib/background.js';
 
@@ -25,7 +26,10 @@ export const nutritionController = {
   },
 
   async saveEntry(req: Request, res: Response): Promise<void> {
-    res.json({ entry: await nutritionService.saveEntry(currentUserId(req), { ...req.body, id: String(req.params.entryId) }) });
+    const userId = currentUserId(req);
+    const entry = await nutritionService.saveEntry(userId, { ...req.body, id: String(req.params.entryId) });
+    runInBackground('logro días anotando', () => achievementsService.fromLog(userId));
+    res.json({ entry });
   },
 
   async removeEntry(req: Request, res: Response): Promise<void> {
