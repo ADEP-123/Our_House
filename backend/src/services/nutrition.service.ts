@@ -1,4 +1,4 @@
-import { DEFAULT_MEALS, kcalOfMacros, scaleNutrients, sumNutrients, waterGoal } from '../lib/foods.js';
+import { DEFAULT_MEALS, kcalOfMacros, scaleNutrients, sumNutrients, waterGoal, type Nutrients } from '../lib/foods.js';
 import { HttpError, badRequest } from '../lib/http-error.js';
 import { addDays } from '../lib/recurrence.js';
 import { foodsRepository } from '../repositories/foods.repository.js';
@@ -45,6 +45,23 @@ async function context(userId: string) {
   return { base, settings, meals, target, own: !!own, recommended: base.target };
 }
 
+/** Promedio por día de los días con algo anotado (null sin días) */
+export function averageOf(days: readonly Nutrients[]): Nutrients | null {
+  const n = days.length;
+  if (!n) return null;
+  return sumNutrients(
+    days.map((d) => ({
+      kcal: d.kcal / n,
+      protein: d.protein / n,
+      carbs: d.carbs / n,
+      fat: d.fat / n,
+      fiber: d.fiber === null ? null : d.fiber / n,
+      sugar: d.sugar === null ? null : d.sugar / n,
+      sodium: d.sodium === null ? null : d.sodium / n,
+    })),
+  );
+}
+
 function checkDate(date: string, today: string) {
   if (date > addDays(today, 1)) throw badRequest('VALIDATION', { fields: { date: 'NUTRITION_DATE_FUTURE' } });
 }
@@ -87,20 +104,13 @@ export const nutritionService = {
     const to = base.today;
     const from = addDays(to, range === 'week' ? -6 : -29);
     const days = await nutritionRepository.totals(userId, from, to);
-    const avg = days.length
-      ? sumNutrients(
-          days.map((d) => ({
-            kcal: d.kcal / days.length,
-            protein: d.protein / days.length,
-            carbs: d.carbs / days.length,
-            fat: d.fat / days.length,
-            fiber: d.fiber === null ? null : d.fiber / days.length,
-            sugar: d.sugar === null ? null : d.sugar / days.length,
-            sodium: d.sodium === null ? null : d.sodium / days.length,
-          })),
-        )
-      : null;
-    return { from, to, days: days.length, average: avg, target };
+    return { from, to, days: days.length, average: averageOf(days), target };
+  },
+
+  /** Metas para el dashboard: calorías y macros (null en modo hábitos o sin perfil) y agua del día */
+  async goals(userId: string) {
+    const { base, settings, target } = await context(userId);
+    return { today: base.today, habits: base.habits, target, waterGoal: settings?.water_ml ?? waterGoal(base.weightKg) };
   },
 
   async saveEntry(userId: string, entry: LogEntry) {

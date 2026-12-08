@@ -1,8 +1,13 @@
 import type { Request, Response } from 'express';
 import { currentUserId } from '../middlewares/auth.js';
 import { runInBackground } from '../lib/background.js';
+import { RANGES, type ProgressRange } from '../lib/progress.js';
 import { fitnessService } from '../services/fitness.service.js';
+import { progressService } from '../services/progress.service.js';
 import { wellnessPushService } from '../services/wellness-push.service.js';
+
+/** Período del dashboard (3 meses si no viene o no es válido) */
+const rangeOf = (q: unknown): ProgressRange => (typeof q === 'string' && Object.hasOwn(RANGES, q) ? (q as ProgressRange) : '3m');
 
 type Me = Awaited<ReturnType<typeof fitnessService.me>>;
 
@@ -15,6 +20,14 @@ function celebrate(userId: string, me: Me): Me {
 }
 
 export const fitnessController = {
+  async progress(req: Request, res: Response): Promise<void> {
+    res.json(await progressService.overview(currentUserId(req), rangeOf(req.query.range)));
+  },
+
+  async exerciseProgress(req: Request, res: Response): Promise<void> {
+    res.json(await progressService.exercise(currentUserId(req), String(req.query.key ?? ''), rangeOf(req.query.range)));
+  },
+
   async me(req: Request, res: Response): Promise<void> {
     res.json(await fitnessService.me(currentUserId(req)));
   },

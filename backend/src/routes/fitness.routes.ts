@@ -88,5 +88,7 @@ one.patch(
 );
 one.delete('/', fitnessController.deleteMeasurement);
 
+fitnessRoutes.get('/progress', fitnessController.progress);
+fitnessRoutes.get('/progress/exercise', fitnessController.exerciseProgress);
 fitnessRoutes.get('/people', fitnessController.people);
 fitnessRoutes.get('/people/:userId', checkIds, fitnessController.person);
