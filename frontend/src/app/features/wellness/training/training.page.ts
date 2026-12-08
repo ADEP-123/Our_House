@@ -1,4 +1,13 @@
-import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toApiError } from '../../../core/api/api-error';
 import { I18n } from '../../../core/i18n/i18n.service';
@@ -45,6 +54,9 @@ import { VolumePanelComponent } from './volume-panel.component';
 import { SharedPlansComponent } from './shared-plans.component';
 import { CalendarRemindersComponent } from './calendar-reminders.component';
 import { WellnessTour } from '../tutorial/wellness-tour';
+import { PracticeMode } from '../../tutorial/practice-mode.service';
+import { TutorialButtonComponent } from '../../tutorial/tutorial-button.component';
+import { WellnessPracticeBannerComponent } from '../tutorial/wellness-practice-banner.component';
 
 /**
  * Entrenamiento: el plan activo (la semana, el detalle de cada día con calentamiento y descarga, el volumen
@@ -62,6 +74,8 @@ import { WellnessTour } from '../tutorial/wellness-tour';
     MinimumsDialogComponent,
     SharedPlansComponent,
     CalendarRemindersComponent,
+    TutorialButtonComponent,
+    WellnessPracticeBannerComponent,
   ],
   templateUrl: './training.page.html',
   styleUrls: ['./training.page.scss', './training-day.scss'],
@@ -69,6 +83,7 @@ import { WellnessTour } from '../tutorial/wellness-tour';
 export class TrainingPage implements OnInit {
   private readonly service = inject(TrainingService);
   private readonly tour = inject(WellnessTour);
+  private readonly practice = inject(PracticeMode);
   private readonly wellness = inject(WellnessService);
   private readonly index = inject(ExerciseIndexService);
   private readonly sessions = inject(SessionsService);
@@ -249,8 +264,22 @@ export class TrainingPage implements OnInit {
   /** Rutina del día elegido (null = descanso) */
   protected readonly dayRoutine = computed(() => this.routineOf(this.active(), this.selected()));
 
+  constructor() {
+    // Al entrar o salir de la práctica del tutorial: los datos de práctica o los reales (la primera carga es la de ngOnInit)
+    let first = true;
+    effect(() => {
+      this.practice.revision();
+      if (first) {
+        first = false;
+        return;
+      }
+      untracked(() => void this.reload(true));
+    });
+  }
+
   async ngOnInit(): Promise<void> {
-    this.tour.offer(null);
+    // La primera vez en Bienestar, la vuelta rápida; después, el tutorial de Entrenamiento
+    this.tour.offer('wellness-training');
     void this.index.load();
     void this.live.ready;
     await this.reload(true);
@@ -272,12 +301,16 @@ export class TrainingPage implements OnInit {
 
   /** first: elegir hoy en la semana antes de mostrarla (después no se pisa lo que la persona tocó) */
   private async reload(first = false): Promise<void> {
+    const revision = this.practice.revision();
     try {
       const [view, me, week] = await Promise.all([
         this.service.list(),
         this.wellness.me().catch(() => null),
         this.sessions.week(),
       ]);
+      // Una respuesta que llega después de entrar o salir de la práctica ya no sirve
+      if (revision !== this.practice.revision()) return;
+      if (me && !this.practice.active()) this.tour.habits.set(me.habits);
       this.week.set(week);
       if (me?.profile) this.units.set(me.profile.units);
       this.plans.set(view.plans);

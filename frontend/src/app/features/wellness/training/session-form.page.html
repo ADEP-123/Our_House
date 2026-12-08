@@ -3,6 +3,7 @@
 >
 
 <div class="page">
+  <oh-wellness-practice-banner />
   @if (loading()) {
     <p class="oh-muted" role="status">{{ 'common.loading' | t }}</p>
   } @else if (loadError(); as e) {

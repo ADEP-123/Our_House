@@ -9,10 +9,18 @@ import {
   TutorialId,
   TutorialService,
 } from '../../tutorial/tutorial.service';
+import { PushService } from '../../../core/push/push.service';
+import { ToastService } from '../../../shared/toast.service';
+import { ProfileService } from '../../profile/profile.service';
+import { LiveSessionService } from '../training/live-session.service';
+import type { Weekday } from '../training/training-calc';
 import type { HabitsReason } from '../wellness.models';
 import { WellnessPractice } from './wellness-practice';
 
 const HOME = '/bienestar';
+const TRAINING = '/bienestar/entrenamiento';
+const SESSION = '/bienestar/entrenamiento/sesion';
+const HISTORY = '/bienestar/entrenamiento/historial';
 const MEASURE_DIALOG = 'oh-measurement-dialog dialog[open]';
 const tab = (path: string) => `oh-wellness-nav a[href="${path}"]`;
 
@@ -29,6 +37,10 @@ export class WellnessTour {
   private readonly i18n = inject(I18n);
   private readonly practice = inject(PracticeMode);
   private readonly tutorial = inject(TutorialService);
+  private readonly live = inject(LiveSessionService);
+  private readonly push = inject(PushService);
+  private readonly profiles = inject(ProfileService);
+  private readonly toast = inject(ToastService);
   /** Modo hábitos de la persona (lo informa Mi perfil al cargar) */
   readonly habits = signal<HabitsReason>(null);
   private data: WellnessPractice | null = null;
@@ -41,6 +53,7 @@ export class WellnessTour {
     this.registered = true;
     this.tutorial.host('wellness-intro', HOME, () => this.intro());
     this.tutorial.host('wellness-profile', HOME, () => this.profile());
+    this.tutorial.host('wellness-training', HOME, () => this.training());
   }
 
   /** La primera vez en Bienestar, la vuelta rápida; después, el tutorial de la pestaña (si tiene) */
@@ -74,10 +87,21 @@ export class WellnessTour {
     return !!this.auth.user()?.hideNumbers;
   }
 
+  /** Textos según el modo: hábitos (supervisados), sin números o normal */
+  private variant(prefix: string): (key: string) => TranslationKey {
+    const suffix = this.habits() !== null ? 'Habits' : this.plain ? 'Plain' : '';
+    return (key) => `${prefix}.${key}${suffix}` as TranslationKey;
+  }
+
+  private today(): string {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }
+
   private newPractice(): WellnessPractice {
     const user = this.auth.user()!;
     const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const today = this.today();
     this.data = new WellnessPractice({
       id: user.id,
       nickname: user.nickname,
@@ -300,6 +324,210 @@ export class WellnessTour {
           ],
         },
       ],
+    };
+  }
+
+  // ---------- Entrenamiento ----------
+
+  /** Los pasos de la sesión en vivo: si no hay una (al retomar), empieza la rutina de hoy (o la del lunes) */
+  private atSession(): () => void {
+    return () => {
+      this.baseline = { ...(this.data?.counts() ?? {}) };
+      const data = this.data;
+      if (this.live.session() || !data) {
+        if (!this.router.url.startsWith(SESSION)) void this.router.navigateByUrl(SESSION);
+        return;
+      }
+      const today = this.today();
+      const weekday = ((new Date(`${today}T12:00:00`).getDay() + 6) % 7 || 7) as Weekday;
+      const routine = data.routineOn(weekday) ?? data.routineOn(1)!;
+      void this.live
+        .startRoutine({ planId: 'practice-plan', routine, factor: 1, date: today, warmup: true })
+        .then(() => this.router.navigateByUrl(SESSION));
+    };
+  }
+
+  /** Si hoy es descanso en el plan de ejemplo, deja elegido el primer día con rutina */
+  private pickDay(): void {
+    const pick = () => {
+      if (document.querySelector('[data-tour="start"]')) return;
+      document.querySelector<HTMLElement>('oh-training-page .week .day:not(.rest)')?.click();
+    };
+    pick();
+    setTimeout(pick, 600);
+  }
+
+  /** Al terminar: activar el aviso "Hoy toca" en este dispositivo (o ir a Perfil si aquí no se puede) */
+  private async enableTrainingPush(): Promise<void> {
+    const toProfile = () => {
+      this.toast.show(this.i18n.t('tutorial.wellness.training.pushProfile'));
+      void this.router.navigateByUrl('/perfil');
+    };
+    if (!this.push.supported) return toProfile();
+    try {
+      if (!this.push.subscription()) await this.push.enable();
+      if (this.auth.user()?.wellnessPush?.training === false)
+        await this.profiles.setSettings({ pushTraining: true });
+      this.toast.show(this.i18n.t('tutorial.wellness.training.pushOn'));
+    } catch {
+      toProfile();
+    }
+  }
+
+  private training(): TourDefinition {
+    const data = this.newPractice();
+    const k = (key: string) => `tutorial.wellness.training.${key}` as TranslationKey;
+    const variant = this.variant('tutorial.wellness.training');
+    const needsPush =
+      this.auth.user()?.wellnessPush?.training === false || !this.push.subscription();
+    return {
+      id: 'wellness-training',
+      steps: [
+        {
+          id: 'welcome',
+          title: k('welcome.title'),
+          body: k('welcome.body'),
+          ensure: this.at(TRAINING),
+        },
+        {
+          id: 'plan',
+          target: '[data-tour="plan"]',
+          title: k('plan.title'),
+          body: k('plan.body'),
+          ensure: this.at(TRAINING),
+        },
+        {
+          id: 'week',
+          target: '[data-tour="week"]',
+          title: k('week.title'),
+          body: k('week.body'),
+          ensure: this.at(TRAINING),
+        },
+        {
+          id: 'volume',
+          target: '[data-tour="volume"]',
+          title: k('volume.title'),
+          body: k('volume.body'),
+          ensure: this.at(TRAINING),
+        },
+        {
+          id: 'start',
+          target: '[data-tour="start"]',
+          title: k('start.title'),
+          body: k('start.body'),
+          until: () => this.router.url.startsWith(SESSION),
+          ensure: this.at(TRAINING, () => this.pickDay()),
+        },
+        {
+          id: 'exercise',
+          target: '[data-tour="exercise"]',
+          title: k('exercise.title'),
+          body: k('exercise.body'),
+          ensure: this.atSession(),
+        },
+        {
+          id: 'set',
+          target: '[data-tour="sets"]',
+          title: k('set.title'),
+          body: k('set.body'),
+          until: () => !!this.live.session()?.exercises.some((e) => e.sets.some((x) => x.done)),
+          ensure: this.atSession(),
+        },
+        {
+          id: 'rest',
+          target: 'oh-rest-timer .bar',
+          title: k('rest.title'),
+          body: k('rest.body'),
+          until: () => !this.live.session()?.restUntil,
+          ensure: this.atSession(),
+        },
+        {
+          id: 'finish',
+          target: '[data-tour="finish"]',
+          title: k('finish.title'),
+          body: k('finish.body'),
+          until: () => this.happened('session.saved') && this.router.url.startsWith(`${HISTORY}/`),
+          ensure: this.atSession(),
+        },
+        {
+          id: 'detail',
+          target: 'oh-session-insights',
+          title: k('detail.title'),
+          body: variant('detail.body'),
+          ensure: () => this.at(`${HISTORY}/${data.latestSession()}`)(),
+        },
+        {
+          id: 'history',
+          target: '[data-tour="history"]',
+          title: k('history.title'),
+          body: k('history.body'),
+          ensure: this.at(HISTORY),
+        },
+        {
+          id: 'today',
+          title: k('today.title'),
+          body: k(needsPush ? 'today.bodyOffer' : 'today.body'),
+          ensure: this.at(TRAINING),
+        },
+      ],
+      extras: [
+        {
+          id: 'plan',
+          title: k('more.plan.chapter'),
+          steps: [
+            {
+              id: 'routines',
+              target: 'oh-plan-edit-page section.routines',
+              title: k('more.plan.routines.title'),
+              body: k('more.plan.routines.body'),
+              ensure: this.at(`${TRAINING}/plan/practice-plan`),
+            },
+            {
+              id: 'days',
+              target: 'oh-plan-edit-page section.week',
+              title: k('more.plan.days.title'),
+              body: k('more.plan.days.body'),
+              ensure: this.at(`${TRAINING}/plan/practice-plan`),
+            },
+            {
+              id: 'deload',
+              target: 'oh-training-page .deload',
+              title: k('more.plan.deload.title'),
+              body: k('more.plan.deload.body'),
+              ensure: this.at(TRAINING),
+            },
+          ],
+        },
+        {
+          id: 'programs',
+          title: k('more.programs.chapter'),
+          steps: [
+            {
+              id: 'pick',
+              target: 'oh-programs-page fieldset.step',
+              title: k('more.programs.pick.title'),
+              body: variant('more.programs.pick.body'),
+              ensure: this.at(`${TRAINING}/programas`),
+            },
+          ],
+        },
+        {
+          id: 'past',
+          title: k('more.past.chapter'),
+          steps: [
+            {
+              id: 'log',
+              target: 'oh-session-form-page section.basics',
+              title: k('more.past.log.title'),
+              body: k('more.past.log.body'),
+              ensure: this.at(`${TRAINING}/registrar`),
+            },
+          ],
+        },
+      ],
+      finalAction: needsPush
+        ? { label: k('pushAction'), run: () => void this.enableTrainingPush() }
+        : undefined,
     };
   }
 }

@@ -269,6 +269,57 @@ export const en: Dictionary = {
           },
         },
       },
+      training: {
+        welcome: { title: 'Train with the app', body: 'Practice with a sample person on the "First time" program. Tap and tick freely: nothing is saved.' },
+        plan: { title: 'Your active plan', body: 'The routines of your week, where you train and how many days. "Edit" changes exercises, sets, weight and rest.' },
+        week: { title: 'Your week', body: 'Each day shows its routine or rest. ✓ marks the days you already trained. Tap a day to see its details.' },
+        volume: { title: 'Sets per muscle', body: 'How many sets each muscle group gets per week, planned or already done, against the recommended minimum.' },
+        start: { title: 'Start training', body: 'Tap the button to start the day\'s routine. If today is a rest day, a day with a routine is already picked for you.' },
+        exercise: { title: 'One exercise at a time', body: 'You see the drawing, how to do it and the suggested warm-up. At the top you move between exercises or add one.' },
+        set: { title: 'Tick a set', body: 'Each set already has last time\'s weight and reps. Adjust them if needed and tick ✓ on the first set.' },
+        rest: {
+          title: 'Rest',
+          body: 'Ticking a set starts the plan\'s rest. In practice it lasts 10 seconds. You can add 30 s or skip it. Saw the 🏆? When you beat your best, the app celebrates.',
+        },
+        finish: { title: 'Finish the session', body: 'Tick the sets you like and tap "Finish". Save it as it is or mark the missing sets as done.' },
+        detail: {
+          title: 'The session card',
+          body: 'It stays in your history with its records, estimated calories and, if you hit the top twice, a suggestion to add weight.',
+          bodyPlain: 'It stays in your history with its records and, if you hit the top twice, a suggestion to add weight.',
+          bodyHabits: 'It stays in your history with its records. Open it to fix a set.',
+        },
+        history: { title: 'Your history', body: 'All your sessions by month. "Log a past workout" lets you add one you did without the app.' },
+        today: {
+          title: 'Don\'t miss a day',
+          body: 'The "Today\'s workout" notice reminds you of the day\'s routine at the time you choose in Profile. Connect Google Calendar and your training days show up there too.',
+          bodyOffer:
+            'The "Today\'s workout" notice reminds you of the day\'s routine at the time you choose. It isn\'t on here yet: turn it on with the button below. Connect Google Calendar and your training days show up there too.',
+        },
+        pushAction: 'Turn on the notice',
+        pushOn: 'Done: we\'ll let you know on training days.',
+        pushProfile: 'Turn it on in Profile, under Notifications.',
+        more: {
+          plan: {
+            chapter: 'Your plan in depth',
+            routines: { title: 'Routines and exercises', body: 'Each routine has its exercises with sets, reps, weight and rest. Drag to change the order.' },
+            days: { title: 'The days', body: 'Choose which routine goes on each day. Days without a routine are rest days.' },
+            deload: { title: 'Deload week', body: 'Feeling worn out? A week with half the sets helps you recover without losing progress.' },
+          },
+          programs: {
+            chapter: 'Starter programs',
+            pick: {
+              title: 'Pick a program',
+              body: 'Five ready-made plans for your experience and the days you have. Choosing your goal also adjusts your calories. Nothing is created in practice.',
+              bodyPlain: 'Five ready-made plans for your experience and the days you have. Choosing your goal also adjusts your profile. Nothing is created in practice.',
+              bodyHabits: 'Five ready-made plans for your experience and the days you have. In habits mode your meals don\'t change. Nothing is created in practice.',
+            },
+          },
+          past: {
+            chapter: 'Log a past workout',
+            log: { title: 'What you did without the app', body: 'Pick the date and routine (or a free session) and log the sets. It counts for your progress and records too.' },
+          },
+        },
+      },
     },
     finance: {
       welcome: {

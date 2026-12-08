@@ -9,6 +9,7 @@ import type { Units } from '../wellness.models';
 import { WellnessService } from '../wellness.service';
 import { durationMin } from './session-logic';
 import { SessionSummary, SessionsService } from './sessions.service';
+import { WellnessPracticeBannerComponent } from '../tutorial/wellness-practice-banner.component';
 
 interface Month {
   key: string;
@@ -22,10 +23,11 @@ interface Month {
  */
 @Component({
   selector: 'oh-history-page',
-  imports: [RouterLink, TPipe],
+  imports: [RouterLink, TPipe, WellnessPracticeBannerComponent],
   template: `
     <a class="back" routerLink="/bienestar/entrenamiento">← {{ 'wellness.training.back' | t }}</a>
     <div class="page">
+      <oh-wellness-practice-banner />
       <header class="head">
         <h1>{{ 'wellness.training.history.title' | t }}</h1>
         <a class="oh-btn oh-btn--tonal" routerLink="/bienestar/entrenamiento/registrar">
@@ -40,8 +42,8 @@ interface Month {
       } @else if (!months().length) {
         <p class="oh-muted">{{ 'wellness.training.history.empty' | t }}</p>
       } @else {
-        @for (m of months(); track m.key) {
-          <section aria-labelledby="m-{{ m.key }}">
+        @for (m of months(); track m.key; let first = $first) {
+          <section aria-labelledby="m-{{ m.key }}" [attr.data-tour]="first ? 'history' : null">
             <h2 id="m-{{ m.key }}">{{ m.label }}</h2>
             <ul class="list">
               @for (s of m.sessions; track s.id) {

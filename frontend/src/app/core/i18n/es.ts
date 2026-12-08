@@ -268,6 +268,57 @@ export const es = {
           },
         },
       },
+      training: {
+        welcome: { title: 'Entrena con la app', body: 'Practica con una persona de ejemplo que sigue el programa «Primera vez». Toca y marca sin miedo: nada se guarda.' },
+        plan: { title: 'Tu plan activo', body: 'Las rutinas de tu semana, dónde entrenas y cuántos días. «Editar» cambia ejercicios, series, peso y descanso.' },
+        week: { title: 'Tu semana', body: 'Cada día muestra su rutina o descanso. El ✓ marca los días que ya entrenaste. Toca un día para ver su detalle.' },
+        volume: { title: 'Series por músculo', body: 'Cuántas series recibe cada grupo muscular a la semana, lo planeado o lo que ya hiciste, contra el mínimo recomendado.' },
+        start: { title: 'Empieza a entrenar', body: 'Toca el botón para empezar la rutina del día. Si hoy es descanso, ya te dejé elegido un día con rutina.' },
+        exercise: { title: 'Un ejercicio a la vez', body: 'Ves el dibujo, cómo hacerlo y el calentamiento sugerido. Arriba pasas de un ejercicio a otro o agregas uno.' },
+        set: { title: 'Marca una serie', body: 'Cada serie ya trae el peso y las repeticiones de la vez pasada. Ajústalas si hace falta y marca ✓ en la primera serie.' },
+        rest: {
+          title: 'El descanso',
+          body: 'Al marcar una serie empieza el descanso del plan. En la práctica dura 10 segundos. Puedes sumar 30 s o saltarlo. ¿Viste el 🏆? Si superas tu mejor marca, la app lo celebra.',
+        },
+        finish: { title: 'Termina la sesión', body: 'Marca las series que quieras y toca «Terminar». Puedes guardarla tal cual o marcar como hechas las que faltan.' },
+        detail: {
+          title: 'La ficha de la sesión',
+          body: 'Queda en tu historial con sus récords, las calorías estimadas y, si llegaste al tope dos veces, la sugerencia de subir peso.',
+          bodyPlain: 'Queda en tu historial con sus récords y, si llegaste al tope dos veces, la sugerencia de subir peso.',
+          bodyHabits: 'Queda en tu historial con sus récords. Puedes abrirla para corregir una serie.',
+        },
+        history: { title: 'Tu historial', body: 'Todas tus sesiones por mes. «Registrar un entrenamiento pasado» sirve para anotar uno que hiciste sin la app.' },
+        today: {
+          title: 'Que no se te pase',
+          body: 'El aviso «Entrenamiento del día» («Hoy toca: …») te recuerda la rutina a la hora que elijas en Perfil. Si conectas Google Calendar, tus días de entrenamiento también quedan en tu calendario.',
+          bodyOffer:
+            'El aviso «Entrenamiento del día» («Hoy toca: …») te recuerda la rutina a la hora que elijas. Todavía no lo tienes activo aquí: actívalo con el botón de abajo. Si conectas Google Calendar, tus días de entrenamiento también quedan en tu calendario.',
+        },
+        pushAction: 'Activar el aviso',
+        pushOn: 'Listo: te avisaremos los días que toca entrenar.',
+        pushProfile: 'Actívalo en Perfil, en Notificaciones.',
+        more: {
+          plan: {
+            chapter: 'Tu plan a fondo',
+            routines: { title: 'Rutinas y ejercicios', body: 'Cada rutina tiene sus ejercicios con series, repeticiones, peso y descanso. Arrastra para cambiar el orden.' },
+            days: { title: 'Los días', body: 'Elige qué rutina toca cada día. Los días sin rutina son de descanso.' },
+            deload: { title: 'Semana de descarga', body: '¿Cansancio acumulado? Una semana con la mitad de las series ayuda a recuperarte sin perder lo ganado.' },
+          },
+          programs: {
+            chapter: 'Programas para empezar',
+            pick: {
+              title: 'Elige un programa',
+              body: 'Cinco planes listos según tu experiencia y los días que tienes. Al elegir tu objetivo, también se ajustan tus calorías. En la práctica no se crea.',
+              bodyPlain: 'Cinco planes listos según tu experiencia y los días que tienes. Al elegir tu objetivo, también se ajusta tu perfil. En la práctica no se crea.',
+              bodyHabits: 'Cinco planes listos según tu experiencia y los días que tienes. En modo hábitos no cambian tus comidas. En la práctica no se crea.',
+            },
+          },
+          past: {
+            chapter: 'Anotar un entrenamiento pasado',
+            log: { title: 'Lo que hiciste sin la app', body: 'Elige la fecha y la rutina (o una sesión libre) y anota las series. Cuenta igual para tu progreso y tus récords.' },
+          },
+        },
+      },
     },
     finance: {
       welcome: {

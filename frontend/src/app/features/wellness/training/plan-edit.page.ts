@@ -45,6 +45,7 @@ import {
 import { TrainingService } from './training.service';
 import { VolumePanelComponent } from './volume-panel.component';
 import { KM_PER_MI, weekdayNames } from './training-format';
+import { WellnessPracticeBannerComponent } from '../tutorial/wellness-practice-banner.component';
 
 const MAX_ROUTINES = 7;
 const MAX_ITEMS = 20;
@@ -63,6 +64,7 @@ type Pending =
   selector: 'oh-plan-edit-page',
   imports: [
     RouterLink,
+    WellnessPracticeBannerComponent,
     TPipe,
     CdkDropList,
     CdkDrag,

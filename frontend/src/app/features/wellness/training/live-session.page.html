@@ -2,6 +2,7 @@
   <p class="oh-muted" role="status">{{ 'common.loading' | t }}</p>
 } @else if (s(); as s) {
   <div class="page" [class.resting]="!!s.restUntil">
+    <oh-wellness-practice-banner />
     @if (record(); as r) {
       <div class="record-pop" role="status">
         <span class="cup" aria-hidden="true">🏆</span>
@@ -35,7 +36,12 @@
         >
           {{ sound() ? '🔔' : '🔕' }}
         </button>
-        <button type="button" class="oh-btn oh-btn--filled" (click)="openFinish()">
+        <button
+          type="button"
+          class="oh-btn oh-btn--filled"
+          data-tour="finish"
+          (click)="openFinish()"
+        >
           {{ 'wellness.training.session.finish' | t }}
         </button>
       </div>
@@ -69,7 +75,7 @@
 
     @if (current(); as c) {
       @let e = entry(c);
-      <section class="oh-panel current" [attr.aria-labelledby]="'ex-' + c.id">
+      <section class="oh-panel current" [attr.aria-labelledby]="'ex-' + c.id" data-tour="exercise">
         <div class="visual">
           @if (e?.drawing; as d) {
             <oh-exercise-figure [drawing]="d" mode="anim" [label]="name(c)" />
@@ -110,6 +116,7 @@
         }
 
         <oh-session-exercise
+          data-tour="sets"
           [exercise]="c"
           [last]="last()[c.source + ':' + c.exerciseId]?.sets ?? null"
           [units]="units()"

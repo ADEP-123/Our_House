@@ -27,6 +27,7 @@ import { SessionExerciseComponent } from './session-exercise.component';
 import { exerciseKey, freeExercise, liveRecord, setsCount } from './session-logic';
 import { LastTime, SessionExercise, SessionsService } from './sessions.service';
 import { WARMUP, e1rm, warmupWeight } from './training-calc';
+import { WellnessPracticeBannerComponent } from '../tutorial/wellness-practice-banner.component';
 
 const SOUND_KEY = 'oh_training_sound';
 
@@ -45,6 +46,7 @@ const SOUND_KEY = 'oh_training_sound';
     SessionExerciseComponent,
     RestTimerComponent,
     ExercisePickerComponent,
+    WellnessPracticeBannerComponent,
   ],
   templateUrl: './live-session.page.html',
   styleUrls: ['./live-session.page.scss', './live-session-finish.scss'],
