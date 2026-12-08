@@ -20,17 +20,17 @@ describe('cálculos del dashboard', () => {
   it('racha de semanas: al menos los días del plan; la semana en curso suma si ya se cumplió y no rompe si no', () => {
     // Plan de 2 días: semana del 16 cumplida, la del 23 no, la del 30 cumplida, la actual con un día
     const trained = ['2026-11-16', '2026-11-19', '2026-11-24', '2026-11-30', '2026-12-03', '2026-12-07'];
-    expect(weekStreak(trained, 2, wed)).toEqual({ current: 1, best: 1 });
-    expect(weekStreak([...trained, '2026-12-08'], 2, wed)).toEqual({ current: 2, best: 2 });
+    expect(weekStreak(trained, 2, wed)).toEqual({ current: 1, best: 1, since: '2026-11-30' });
+    expect(weekStreak([...trained, '2026-12-08'], 2, wed)).toEqual({ current: 2, best: 2, since: '2026-11-30' });
     // Sin plan basta un día por semana
-    expect(weekStreak(trained, 0, wed)).toEqual({ current: 4, best: 4 });
-    expect(weekStreak([], 3, wed)).toEqual({ current: 0, best: 0 });
+    expect(weekStreak(trained, 0, wed)).toEqual({ current: 4, best: 4, since: '2026-11-16' });
+    expect(weekStreak([], 3, wed)).toEqual({ current: 0, best: 0, since: null });
   });
 
   it('racha de días anotados: hoy sin anotar no la rompe', () => {
-    expect(dayStreak(['2026-12-01', '2026-12-02', '2026-12-07', '2026-12-08'], wed)).toEqual({ current: 2, best: 2 });
-    expect(dayStreak(['2026-12-07', '2026-12-08', wed], wed)).toEqual({ current: 3, best: 3 });
-    expect(dayStreak(['2026-12-06'], wed)).toEqual({ current: 0, best: 1 });
+    expect(dayStreak(['2026-12-01', '2026-12-02', '2026-12-07', '2026-12-08'], wed)).toEqual({ current: 2, best: 2, since: '2026-12-07' });
+    expect(dayStreak(['2026-12-07', '2026-12-08', wed], wed)).toEqual({ current: 3, best: 3, since: '2026-12-07' });
+    expect(dayStreak(['2026-12-06'], wed)).toEqual({ current: 0, best: 1, since: null });
   });
 
   it('cumplimiento: sin pasarse de lo planeado por semana; en la semana en curso solo los días que ya pasaron', () => {
@@ -155,7 +155,7 @@ describe('API del dashboard', () => {
     const t = body.training;
     expect(t.plannedDays).toBe(2);
     expect(t.compliance).toEqual({ pct: Math.round((5 / planned) * 100), done: 5, planned });
-    expect(t.streak).toEqual({ current: 1, best: 1 });
+    expect(t.streak).toMatchObject({ current: 1, best: 1 });
     expect(t.trainedDays).toBe(5);
     expect(t.prevTrainedDays).toBe(0);
     // 300 + 300 + 350 + 560 + 8 dominadas con el peso corporal de ese día (el pesaje de hace 4 semanas)
