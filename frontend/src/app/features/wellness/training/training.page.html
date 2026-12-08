@@ -103,7 +103,7 @@
               <h3 id="week-summary-title">{{ 'wellness.training.weekReal.summaryTitle' | t }}</h3>
               <p>
                 {{ 'wellness.training.weekReal.summary' | t: w }}
-                @if (w.kcal) {
+                @if (w.kcal && !plain()) {
                   · {{ 'wellness.training.history.kcal' | t: { n: w.kcal } }}
                 }
               </p>

@@ -122,6 +122,8 @@ const LABEL_Y = [44, 90, 136, 182, 228];
 export class BodyFigureComponent {
   readonly measures = input.required<Record<MeasureKey, number | null>>();
   readonly units = input.required<Units>();
+  /** Modo sin números: solo se marca qué medidas hay */
+  readonly plain = input(false);
 
   protected readonly i18n = inject(I18n);
   protected readonly LABEL_X = LABEL_X;
@@ -145,7 +147,7 @@ export class BodyFigureComponent {
       return {
         ...b,
         name: this.i18n.t(b.label),
-        value: cm == null ? null : formatLength(cm, this.units(), this.i18n.locale()),
+        value: cm == null ? null : this.plain() ? '✓' : formatLength(cm, this.units(), this.i18n.locale()),
       };
     }),
   );

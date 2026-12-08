@@ -12,6 +12,7 @@ import { Router, RouterLink } from '@angular/router';
 import { toApiError } from '../../../core/api/api-error';
 import { I18n } from '../../../core/i18n/i18n.service';
 import { TPipe } from '../../../core/i18n/t.pipe';
+import { hideNumbers } from '../numbers-mode';
 import { ConfirmService } from '../../../shared/confirm.service';
 import { ToastService } from '../../../shared/toast.service';
 import { defaultUnits, formatNumber, weightIn, weightUnit } from '../units';
@@ -72,6 +73,8 @@ export class SessionFormPage {
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
   protected readonly i18n = inject(I18n);
+  /** Modo sin números: sin las calorías de la sesión */
+  private readonly plain = hideNumbers();
   protected readonly locale = this.i18n.locale;
   private readonly picker = viewChild.required(ExercisePickerComponent);
 
@@ -100,7 +103,7 @@ export class SessionFormPage {
       );
     const min = durationMin(s);
     if (min) parts.push(this.i18n.t('wellness.training.history.duration', { n: min }));
-    if (s.kcal) parts.push(this.i18n.t('wellness.training.history.kcal', { n: s.kcal }));
+    if (s.kcal && !this.plain()) parts.push(this.i18n.t('wellness.training.history.kcal', { n: s.kcal }));
     return parts.join(' · ');
   });
   protected readonly recordSets = computed(

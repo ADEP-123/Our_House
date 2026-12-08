@@ -3,6 +3,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toApiError } from '../../../core/api/api-error';
 import { I18n } from '../../../core/i18n/i18n.service';
 import { TPipe } from '../../../core/i18n/t.pipe';
+import { hideNumbers } from '../numbers-mode';
 import { ConfirmService } from '../../../shared/confirm.service';
 import { ToastService } from '../../../shared/toast.service';
 import { ExerciseFigureComponent } from '../exercises/exercise-figure.component';
@@ -75,6 +76,7 @@ export class TrainingPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   protected readonly live = inject(LiveSessionService);
   protected readonly i18n = inject(I18n);
+  protected readonly plain = hideNumbers();
   protected readonly locale = this.i18n.locale;
 
   private readonly minimumsDialog = viewChild.required(MinimumsDialogComponent);

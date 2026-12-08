@@ -21,6 +21,8 @@ export interface User {
   notifications: UserNotifications;
   push?: UserPush;
   wellnessPush?: UserWellnessPush;
+  /** Modo sin números en Bienestar */
+  hideNumbers?: boolean;
   /** Recordatorios de tareas con fecha: valores por defecto */
   reminders: ReminderDefaults;
   /** Ya no mostrar el aviso de conectar Google Calendar */

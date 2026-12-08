@@ -165,14 +165,23 @@
       @if (plan()?.currentKg; as current) {
         <div class="hero-numbers">
           <div class="now">
-            <span class="big">{{ weight(current) }}</span>
-            <span class="oh-muted">{{ 'wellness.progress.current' | t }}</span>
+            @if (plain()) {
+              <span class="big">{{
+                recentChange() !== null ? directionLabel(dir(recentChange()!)) : '—'
+              }}</span>
+              <span class="oh-muted">{{ 'wellness.numbers.trend4w' | t }}</span>
+            } @else {
+              <span class="big">{{ weight(current) }}</span>
+              <span class="oh-muted">{{ 'wellness.progress.current' | t }}</span>
+            }
           </div>
           @if (plan()!.progress; as pr) {
             <div class="left">
               @if (pr.reached) {
                 <strong>{{ 'wellness.progress.reached' | t }}</strong>
                 <span class="oh-muted">{{ 'wellness.progress.reachedBody' | t }}</span>
+              } @else if (plain()) {
+                <strong>{{ 'wellness.numbers.pct' | t: { n: pr.pct } }}</strong>
               } @else {
                 <strong>{{
                   'wellness.progress.remaining' | t: { amount: weight(pr.remainingKg) }
@@ -182,7 +191,7 @@
                 }}</span>
               }
             </div>
-          } @else if (recentChange() !== null) {
+          } @else if (recentChange() !== null && !plain()) {
             <div class="left">
               <strong>{{
                 'wellness.progress.change4w' | t: { amount: delta(recentChange()!) }
@@ -205,10 +214,12 @@
                 <span>{{ pr.pct }} %</span>
               </div>
             </div>
-            <div class="ends">
-              <span>{{ 'wellness.progress.start' | t }} · {{ weight(pr.startKg) }}</span>
-              <span>{{ 'wellness.progress.target' | t }} · {{ weight(pr.targetKg) }}</span>
-            </div>
+            @if (!plain()) {
+              <div class="ends">
+                <span>{{ 'wellness.progress.start' | t }} · {{ weight(pr.startKg) }}</span>
+                <span>{{ 'wellness.progress.target' | t }} · {{ weight(pr.targetKg) }}</span>
+              </div>
+            }
           </div>
           @if (!pr.reached && plan()!.energy?.target?.etaDate; as eta) {
             <p class="eta">{{ 'wellness.progress.eta' | t: { date: date(eta) } }}</p>
@@ -236,6 +247,8 @@
             ) | t
           }}
         </p>
+      } @else if (plain()) {
+        <p class="oh-muted">{{ 'wellness.numbers.energyHidden' | t }}</p>
       } @else if (plan()?.energy; as e) {
         @if (e.target; as t) {
           <div class="kcal">
@@ -297,6 +310,10 @@
 
     <ng-container *ngTemplateOutlet="numbersBlock; context: { readonly: false }" />
 
+    <section class="oh-panel" aria-label="{{ 'wellness.numbers.label' | t }}">
+      <oh-numbers-toggle />
+    </section>
+
     <p class="disclaimer">{{ 'wellness.disclaimer' | t }}</p>
 
     <oh-measurement-dialog
@@ -315,7 +332,7 @@
   <section class="oh-panel body" aria-labelledby="body-title">
     <h2 id="body-title">{{ 'wellness.body.title' | t }}</h2>
     <div class="body-grid">
-      <oh-body-figure [measures]="measures()" [units]="units()" />
+      <oh-body-figure [measures]="measures()" [units]="units()" [plain]="plain()" />
       <dl class="facts">
         @if (!readonly && profile(); as p) {
           <div>
@@ -325,7 +342,9 @@
         }
         <div>
           <dt>{{ 'wellness.body.fat' | t }}</dt>
-          @if (shownPlan()?.bodyFat; as f) {
+          @if (plain()) {
+            <dd class="oh-muted">{{ 'wellness.numbers.hidden' | t }}</dd>
+          } @else if (shownPlan()?.bodyFat; as f) {
             <dd>
               <strong class="fat">{{ num(f.pct, 1) }} %</strong>
               <span class="oh-muted">
@@ -365,6 +384,7 @@
         [points]="chartPoints()"
         [units]="units()"
         [target]="readonly ? null : (plan()?.progress?.targetKg ?? null)"
+        [plain]="plain()"
       />
     } @else {
       <p class="oh-muted">{{ 'wellness.chart.empty' | t }}</p>
@@ -385,13 +405,17 @@
               (click)="openMeasure(m)"
             >
               <span class="when">{{ date(m.date) }}</span>
-              <span class="w">{{ m.weightKg !== null ? weight(m.weightKg) : '—' }}</span>
+              <span class="w">{{
+                plain() ? '' : m.weightKg !== null ? weight(m.weightKg) : '—'
+              }}</span>
               <span class="extra">
-                @if (fatOf(m); as f) {
-                  <span>{{ 'wellness.history.fat' | t: { n: num(f, 1) } }}</span>
-                }
-                @if (tapeSummary(m); as tape) {
-                  <span>{{ tape }}</span>
+                @if (!plain()) {
+                  @if (fatOf(m); as f) {
+                    <span>{{ 'wellness.history.fat' | t: { n: num(f, 1) } }}</span>
+                  }
+                  @if (tapeSummary(m); as tape) {
+                    <span>{{ tape }}</span>
+                  }
                 }
                 @if (m.note) {
                   <span class="note">{{ m.note }}</span>

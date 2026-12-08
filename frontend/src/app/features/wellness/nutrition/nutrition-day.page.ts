@@ -15,6 +15,7 @@ import { TPipe } from '../../../core/i18n/t.pipe';
 import { ToastService } from '../../../shared/toast.service';
 import { localToday } from '../../finance/finance-logic';
 import { plusDays } from '../fitness-calc';
+import { hideNumbers } from '../numbers-mode';
 import { formatNumber } from '../units';
 import { WellnessNavComponent } from '../wellness-nav.component';
 import { FIBER_REF, SODIUM_MAX, kcalAlert, sumNutrients } from './food-calc';
@@ -161,6 +162,8 @@ export class NutritionDayPage implements OnInit {
     return t ? t.kcal + t.trainingKcal : null;
   });
 
+  /** Modo sin números: barras sin cifras de calorías ni gramos */
+  protected readonly plain = hideNumbers();
   protected readonly alert = computed(() => kcalAlert(this.day()?.totals.kcal ?? 0, this.goal()));
 
   protected readonly pct = computed(() => {
