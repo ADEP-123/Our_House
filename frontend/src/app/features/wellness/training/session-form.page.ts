@@ -43,6 +43,7 @@ import {
 import type { PlanRoutine } from './training-calc';
 import { KM_PER_MI } from './training-format';
 import { TrainingPlan, TrainingService } from './training.service';
+import { WellnessPracticeBannerComponent } from '../tutorial/wellness-practice-banner.component';
 
 /**
  * Una sesión del historial (ver, editar, borrar) o una sesión pasada nueva: fecha, rutina del plan activo
@@ -53,6 +54,7 @@ import { TrainingPlan, TrainingService } from './training.service';
   selector: 'oh-session-form-page',
   imports: [
     RouterLink,
+    WellnessPracticeBannerComponent,
     TPipe,
     SessionExerciseComponent,
     ExercisePickerComponent,

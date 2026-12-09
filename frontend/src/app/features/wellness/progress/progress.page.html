@@ -1,4 +1,5 @@
 <div class="page">
+  <oh-wellness-practice-banner />
   <header class="head">
     <div class="title">
       <h1>{{ 'wellness.title' | t }}</h1>
@@ -8,7 +9,7 @@
   </header>
 
   <div class="toolbar">
-    <div class="ranges" role="group" [attr.aria-label]="'wellness.dash.period' | t">
+    <div class="ranges" role="group" [attr.aria-label]="'wellness.dash.period' | t" data-tour="ranges">
       @for (r of ranges; track r) {
         <button
           type="button"
@@ -65,7 +66,7 @@
     }
 
     <!-- ======== Esta semana ======== -->
-    <section class="oh-panel week" aria-labelledby="week-title">
+    <section class="oh-panel week" aria-labelledby="week-title" data-tour="week">
       <h2 id="week-title">{{ 'wellness.dash.week.title' | t }}</h2>
       <div class="tiles">
         <a class="tile" routerLink="/bienestar/entrenamiento">
@@ -152,7 +153,7 @@
     </section>
 
     <!-- ======== Entrenamiento ======== -->
-    <section class="oh-panel" aria-labelledby="training-title">
+    <section class="oh-panel" aria-labelledby="training-title" data-tour="training">
       <div class="section-head">
         <h2 id="training-title">{{ 'wellness.dash.training.title' | t }}</h2>
         <a class="oh-btn oh-btn--text" routerLink="/bienestar/entrenamiento/historial">{{
@@ -161,7 +162,7 @@
       </div>
       <dl class="stats">
         <div>
-          <dt>{{ 'wellness.dash.training.compliance' | t }}</dt>
+          <dt>{{ 'wellness.dash.training.compliance' | t }} <oh-info [label]="'wellness.dash.info.compliance.title' | t" [text]="'wellness.dash.info.compliance.body' | t" /></dt>
           <dd>
             <strong>{{
               v.training.compliance.pct !== null ? v.training.compliance.pct + ' %' : '—'
@@ -174,7 +175,7 @@
           </dd>
         </div>
         <div>
-          <dt>{{ 'wellness.dash.training.streak' | t }}</dt>
+          <dt>{{ 'wellness.dash.training.streak' | t }} <oh-info [label]="'wellness.dash.info.streak.title' | t" [text]="'wellness.dash.info.streak.body' | t" /></dt>
           <dd>
             <strong>{{ 'wellness.dash.weeksN' | t: { n: v.training.streak.current } }}</strong>
             <small>{{ 'wellness.dash.bestN' | t: { n: v.training.streak.best } }}</small>
@@ -190,7 +191,7 @@
           </dd>
         </div>
         <div>
-          <dt>{{ 'wellness.dash.training.volume' | t }}</dt>
+          <dt>{{ 'wellness.dash.training.volume' | t }} <oh-info [label]="'wellness.dash.info.volume.title' | t" [text]="'wellness.dash.info.volume.body' | t" /></dt>
           <dd>
             <strong>{{ kg(v.training.volumeKg) }}</strong>
             @if (vsPct(v.training.volumeKg, v.training.prevVolumeKg); as d) {
@@ -244,6 +245,7 @@
 
       <h3>
         {{ 'wellness.dash.training.records' | t: { n: v.training.records.count } }}
+        <oh-info [label]="'wellness.dash.info.records.title' | t" [text]="'wellness.dash.info.records.body' | t" />
         @if (vsPct(v.training.records.count, v.training.records.prevCount); as d) {
           <small class="oh-muted">{{ d }}</small>
         }
@@ -265,7 +267,7 @@
       }
 
       @if (exercises().length) {
-        <h3 id="curve-title">{{ 'wellness.dash.curve.title' | t }}</h3>
+        <h3 id="curve-title" data-tour="curve">{{ 'wellness.dash.curve.title' | t }} <oh-info [label]="'wellness.dash.info.e1rm.title' | t" [text]="'wellness.dash.info.e1rm.body' | t" /></h3>
         <div class="curve-controls">
           <label class="oh-field">
             <span class="oh-sr-only">{{ 'wellness.dash.curve.exercise' | t }}</span>
@@ -328,7 +330,7 @@
         @if (v.nutrition.target; as goal) {
           <div class="kcal">
             <div class="kcal-head">
-              <span>{{ 'wellness.dash.nutrition.kcal' | t }}</span>
+              <span>{{ 'wellness.dash.nutrition.kcal' | t }} <oh-info [label]="'wellness.dash.info.kcal.title' | t" [text]="'wellness.dash.info.kcal.body' | t" /></span>
               @if (!plain()) {
                 <strong>{{
                   'wellness.dash.nutrition.kcalOf' | t: { n: num(a.kcal), goal: num(goal.kcal) }
@@ -368,7 +370,7 @@
           </dd>
         </div>
         <div>
-          <dt>{{ 'wellness.dash.nutrition.streak' | t }}</dt>
+          <dt>{{ 'wellness.dash.nutrition.streak' | t }} <oh-info [label]="'wellness.dash.info.logging.title' | t" [text]="'wellness.dash.info.logging.body' | t" /></dt>
           <dd>
             <strong>{{ 'wellness.dash.daysN' | t: { n: v.nutrition.streak.current } }}</strong>
             <small>{{ 'wellness.dash.bestN' | t: { n: v.nutrition.streak.best } }}</small>
@@ -390,17 +392,17 @@
 
     <!-- ======== Tu grupo y retos ======== -->
     @if (!v.offline) {
-      <oh-progress-group [range]="range()" [units]="units()" />
+      <oh-progress-group [range]="range()" [units]="units()" data-tour="group" />
     }
 
     <!-- ======== El año ======== -->
-    <section class="oh-panel" aria-labelledby="year-title">
+    <section class="oh-panel" aria-labelledby="year-title" data-tour="year">
       <h2 id="year-title">{{ 'wellness.dash.year' | t }}</h2>
       <oh-year-calendar [weeks]="calendar()" />
     </section>
 
     <!-- ======== Exportar ======== -->
-    <section class="oh-panel" aria-labelledby="export-title">
+    <section class="oh-panel" aria-labelledby="export-title" data-tour="export">
       <h2 id="export-title">{{ 'wellness.export.title' | t }}</h2>
       <p class="oh-muted">{{ 'wellness.export.hint' | t: { period: rangeLabel(range()) } }}</p>
       <div class="export">

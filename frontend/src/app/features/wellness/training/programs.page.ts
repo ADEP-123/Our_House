@@ -9,6 +9,7 @@ import { WellnessService } from '../wellness.service';
 import { WEEKDAYS, type Place } from './training-calc';
 import { weekdayNames } from './training-format';
 import { ProgramGoal, ProgramId, ProgramResult, TrainingService } from './training.service';
+import { WellnessPracticeBannerComponent } from '../tutorial/wellness-practice-banner.component';
 
 /** Días de entrenamiento de cada programa (para dibujar la semana en la tarjeta) */
 const PROGRAM_DAYS: Record<ProgramId, number[]> = {
@@ -28,7 +29,7 @@ const GOALS: ProgramGoal[] = ['keep', 'lose', 'gain_clean', 'gain_dirty'];
  */
 @Component({
   selector: 'oh-programs-page',
-  imports: [RouterLink, TPipe],
+  imports: [RouterLink, TPipe, WellnessPracticeBannerComponent],
   templateUrl: './programs.page.html',
   styleUrl: './programs.page.scss',
 })

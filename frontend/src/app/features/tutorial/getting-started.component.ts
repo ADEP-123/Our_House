@@ -1,5 +1,7 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { TranslationKey } from '../../core/i18n/i18n.service';
 import { TPipe } from '../../core/i18n/t.pipe';
@@ -17,7 +19,8 @@ interface Step {
 }
 
 /**
- * "Primeros pasos" en Inicio: crear la primera lista, elegir un tema y conectar el calendario.
+ * "Primeros pasos" en Inicio: crear la primera lista, elegir un tema, conectar el calendario y, en Bienestar,
+ * crear el perfil físico, armar un plan y anotar la primera comida.
  * Se marca solo con lo que ya hizo cada persona y desaparece al completarlo o al ocultarlo.
  */
 @Component({
@@ -124,6 +127,8 @@ export class GettingStartedComponent {
   private readonly calendar = inject(GoogleCalendarService);
   private readonly tutorial = inject(TutorialService);
 
+  /** Primeros pasos de Bienestar (null mientras carga o si falla) */
+  private readonly wellness = signal<{ profile: boolean; plan: boolean; meal: boolean } | null>(null);
   /** ¿Ya creó alguna lista en su grupo activo? */
   private readonly hasList = signal<boolean | null>(null);
 
@@ -154,6 +159,14 @@ export class GettingStartedComponent {
         fragment: 'calendario',
       });
     }
+    // Bienestar: perfil físico, un plan de entrenamiento y la primera comida anotada
+    const w = this.wellness();
+    if (w)
+      steps.push(
+        { id: 'fitness', label: 'tutorial.gettingStarted.fitness', done: w.profile, link: '/bienestar/perfil' },
+        { id: 'plan', label: 'tutorial.gettingStarted.plan', done: w.plan, link: '/bienestar/entrenamiento/programas' },
+        { id: 'meal', label: 'tutorial.gettingStarted.meal', done: w.meal, link: '/bienestar/nutricion' },
+      );
     return steps;
   });
   protected readonly doneCount = computed(() => this.steps().filter((s) => s.done).length);
@@ -167,6 +180,9 @@ export class GettingStartedComponent {
 
   constructor() {
     void this.calendar.load();
+    firstValueFrom(inject(HttpClient).get<{ profile: boolean; plan: boolean; meal: boolean }>('/api/fitness/first-steps'))
+      .then((w) => this.wellness.set(w))
+      .catch(() => undefined);
     effect(() => {
       const family = this.families.active();
       const me = this.auth.user()?.id;

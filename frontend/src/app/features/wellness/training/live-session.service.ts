@@ -1,5 +1,6 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { OfflineDb } from '../../../core/offline/offline-db.service';
+import { PracticeMode } from '../../tutorial/practice-mode.service';
 import { completeAll, exerciseKey, fromRoutine, isStale, statusOf } from './session-logic';
 import { SessionExercise, SessionsService, TrainingSession } from './sessions.service';
 import type { PlanRoutine } from './training-calc';
@@ -18,20 +19,37 @@ export interface LiveSession extends TrainingSession {
 }
 
 const KEY = 'training:live';
+/** En la práctica del tutorial el descanso dura como mucho esto (s) */
+const PRACTICE_REST_S = 10;
 
 /**
  * Entrenamiento en curso. Vive en el dispositivo (sobrevive a recargar o cerrar la app) y se guarda en el
  * historial al terminar. Pasadas 6 horas se cierra sola como incompleta.
+ * Durante la práctica de un tutorial la sesión real queda aparte (y en el dispositivo) y vuelve al salir.
  */
 @Injectable({ providedIn: 'root' })
 export class LiveSessionService {
   private readonly db = inject(OfflineDb);
   private readonly sessions = inject(SessionsService);
+  private readonly practice = inject(PracticeMode);
 
   readonly session = signal<LiveSession | null>(null);
   readonly ready: Promise<void>;
+  /** La sesión real mientras dura la práctica */
+  private stashed: LiveSession | null = null;
+  private practicing = false;
 
   constructor() {
+    effect(() => {
+      const on = this.practice.active();
+      if (on === this.practicing) return;
+      this.practicing = on;
+      untracked(() => {
+        if (on) this.stashed = this.session();
+        this.session.set(on ? null : this.stashed);
+        if (!on) this.stashed = null;
+      });
+    });
     this.ready = this.db.get<LiveSession>(KEY).then(async (saved) => {
       if (!saved) return;
       if (isStale(saved.startedAt)) {
@@ -107,6 +125,7 @@ export class LiveSessionService {
   }
 
   startRest(seconds: number): void {
+    if (this.practice.active()) seconds = Math.min(seconds, PRACTICE_REST_S);
     if (seconds <= 0) return;
     this.update((s) => ({ ...s, restUntil: Date.now() + seconds * 1000, restTotal: seconds }));
   }

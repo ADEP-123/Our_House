@@ -183,3 +183,10 @@
     text-align: right;
   }
 }
+
+// Título con el botón «?» del tutorial
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}

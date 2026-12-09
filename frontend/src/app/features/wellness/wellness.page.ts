@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { toApiError } from '../../core/api/api-error';
@@ -9,6 +9,10 @@ import { BodyFigureComponent } from './body-figure.component';
 import type { FitnessPlan } from './fitness-calc';
 import { MeasurementDialogComponent } from './measurement-dialog.component';
 import { NumbersToggleComponent, hideNumbers } from './numbers-mode';
+import { PracticeMode } from '../tutorial/practice-mode.service';
+import { TutorialButtonComponent } from '../tutorial/tutorial-button.component';
+import { WellnessPracticeBannerComponent } from './tutorial/wellness-practice-banner.component';
+import { WellnessTour } from './tutorial/wellness-tour';
 import { direction } from './progress/progress-logic';
 import {
   defaultUnits,
@@ -49,6 +53,8 @@ const HISTORY_ROWS = 8;
     MeasurementDialogComponent,
     WellnessNavComponent,
     NumbersToggleComponent,
+    TutorialButtonComponent,
+    WellnessPracticeBannerComponent,
   ],
   templateUrl: './wellness.page.html',
   styleUrls: ['./wellness.page.scss', './wellness-hero.scss'],
@@ -130,17 +136,38 @@ export class WellnessPage implements OnInit {
     return parts.map((p) => ({ ...p, pct: Math.round((p.kcal / total) * 100) }));
   });
 
+  private readonly practice = inject(PracticeMode);
+  private readonly tour = inject(WellnessTour);
+
+  constructor() {
+    this.tour.register();
+    // Al entrar o salir de la práctica del tutorial: los datos de práctica o los reales
+    effect(() => {
+      this.practice.revision();
+      untracked(() => {
+        this.viewing.set(null);
+        void this.load();
+        this.service
+          .people()
+          .then((p) => this.people.set(p))
+          .catch(() => undefined);
+      });
+    });
+  }
+
   async ngOnInit(): Promise<void> {
-    await this.load();
-    this.service
-      .people()
-      .then((p) => this.people.set(p))
-      .catch(() => undefined);
+    // La primera vez en Bienestar: la vuelta rápida; después, el tutorial de Mi perfil
+    this.tour.offer('wellness-profile');
   }
 
   protected async load(): Promise<void> {
+    const revision = this.practice.revision();
     try {
-      this.me.set(await this.service.me());
+      const me = await this.service.me();
+      // Una respuesta que llega después de entrar o salir de la práctica ya no sirve
+      if (revision !== this.practice.revision()) return;
+      this.me.set(me);
+      if (!this.practice.active()) this.tour.habits.set(me.habits);
       this.error.set(null);
     } catch (err) {
       this.error.set(this.i18n.error(toApiError(err).code));

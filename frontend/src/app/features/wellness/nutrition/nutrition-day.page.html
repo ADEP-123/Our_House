@@ -1,6 +1,9 @@
 <div class="page">
+  <oh-wellness-practice-banner />
   <header class="head">
-    <h1>{{ 'wellness.title' | t }}</h1>
+    <h1 class="title-row">
+      {{ 'wellness.title' | t }} <oh-tutorial-button tutorial="wellness-nutrition" />
+    </h1>
     <oh-wellness-nav />
   </header>
 
@@ -62,7 +65,7 @@
     }
 
     @if (d.habits) {
-      <section class="oh-panel habits" aria-labelledby="habits-title">
+      <section class="oh-panel habits" aria-labelledby="habits-title" data-tour="budget">
         <h2 id="habits-title">{{ 'wellness.log.habitsTitle' | t }}</h2>
         <p class="big-line">
           {{ 'wellness.log.mealsLogged' | t: { n: mealsLogged(), total: d.meals.length } }}
@@ -76,7 +79,7 @@
         </ul>
       </section>
     } @else if (d.target; as t) {
-      <section class="oh-panel budget" aria-labelledby="kcal-title">
+      <section class="oh-panel budget" aria-labelledby="kcal-title" data-tour="budget">
         <h2 id="kcal-title" class="oh-sr-only">{{ 'wellness.log.kcalTitle' | t }}</h2>
         @if (!plain()) {
           <div class="kcal-row">
@@ -161,7 +164,7 @@
       </p>
     }
 
-    <section class="oh-panel water" aria-labelledby="water-title">
+    <section class="oh-panel water" aria-labelledby="water-title" data-tour="water">
       <div class="water-head">
         <h2 id="water-title">{{ 'wellness.log.water' | t }}</h2>
         <p class="water-amount">
@@ -251,7 +254,12 @@
           </form>
         }
         <div class="meal-actions">
-          <button type="button" class="oh-btn oh-btn--tonal" (click)="add(m.id)">
+          <button
+            type="button"
+            class="oh-btn oh-btn--tonal"
+            [attr.data-tour]="$index === 1 ? 'add' : null"
+            (click)="add(m.id)"
+          >
             {{ 'wellness.log.addTo' | t: { meal: m.name } }}
           </button>
           @if (m.entries.length && naming() !== m.id && !d.offline) {
@@ -263,7 +271,7 @@
       </section>
     }
 
-    <div class="close-day">
+    <div class="close-day" data-tour="close-day">
       @if (d.closed) {
         <p class="closed" role="status">✓ {{ 'wellness.log.closed' | t }}</p>
         <button type="button" class="oh-btn oh-btn--text" (click)="setClosed(false)">
@@ -276,7 +284,7 @@
       }
     </div>
 
-    <section class="oh-panel average" aria-labelledby="avg-title">
+    <section class="oh-panel average" aria-labelledby="avg-title" data-tour="average">
       <div class="avg-head">
         <h2 id="avg-title">{{ 'wellness.log.average' | t }}</h2>
         <div class="seg" role="group" [attr.aria-label]="'wellness.log.average' | t">

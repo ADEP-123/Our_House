@@ -2,6 +2,7 @@ import { Component, ElementRef, OnInit, computed, inject, signal } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { toApiError } from '../../core/api/api-error';
 import { I18n, TranslationKey } from '../../core/i18n/i18n.service';
+import { WellnessPracticeBannerComponent } from './tutorial/wellness-practice-banner.component';
 import { TPipe } from '../../core/i18n/t.pipe';
 import { ToastService } from '../../shared/toast.service';
 import {
@@ -57,7 +58,7 @@ const WEIGH_PRESETS: { days: number; label: TranslationKey }[] = [
  */
 @Component({
   selector: 'oh-profile-edit-page',
-  imports: [RouterLink, TPipe],
+  imports: [RouterLink, TPipe, WellnessPracticeBannerComponent],
   templateUrl: './profile-edit.page.html',
   styleUrl: './profile-edit.page.scss',
 })

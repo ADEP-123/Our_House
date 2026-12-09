@@ -46,7 +46,7 @@ const SIDE_MIN = 240;
         >
           <p class="eyebrow">🎓 {{ 'tutorial.eyebrow' | t }}</p>
           <h2 id="tour-invite-title">{{ inviteTitle(invite.id) | t }}</h2>
-          <p>{{ 'tutorial.inviteBody' | t }}</p>
+          <p>{{ (invite.id === 'wellness-intro' ? 'tutorial.inviteBodyIntro' : 'tutorial.inviteBody') | t }}</p>
           <div class="actions">
             @if (invite.step !== null && invite.step > 0) {
               <button
@@ -392,7 +392,7 @@ export class TourOverlayComponent {
   }
 
   protected inviteTitle(id: string): TranslationKey {
-    return `tutorial.invite.${id as 'lists' | 'account' | 'calendar' | 'finance'}`;
+    return `tutorial.invite.${id}` as TranslationKey;
   }
 
   protected runExtra(extra: TourExtra): void {

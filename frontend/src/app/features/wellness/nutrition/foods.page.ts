@@ -11,6 +11,7 @@ import { FOOD_GROUPS, type FoodGroup, type GenericFood } from './food-calc';
 import { FoodEntry, FoodsService, FoodsView, foodEntry, genericEntry } from './foods.service';
 import { MacroBarComponent } from './macro-bar.component';
 import { NutritionTabsComponent } from './nutrition-tabs.component';
+import { WellnessPracticeBannerComponent } from '../tutorial/wellness-practice-banner.component';
 
 type Filter = 'all' | 'favorites' | 'recent' | 'mine' | FoodGroup;
 
@@ -24,7 +25,14 @@ const PAGE = 40;
  */
 @Component({
   selector: 'oh-foods-page',
-  imports: [RouterLink, TPipe, WellnessNavComponent, MacroBarComponent, NutritionTabsComponent],
+  imports: [
+    RouterLink,
+    TPipe,
+    WellnessNavComponent,
+    MacroBarComponent,
+    NutritionTabsComponent,
+    WellnessPracticeBannerComponent,
+  ],
   templateUrl: './foods.page.html',
   styleUrl: './foods.page.scss',
 })

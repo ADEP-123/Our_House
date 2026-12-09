@@ -93,6 +93,7 @@ fitnessRoutes.get('/progress/exercise', fitnessController.exerciseProgress);
 fitnessRoutes.get('/progress/group', fitnessController.groupProgress);
 fitnessRoutes.get('/progress/export', fitnessController.exportProgress);
 fitnessRoutes.get('/achievements', fitnessController.achievements);
+fitnessRoutes.get('/first-steps', fitnessController.firstSteps);
 fitnessRoutes.post('/achievements/seen', fitnessController.achievementsSeen);
 fitnessRoutes.get('/people', fitnessController.people);
 fitnessRoutes.get('/people/:userId', checkIds, fitnessController.person);

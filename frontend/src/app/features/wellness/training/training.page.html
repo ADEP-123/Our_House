@@ -1,6 +1,9 @@
 <div class="page">
+  <oh-wellness-practice-banner />
   <header class="head">
-    <h1>{{ 'wellness.title' | t }}</h1>
+    <h1 class="title-row">
+      {{ 'wellness.title' | t }} <oh-tutorial-button tutorial="wellness-training" />
+    </h1>
     <oh-wellness-nav />
   </header>
 
@@ -73,7 +76,7 @@
     } @else {
       @if (active(); as plan) {
         <section class="plan" aria-labelledby="plan-title">
-          <div class="plan-head">
+          <div class="plan-head" data-tour="plan">
             <div>
               <p class="label">{{ 'wellness.training.active' | t }}</p>
               <h2 id="plan-title">{{ plan.name }}</h2>
@@ -118,7 +121,12 @@
           }
 
           <!-- La semana -->
-          <div class="week" role="tablist" [attr.aria-label]="'wellness.training.week' | t">
+          <div
+            class="week"
+            role="tablist"
+            [attr.aria-label]="'wellness.training.week' | t"
+            data-tour="week"
+          >
             @for (d of weekdays; track d) {
               @let r = routineOf(plan, d);
               <button
@@ -163,6 +171,7 @@
                 @if (!live.session()) {
                   <button
                     type="button"
+                    data-tour="start"
                     [class]="
                       selected() === todayDay() ? 'oh-btn oh-btn--filled' : 'oh-btn oh-btn--tonal'
                     "
@@ -246,7 +255,7 @@
             </div>
           }
 
-          <section class="oh-panel">
+          <section class="oh-panel" data-tour="volume">
             <div class="mode" role="group" [attr.aria-label]="'wellness.training.weekReal.mode' | t">
               <button
                 type="button"

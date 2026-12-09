@@ -20,6 +20,17 @@ export const progressRepository = {
     return rows.map((r) => ({ date: r.date, sessionId: r.session_id }));
   },
 
+  /** Primeros pasos de Bienestar: perfil físico, plan activo y alguna comida anotada */
+  async firstSteps(userId: string): Promise<{ profile: boolean; plan: boolean; meal: boolean }> {
+    const { rows } = await db().query<{ profile: boolean; plan: boolean; meal: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM fitness_profiles WHERE user_id = $1) AS profile,
+              EXISTS (SELECT 1 FROM training_plans WHERE owner_id = $1 AND active) AS plan,
+              EXISTS (SELECT 1 FROM food_log WHERE user_id = $1) AS meal`,
+      [userId],
+    );
+    return rows[0]!;
+  },
+
   /** Días con algo anotado en el registro de comidas */
   loggedDates: (userId: string) =>
     dates("SELECT DISTINCT to_char(date, 'YYYY-MM-DD') AS date FROM food_log WHERE user_id = $1 ORDER BY 1", userId),

@@ -205,6 +205,19 @@ describe('API del dashboard', () => {
     });
   });
 
+  it('primeros pasos: perfil, plan activo y alguna comida; los tutoriales de Bienestar se guardan', async () => {
+    const u = await ana();
+    expect((await u.agent.get('/api/fitness/first-steps').expect(200)).body).toEqual({ profile: true, plan: true, meal: false });
+    await u.agent
+      .put(`/api/nutrition/entries/${randomUUID()}`)
+      .send({ date: today(), meal: 'dinner', kind: 'quick', name: 'Cena', kcal: 500 })
+      .expect(200);
+    expect((await u.agent.get('/api/fitness/first-steps')).body.meal).toBe(true);
+    const { body } = await u.agent.put('/api/me/tutorials/wellness-profile').send({ state: 'progress', step: 3 }).expect(200);
+    expect(body.user.tutorials['wellness-profile']).toEqual({ state: 'progress', step: 3 });
+    await u.agent.put('/api/me/tutorials/wellness-otro').send({ state: 'done' }).expect(400);
+  });
+
   it('modo sin números se guarda en los ajustes de la persona', async () => {
     const { users } = await setupFamily(['ana']);
     expect((await users.ana!.agent.get('/api/auth/me')).body.user.hideNumbers).toBe(false);

@@ -9,6 +9,7 @@ import { RECIPE_TAGS, type RecipeTag } from './food-calc';
 import { MacroBarComponent } from './macro-bar.component';
 import { NutritionTabsComponent } from './nutrition-tabs.component';
 import { Recipe, RecipesService } from './recipes.service';
+import { WellnessPracticeBannerComponent } from '../tutorial/wellness-practice-banner.component';
 
 /**
  * Recetas: las mías primero y las que comparten las personas de mis grupos. Búsqueda sin tildes, "Mías" y
@@ -16,7 +17,14 @@ import { Recipe, RecipesService } from './recipes.service';
  */
 @Component({
   selector: 'oh-recipes-page',
-  imports: [RouterLink, TPipe, WellnessNavComponent, NutritionTabsComponent, MacroBarComponent],
+  imports: [
+    RouterLink,
+    TPipe,
+    WellnessNavComponent,
+    NutritionTabsComponent,
+    MacroBarComponent,
+    WellnessPracticeBannerComponent,
+  ],
   templateUrl: './recipes.page.html',
   styleUrl: './foods.page.scss',
 })
