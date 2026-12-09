@@ -120,7 +120,13 @@ Vercel gratis solo permite tareas programadas una vez al día, así que el reloj
 3. En GitHub > Settings > Secrets and variables > Actions:
    - pestaña **Secrets**: `CRON_SECRET` con la misma clave;
    - pestaña **Variables**: `API_URL` = `https://our-house-api.vercel.app`.
-4. En Actions > **Recordatorios** > **Run workflow** pruébalo a mano: debe terminar en verde y mostrar `{"sent":0,"scheduled":0,"cardReminders":0,"debtReminders":0}`. Los números son los correos de tareas enviados, los movimientos programados registrados y los avisos de tarjetas y de deudas (fase 9).
+4. En Actions > **Recordatorios** > **Run workflow** pruébalo a mano: debe terminar en verde y mostrar algo como `{"sent":0,"scheduled":0,"cardReminders":0,"debtReminders":0,"wellnessPush":0,"challengeNotices":0,"pushQueued":0}`. Cada número cuenta:
+   - `sent`: correos de recordatorio de tareas enviados;
+   - `scheduled`: movimientos programados registrados;
+   - `cardReminders` y `debtReminders`: avisos de tarjetas y de deudas (fase 9);
+   - `wellnessPush`: avisos de Bienestar enviados al celular (entrenamiento, pesaje, agua, comidas, proteína y resumen; sección 17.8);
+   - `challengeNotices`: avisos de retos del grupo al 50 % y al 100 % (sección 17.9);
+   - `pushQueued`: avisos que esperaban por las horas de silencio o por "Recordarme en 1 hora" y salieron ahora.
 
 Notas:
 - GitHub puede atrasar unos minutos cada ejecución; la API envía cada recordatorio una sola vez por día y persona.
@@ -345,6 +351,214 @@ Cómo funciona: cada tarea con fecha aparece en el calendario "Our House" de su 
 - Los movimientos no registran el cambio en su historial, uno por uno.
 - **Pruebas:** las del backend simulan el servicio de tasas (`backend/tests/currency.test.ts`), así que no necesitan internet. En desarrollo local se puede apuntar `RATES_URLS` a un servicio falso.
 
+## 17. Bienestar (fase 12)
+
+Módulo nuevo **Bienestar** (`/bienestar`, ícono de corazón con pulso) con cinco pestañas: Mi perfil, Progreso, Ejercicios, Entrenamiento y Nutrición. Nutrición tiene a su vez Hoy, Menú, Alimentos y Recetas. En el celular va en la barra inferior; Familias, Apariencia y Perfil pasan a la hoja **Más**.
+
+### 17.1 Qué hay que hacer al desplegar
+
+1. **Migraciones:** de `032_perfil_fisico` a `045_logros_retos`. Las aplica el workflow **Migraciones** al llegar a `main` (o a mano con `npm run migrate`, como en 5.4). Solo crean tablas y columnas nuevas, con valores por defecto: no cambian datos existentes.
+
+   | Migración | Qué crea |
+   |---|---|
+   | `032_perfil_fisico` | Perfil físico (`fitness_profiles`), con quién se comparte (`fitness_viewers`) y medidas (`body_measurements`) |
+   | `033_ejercicios_propios` | Ejercicios propios (`custom_exercises`) |
+   | `034_planes_entrenamiento` | Planes, rutinas, ejercicios de cada rutina, días y mínimos por músculo |
+   | `035_programas_entrenamiento` | Programas para empezar, planes compartidos y recordatorios de entrenamiento en Google Calendar |
+   | `036_sesiones_entrenamiento` | Sesiones, ejercicios y series registrados, y notas por ejercicio |
+   | `037_progreso_entrenamiento` | Calorías de cada sesión y la opción de sumarlas a la meta del día |
+   | `038_alimentos` | Alimentos propios (`foods`) y favoritos |
+   | `039_recetas` | Recetas y alimentos usados hace poco |
+   | `040_registro_nutricional` | Ajustes de nutrición, lo anotado (`food_log`), agua y día cerrado, y comidas guardadas |
+   | `041_menu_familiar` | Menú semanal del grupo, quién no come cada plato y comida familiar |
+   | `042_notificaciones_push` | Dispositivos con push, preferencias por aviso, horas de silencio, cola y botones de las notificaciones |
+   | `043_avisos_bienestar` | Preferencias de los avisos de Bienestar y el registro de avisos enviados |
+   | `044_progreso` | Modo sin números (`users.hide_numbers`) |
+   | `045_logros_retos` | Logros, retos del grupo y quién se salió de cada reto |
+
+2. **Variables nuevas en `our-house-api`, las dos opcionales:**
+   - `FDC_API_KEY`: búsqueda de alimentos en USDA (sección 17.2). Sin ella, esa opción no aparece y lo demás funciona.
+   - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT`: avisos al celular (sección 17.3). Sin ellas no hay push: los avisos siguen solo por correo y los de Bienestar, que son solo push, no se envían.
+
+   Después de agregarlas, haz **Redeploy** de `our-house-api`.
+3. **Reloj de cada hora:** el mismo workflow **Recordatorios** (sección 7.1) envía ahora también los avisos de Bienestar y los de los retos. No hay que cambiar nada.
+4. **Google Calendar:** los recordatorios de entrenamiento usan la misma conexión de la sección 8, sin pasos nuevos.
+5. **Dependencias nuevas** (las instala `npm install` en cada carpeta):
+   - API: `web-push` (envía los avisos al celular).
+   - PWA: `@zxing/browser` y `@zxing/library` (escáner de códigos de barras), `write-excel-file` y `fflate` (exportar Progreso a Excel y a CSV en un .zip).
+
+### 17.2 Llave de USDA (`FDC_API_KEY`)
+
+Sirve para buscar alimentos genéricos que no están en la lista de unos 300 que trae la app. Es gratis y tarda dos minutos.
+
+1. Entra a https://fdc.nal.usda.gov/api-key-signup y llena nombre y correo.
+2. La llave llega al correo (también sirve para otras APIs de api.data.gov).
+3. En Vercel, proyecto `our-house-api` > Settings > Environment Variables: agrega `FDC_API_KEY` con esa llave, para *Production* y *Preview*.
+4. Haz **Redeploy**.
+5. En la app, Bienestar > Nutrición > Alimentos: abajo de la lista, en "¿No lo encuentras?", debe aparecer **Buscar en USDA**.
+
+Notas:
+- La llave vive solo en el servidor; el navegador nunca la ve. No la subas al repo: USDA desactiva las llaves que encuentra publicadas.
+- El límite es de 1.000 búsquedas por hora, de sobra para una familia. Si se pasa, USDA bloquea la llave una hora y la app muestra que la búsqueda no está disponible.
+- Open Food Facts (por nombre y con el escáner) no pide llave: el navegador lo consulta directamente.
+
+### 17.3 Avisos al celular (llaves VAPID)
+
+1. En tu equipo, desde cualquier carpeta:
+
+   ```bash
+   npx web-push generate-vapid-keys
+   ```
+
+   Muestra una **Public Key** y una **Private Key**.
+2. En Vercel, proyecto `our-house-api` > Settings > Environment Variables, para *Production* y *Preview*:
+   - `VAPID_PUBLIC_KEY`: la Public Key;
+   - `VAPID_PRIVATE_KEY`: la Private Key;
+   - `VAPID_SUBJECT`: un contacto, por ejemplo `mailto:tu-correo@gmail.com`.
+3. Haz **Redeploy**. La PWA no necesita variables: pide la llave pública a la API.
+4. En la app, Perfil > Notificaciones: aparecen el botón para activar el push en ese dispositivo, la columna **Push** en la tabla de avisos y **Enviar una de prueba**.
+
+Notas:
+- **No cambies las llaves después.** Si las cambias, todos los dispositivos dejan de recibir avisos y cada persona tiene que volver a activarlos en Perfil > Notificaciones.
+- **iPhone y iPad:** el push solo funciona con la app instalada (Compartir > **Agregar a pantalla de inicio**) y con iOS 16.4 o más nuevo. La app muestra esa guía cuando hace falta.
+- Las horas de silencio son de 22:00 a 7:00 por defecto y cada persona las cambia. Lo que llega en silencio se guarda y sale al terminar; los avisos de agua, cena y proteína se descartan.
+- Cada aviso se elige por correo, por push o por los dos en Perfil > Notificaciones. Los de Bienestar son solo por push.
+
+### 17.4 Mi perfil
+
+- **Perfil físico:** sexo, fecha de nacimiento, estatura, actividad, objetivo (bajar, mantener, subir o recomposición), peso meta y fecha opcional, y unidades (kg/cm o lb/in; por defecto lb/in en inglés y kg/cm en español). Todo se guarda en kg y cm.
+- **Calorías y macros:** el metabolismo basal se calcula con Mifflin-St Jeor, o con Katch-McArdle si hay % de grasa. Se multiplica por la actividad y se ajusta según el objetivo: −20 % para bajar, +10 % para subir y −10 % en recomposición. Hay un piso de 1.500 kcal (hombres) o 1.200 (mujeres), y un aviso si el ritmo pasa del 1 % del peso por semana.
+- **Peso de hoy:** es una tendencia suavizada de los pesajes, así que no salta con cada báscula.
+- **Medidas:** peso, % de grasa (o estimado con cintura, cuello y cadera) y cinta métrica, con silueta y gráfica.
+- **Recordatorio de pesaje:** cada semana por defecto, o cada N días, a la hora elegida.
+- **Modo hábitos:** para supervisados y menores de 18. Solo objetivo mantener, sin metas de calorías ni avisos de "te pasaste".
+- **Modo sin números:** interruptor en Mi perfil y en Progreso. Oculta peso y calorías en todo Bienestar y en los avisos, y deja tendencias y hábitos.
+- Aviso de "esto no es consejo médico" en el perfil y en los objetivos.
+
+### 17.5 Ejercicios
+
+- **65 ejercicios dibujados** (peso corporal, mancuernas, barra, poleas, máquinas y bandas), animados, con pasos, consejo y mapa muscular de frente y de espalda. Con "reducir movimiento" se muestran paso a paso.
+- **Ejercicios propios:** nombre, músculos, equipo, instrucciones y un dibujo parecido opcional. Privados, o compartidos con los grupos.
+- **Biblioteca:** 876 ejercicios de Free Exercise DB (dominio público), con nombres en español e instrucciones en español de los 200 más usados; el resto va en inglés con aviso. Las fotos se cargan desde GitHub y el celular guarda las que ya se vieron (hasta 500, un año).
+- Para regenerar datos después de editarlos, ver **Desarrollo local**.
+
+### 17.6 Entrenamiento
+
+- **Planes:** rutinas con nombre asignadas a los días; el día sin rutina es descanso. Cada ejercicio lleva series, repeticiones (fijas o en rango), peso y descanso; el cardio, minutos y distancia. Hay hasta 10 planes por persona y uno activo, con 7 rutinas y 20 ejercicios por rutina.
+- **Series por músculo:** el panel compara las series de cada grupo muscular a la semana con un mínimo editable (gris si falta, verde si está bien, rojo si se pasa). Muestra lo planeado o lo hecho esta semana.
+- **Programas para empezar:** Primera vez, Recuperación (volumen reducido las primeras semanas), Torso y pierna, y Empuje, tirón, pierna (3 o 6 días), en casa o en gimnasio. El objetivo elegido ajusta también las calorías del perfil.
+- **Más:** semana de descarga (la mitad de las series), cambiar un ejercicio por un equivalente, calentamiento sugerido, duración estimada, y compartir y copiar planes del grupo.
+- **Sesión en vivo:**
+  - un ejercicio a la vez, con el peso y las repeticiones de la vez pasada;
+  - descanso automático con vibración y pitido opcional;
+  - récords al momento (peso máximo, 1RM estimado y repeticiones);
+  - pantalla encendida mientras dura.
+
+  Funciona sin conexión y se envía al volver. Una sesión olvidada se cierra sola como incompleta a las 6 horas.
+- **Después:**
+  - historial por mes y "Registrar un entrenamiento pasado";
+  - sugerencia de subir peso al llegar al tope del rango dos sesiones seguidas;
+  - calorías estimadas;
+  - en Google Calendar, el día queda "✓ Rutina".
+- **Google Calendar:** un evento de todo el día por cada día de entrenamiento del plan activo. El aviso llega la víspera a la hora elegida (Google no permite avisos después de que empieza un evento de todo el día); el del mismo día llega por push.
+
+### 17.7 Nutrición
+
+- **Alimentos:** unos 300 genéricos de USDA traducidos, alimentos propios, búsqueda en USDA (17.2) y en Open Food Facts, y escáner de códigos de barras con la cámara. Lo que se elige de afuera queda como alimento propio editable. Hay favoritos, recientes y avisos de datos dudosos.
+- **Recetas:** con los totales de la etiqueta o sumando ingredientes. Se anotan por porciones o por gramos, y se comparten con el grupo.
+- **Hoy (registro diario):**
+  - las calorías del día contra la meta y los macros, con aviso al 80 % y al 100 %;
+  - fibra y sodio, solo como referencia;
+  - agua con "+ Vaso" y "+ Botella" (meta sugerida de 35 ml por kg);
+  - comidas renombrables (de 3 a 6);
+  - "Terminé por hoy" y el promedio de la semana o del mes.
+
+  Se anota por alimento, receta, solo calorías, comida guardada o repitiendo otro día. Lo anotado y el agua funcionan sin conexión.
+- **Menú del grupo:**
+  - los platos de la semana; cada quien marca Como o No como;
+  - "Copiar a mi registro" anota los platos del día;
+  - la lista de compras suma los ingredientes en una lista de Compras del grupo, y de ahí sigue al pago en Finanzas.
+- **Comida familiar:** quien cocina anota la receta y con quién comió; a cada uno le llega "¿Cuánto comiste?".
+
+### 17.8 Avisos de Bienestar
+
+Solo por push (17.3). Cada uno se apaga en Perfil > Notificaciones, en la tabla "Bienestar".
+
+| Aviso | Cuándo |
+|---|---|
+| Entrenamiento del día ("Hoy toca: …") | A las 7:00 (la hora se cambia), si hay rutina y no ha entrenado. Botón **Empezar rutina** |
+| Pesaje | El día y la hora del recordatorio del perfil |
+| Agua | A las 11, 13, 15, 17 y 19 h, solo si va atrasado contra la meta. Botón **+ Vaso** |
+| Comidas | A las 21 h, si no cerró el día ni anotó la cena |
+| Proteína | A las 17 h, si lleva menos de la mitad de la meta (no para supervisados) |
+| Comida familiar | Al momento, con botón para anotar la porción |
+| Resumen de la semana | Domingo a las 18 h |
+| Celebraciones | Récords, rachas de 4, 8 y 12 semanas, meta alcanzada, 30 días anotando y retos |
+
+Se calculan en la zona horaria de cada persona y cada uno sale una sola vez. Los de entrenamiento, pesaje y comidas traen además "Recordarme en 1 hora".
+
+### 17.9 Progreso, logros y retos
+
+- **Progreso:** período (4 semanas, 3 meses, 6 meses, 1 año o todo) comparado con el anterior. Incluye:
+  - "Esta semana";
+  - peso y medidas;
+  - entrenamiento: cumplimiento del plan, racha de semanas, volumen, récords y la curva de cada ejercicio;
+  - mapa muscular;
+  - nutrición: promedio contra la meta, racha de días anotando y agua;
+  - el calendario del año.
+
+  Las «ⓘ» explican cómo se cuenta cada cifra. Sin conexión se ve la última vista de cada período.
+- **Logros:** primer entrenamiento, récords, rachas, meta alcanzada, 30 días anotando y reto cumplido. Se ganan desde esta versión, sin calcular el historial. Hay una tarjeta en Progreso y una página Logros.
+- **Tu grupo y retos:** la tabla muestra racha y cumplimiento de quien comparte su progreso. Los retos son de entrenamientos, minutos de cardio, días anotando, días con el agua en la meta o series de fuerza:
+  - solo los líderes los crean;
+  - hasta 3 sin terminar y de hasta 92 días;
+  - avisan al grupo al 50 % y al 100 %.
+- **Exportar:** el período a Excel (con hoja Resumen) o a CSV en un .zip.
+
+### 17.10 Tutoriales
+
+- **Vuelta rápida:** la primera vez en Bienestar, 30 segundos por las pestañas.
+- **Tres tutoriales sobre las pantallas reales:** Mi perfil, Entrenamiento (con una sesión en vivo de práctica y descanso de 10 s) y Nutrición. Usan una persona de ejemplo en memoria, como el de Finanzas (sección 13): nada se guarda en el servidor ni en el dispositivo, y al salir vuelven los datos reales. Una sesión real a medias queda aparte y vuelve.
+- Cada pestaña lo ofrece la primera vez, y el botón «?» lo repite.
+- El de Entrenamiento ofrece al final activar el aviso del día.
+- Los textos cambian para supervisados y con el modo sin números.
+- **Primeros pasos en Inicio** suma tres pendientes: crear el perfil físico, armar un plan y anotar la primera comida.
+
+### 17.11 Privacidad en el grupo
+
+- **Todo es privado por defecto:** perfil, medidas, planes, sesiones, comidas, alimentos, recetas y ejercicios propios son de la persona, no del grupo. Alguien en varios grupos ve lo mismo en todos.
+- **Compartir el progreso** (Mi perfil > Privacidad): con todos los de mis grupos o con personas elegidas. Hay dos niveles:
+  - **progreso:** objetivo, % de avance, dirección del peso y último pesaje;
+  - **cifras:** además medidas, tendencia y % de grasa.
+
+  Nunca se comparten calorías ni edad.
+- **Líderes y supervisados:** los líderes ven lo básico de los supervisados de su grupo (avance, cumplimiento y hábitos) aunque no compartan. No reciben avisos sobre ellos.
+- **Tu grupo y logros:** solo aparece quien comparte su progreso, y sin cifras si no las comparte. Los avisos de celebración al grupo siguen la misma regla; el primer entrenamiento solo se avisa a la persona.
+- **Retos:** participa todo el grupo, también los supervisados. El grupo ve lo que aporta cada uno al reto, y cada quien puede salirse.
+- **Menú y comida familiar:** el menú es del grupo; todos ven los platos y quién come. Una comida familiar solo avisa a las personas elegidas.
+- **Planes, recetas, alimentos y ejercicios propios:** privados hasta marcar "Compartir con mis grupos". Los demás pueden verlos y copiarlos, no editarlos.
+
+### 17.12 Espacio en Neon
+
+El plan gratis de Neon da 1 GB por proyecto. Pasado ese límite, la base no acepta datos nuevos, pero lo guardado sigue ahí.
+
+Con Bienestar, cada persona que entrena 3 veces por semana y anota 4 o 5 cosas al día usa unos 3 MB al año, contando índices y calculado por lo alto. La mayor parte son las comidas anotadas y las series. Una familia de 5 suma unos 15 MB al año, así que hay espacio para décadas, junto con listas y finanzas.
+
+Para revisarlo, la página del proyecto `our-house` en el panel de Neon muestra el espacio usado. Conviene mirarlo una vez al año.
+
+### 17.13 Lista para probar después de desplegar
+
+1. `https://our-house-api.vercel.app/api/health` responde `"db":"up"`, y en Actions el workflow **Migraciones** terminó en verde.
+2. **Bienestar > Mi perfil:** crea el perfil y guarda un pesaje. Deben aparecer la tarjeta de avance y la energía del día.
+3. **Ejercicios:** abre un dibujado (se anima) y uno de la Biblioteca (cargan las fotos).
+4. **Entrenamiento > Programas para empezar:** crea "Primera vez". Empieza la rutina del día, marca una serie, deja correr el descanso y termina. Debe quedar en el historial.
+5. **Nutrición > Hoy:** anota un alimento y un vaso de agua, y toca "Terminé por hoy". En Alimentos, escanea un código de barras de algo de la cocina (Open Food Facts). Si pusiste `FDC_API_KEY`, prueba **Buscar en USDA**.
+6. **Menú:** agrega un plato a hoy y toca "Copiar a mi registro".
+7. **Perfil > Notificaciones:** activa el push en el celular (en iPhone, con la app instalada) y toca **Enviar una de prueba**.
+8. En Actions corre **Recordatorios** a mano: debe terminar en verde (sección 7.1).
+9. **Progreso:** se ven el entrenamiento y la comida de hoy, y la tarjeta del logro "Primer entrenamiento". Prueba **Exportar** a Excel.
+10. Si alguien es supervisado, entra con su cuenta y revisa que vea "Tus hábitos de hoy" sin calorías.
+
 ## Desarrollo local
 
 ```bash
@@ -353,6 +567,12 @@ Cómo funciona: cada tarea con fecha aparece en el calendario "Our House" de su 
 cd backend && cp .env.example .env && npm install && npm run migrate && npm run dev
 # Sin SMTP_USER/SMTP_PASS los correos se muestran en la consola de la API (ahí están los enlaces)
 # Tasas de cambio (moneda por cuenta): sin RATES_URLS usa el servicio público; necesita internet
+# Bienestar: sin FDC_API_KEY no aparece la búsqueda en USDA; con FDC_API_KEY=fake aparece (las pruebas la simulan)
+# Push: genera llaves con `npx web-push generate-vapid-keys` y ponlas en backend/.env (VAPID_*)
+# Datos de Bienestar generados (después de editar sus fuentes, y haz commit de lo generado):
+npm run gen:exercises   # dibujados: lee exercise-catalog.ts del frontend → src/lib/drawn-exercises.ts
+npm run gen:library     # biblioteca: data/library/*.json → frontend/public/data/exercise-library*.json y src/lib/library-exercises.ts
+npm run gen:foods       # genéricos: data/foods/generic-foods.json → frontend/public/data/generic-foods.json y src/lib/generic-foods.ts
 # Pruebas: necesitan un PostgreSQL local; crean y borran la base ourhouse_test
 TEST_DATABASE_URL=postgresql://postgres@localhost:5432/ourhouse_test npm test
 # PWA (reenvía /api al puerto 3000)
@@ -360,3 +580,5 @@ cd frontend && npm install && npm start
 ```
 
 Sin `DATABASE_URL` la API arranca igual, y `/api/health` responde 503 con `"db":"down"`.
+
+El push no se puede probar con `npm start`: `ng serve` no tiene service worker. Para probarlo, compila la PWA (`npm run build`) y sírvela con cualquier servidor estático que reenvíe `/api` al puerto 3000, en `localhost` (el navegador solo permite push en HTTPS o en `localhost`). Las pruebas del backend simulan `web-push`, así que no necesitan llaves.
