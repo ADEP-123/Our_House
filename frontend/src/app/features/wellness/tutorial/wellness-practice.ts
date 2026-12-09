@@ -1,7 +1,9 @@
 import { HttpRequest } from '@angular/common/http';
 import { PracticeHandler, PracticeResponse } from '../../tutorial/practice-mode.service';
 import { fitnessPlan, navyBodyFat, weighReminder, weightTrend } from '../fitness-calc';
-import type { Nutrients } from '../nutrition/food-calc';
+import { DEFAULT_MEALS, sumNutrients, type Nutrients } from '../nutrition/food-calc';
+import type { MenuItem, MenuMeal, MenuWeek } from '../nutrition/menu.service';
+import type { DayView, LogEntry, SavedMeal } from '../nutrition/nutrition-log.service';
 import type {
   Achievement,
   ChallengeList,
@@ -83,6 +85,27 @@ const byTime = (a: TrainingSession, b: TrainingSession) =>
 /** Días del plan de práctica: lunes, miércoles y viernes */
 const PLAN_DAYS = [1, 3, 5];
 const WATER_GOAL = 2400;
+const MEAL_NAMES = {
+  es: { breakfast: 'Desayuno', lunch: 'Almuerzo', dinner: 'Cena', snack: 'Merienda' },
+  en: { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' },
+};
+/** Las comidas de ejemplo de cada día: comida, nombre es/en y parte de las calorías */
+const DISHES: [MenuMeal, string, string, number][] = [
+  ['breakfast', 'Avena con fruta', 'Oatmeal with fruit', 0.25],
+  ['lunch', 'Arroz con pollo', 'Chicken and rice', 0.35],
+  ['dinner', 'Sopa y ensalada', 'Soup and salad', 0.3],
+  ['snack', 'Yogur con granola', 'Yogurt with granola', 0.1],
+];
+/** El menú de ejemplo del grupo: almuerzo y cena de cada día (nombre es/en y kcal por porción) */
+const MENU: [string, string, number][] = [
+  ['Ajiaco', 'Chicken potato soup', 520],
+  ['Lentejas con arroz', 'Lentils and rice', 480],
+  ['Pasta con verduras', 'Vegetable pasta', 560],
+  ['Pescado al horno', 'Baked fish', 430],
+  ['Tacos de pollo', 'Chicken tacos', 610],
+  ['Pizza casera', 'Homemade pizza', 690],
+  ['Sancocho', 'Sancocho stew', 540],
+];
 
 /**
  * Práctica de Bienestar: una persona de ejemplo con perfil (70 kg, objetivo bajar), un mes de entrenamientos de
@@ -98,6 +121,11 @@ export class WellnessPractice implements PracticeHandler {
   /** La última sesión guardada en la práctica (el tutorial abre su ficha) */
   lastSaved: string | null = null;
   private days: PDay[] = [];
+  private entries = new Map<string, LogEntry[]>();
+  private water = new Map<string, number>();
+  private closed = new Set<string>();
+  private savedMeals: SavedMeal[] = [];
+  private menu: MenuItem[] = [];
   private achievements: Achievement[];
   private joined = true;
   private readonly events: Record<string, number> = {};
@@ -232,13 +260,67 @@ export class WellnessPractice implements PracticeHandler {
         /^\/api\/training\/notes$/,
         (_, req) => this.setNote(req.body as { source: string; exerciseId: string; note: string }),
       ],
+      // Nutrición: el día, lo anotado, el promedio, los ajustes, las comidas guardadas y el menú del grupo
+      ['GET', /^\/api\/nutrition\/days\/([\d-]+)$/, (m) => ok(this.dayView(m[1]!))],
+      [
+        'PUT',
+        /^\/api\/nutrition\/days\/([\d-]+)$/,
+        (m, req) => this.saveDay(m[1]!, req.body as { waterMl?: number; closed?: boolean }),
+      ],
+      [
+        'PUT',
+        /^\/api\/nutrition\/entries\/([^/]+)$/,
+        (m, req) => this.saveEntry(m[1]!, req.body as Omit<LogEntry, 'id'>),
+      ],
+      ['DELETE', /^\/api\/nutrition\/entries\/([^/]+)$/, (m) => this.removeEntry(m[1]!)],
+      [
+        'GET',
+        /^\/api\/nutrition\/summary$/,
+        (_, req) => ok(this.nutritionSummary(param(req, 'range'))),
+      ],
+      ['GET', /^\/api\/nutrition\/settings$/, () => ok(this.nutritionSettings())],
+      ['GET', /^\/api\/nutrition\/saved-meals$/, () => ok({ savedMeals: this.savedMeals })],
+      [
+        'PUT',
+        /^\/api\/nutrition\/saved-meals\/([^/]+)$/,
+        (m, req) => {
+          const { name, items } = req.body as Omit<SavedMeal, 'id'>;
+          this.savedMeals = [
+            ...this.savedMeals.filter((x) => x.id !== m[1]),
+            { id: m[1]!, name, items },
+          ];
+          return ok({ savedMeals: this.savedMeals });
+        },
+      ],
+      [
+        'DELETE',
+        /^\/api\/nutrition\/saved-meals\/([^/]+)$/,
+        (m) => {
+          this.savedMeals = this.savedMeals.filter((x) => x.id !== m[1]);
+          return ok({ savedMeals: this.savedMeals });
+        },
+      ],
+      ['GET', /^\/api\/foods$/, () => ok({ foods: [], favorites: [], recent: [], usda: false })],
+      ['GET', /^\/api\/recipes$/, () => ok({ recipes: [] })],
+      ['GET', /^\/api\/families\/[^/]+\/menu$/, (_, req) => ok(this.menuWeek(param(req, 'start')))],
+      [
+        'PUT',
+        /^\/api\/families\/[^/]+\/menu\/items\/([^/]+)\/eats$/,
+        (m, req) => this.setEats(m[1]!, (req.body as { eats: boolean }).eats, null),
+      ],
+      [
+        'POST',
+        /^\/api\/families\/[^/]+\/menu\/copy$/,
+        (_, req) => this.copyMenu((req.body as { date: string }).date),
+      ],
     ];
   }
 
   owns(url: string): boolean {
     return (
       /^\/api\/(fitness|training)\//.test(url) ||
-      /^\/api\/families\/[^/]+\/challenges(\/|$)/.test(url)
+      /^\/api\/(nutrition|foods|recipes)(\/|$)/.test(url) ||
+      /^\/api\/families\/[^/]+\/(challenges|menu)(\/|$)/.test(url)
     );
   }
 
@@ -496,24 +578,219 @@ export class WellnessPractice implements PracticeHandler {
     };
   }
 
-  /** Doce días de comidas (falta uno) con el agua de cada día */
+  /** Doce días de comidas (falta uno) con el agua de cada día, el desayuno de hoy y el menú de esta semana */
   private seedNutrition(): void {
     const t = this.user.today;
-    for (let i = 12; i >= 1; i--) {
+    const es = this.user.locale === 'es';
+    for (let i = 12; i >= 0; i--) {
       if (i === 5) continue;
+      const date = shiftIso(t, -i);
       const kcal = 1700 + ((i * 37) % 260);
-      this.days.push({
-        date: shiftIso(t, -i),
-        kcal,
-        protein: 95 + ((i * 7) % 30),
-        carbs: Math.round((kcal * 0.45) / 4),
-        fat: Math.round((kcal * 0.3) / 9),
-        fiber: 20,
-        sugar: 40,
-        sodium: 2000,
-        waterMl: 1600 + ((i * 230) % 1100),
-      });
+      const protein = 95 + ((i * 7) % 30);
+      this.entries.set(
+        date,
+        DISHES.filter(([meal]) => i > 0 || meal === 'breakfast').map(
+          ([meal, nameEs, nameEn, part]) => ({
+            id: this.newId(),
+            date,
+            meal,
+            kind: 'quick' as const,
+            ref: null,
+            name: es ? nameEs : nameEn,
+            amount: null,
+            unit: null,
+            label: null,
+            kcal: Math.round(kcal * part),
+            protein: r1(protein * part),
+            carbs: r1((kcal * 0.45 * part) / 4),
+            fat: r1((kcal * 0.3 * part) / 9),
+            fiber: r1(22 * part),
+            sugar: r1(40 * part),
+            sodium: Math.round(2000 * part),
+          }),
+        ),
+      );
+      this.water.set(date, i ? 1600 + ((i * 230) % 1100) : 500);
+      this.syncDay(date);
     }
+    const mon = monday(t);
+    this.menu = MENU.flatMap(([nameEs, nameEn, kcal], d) =>
+      (['lunch', 'dinner'] as const).map((meal, k) => {
+        const [otherEs, otherEn, otherKcal] = MENU[(d + 3 + k) % MENU.length]!;
+        return {
+          id: `practice-menu-${d}-${meal}`,
+          date: shiftIso(mon, d),
+          meal,
+          name: k ? (es ? otherEs : otherEn) : es ? nameEs : nameEn,
+          recipeId: null,
+          kcal: k ? otherKcal : kcal,
+          servings: null,
+          ingredients: 0,
+          eaters: [this.user.id, 'practice-sam'],
+        };
+      }),
+    );
+  }
+
+  /** Lo que Progreso ve de un día (solo los días con algo anotado) */
+  private syncDay(date: string): void {
+    const list = this.entries.get(date) ?? [];
+    this.days = this.days.filter((d) => d.date !== date);
+    if (list.length)
+      this.days = [
+        ...this.days,
+        { date, ...sumNutrients(list), waterMl: this.water.get(date) ?? 0 },
+      ].sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  // ---------- Nutrición ----------
+
+  private nutritionTarget() {
+    const goal = this.user.habits ? null : (this.me().plan?.energy?.target ?? null);
+    return goal
+      ? { kcal: goal.kcal, protein: goal.proteinG, carbs: goal.carbsG, fat: goal.fatG }
+      : null;
+  }
+
+  private dayView(date: string): DayView {
+    const entries = this.entries.get(date) ?? [];
+    const target = this.nutritionTarget();
+    return {
+      date,
+      today: this.user.today,
+      habits: this.user.habits !== null,
+      meals: DEFAULT_MEALS.map((id) => ({ id, name: MEAL_NAMES[this.user.locale][id] })),
+      target: target && { ...target, trainingKcal: 0 },
+      water: { goal: WATER_GOAL, ml: this.water.get(date) ?? 0, glass: 250, bottle: 500 },
+      entries,
+      totals: sumNutrients(entries),
+      closed: this.closed.has(date),
+      shares: [],
+      companions: [],
+    };
+  }
+
+  private saveDay(date: string, input: { waterMl?: number; closed?: boolean }): PracticeResponse {
+    if (input.waterMl !== undefined) {
+      this.water.set(date, Math.max(0, Math.min(20000, input.waterMl)));
+      this.emit('water.saved');
+    }
+    if (input.closed !== undefined) {
+      if (input.closed) this.closed.add(date);
+      else this.closed.delete(date);
+      if (input.closed) this.emit('day.closed');
+    }
+    this.syncDay(date);
+    return ok(this.dayView(date));
+  }
+
+  private saveEntry(id: string, input: Omit<LogEntry, 'id'>): PracticeResponse {
+    if (input.date > shiftIso(this.user.today, 1))
+      return {
+        status: 400,
+        body: { error: 'VALIDATION', fields: { date: 'NUTRITION_DATE_FUTURE' } },
+      };
+    this.removeEntry(id);
+    const entry: LogEntry = { ...input, id };
+    this.entries.set(input.date, [...(this.entries.get(input.date) ?? []), entry]);
+    this.syncDay(input.date);
+    this.emit('entry.saved');
+    return ok({ entry });
+  }
+
+  private removeEntry(id: string): PracticeResponse {
+    for (const [date, list] of this.entries)
+      if (list.some((e) => e.id === id)) {
+        this.entries.set(
+          date,
+          list.filter((e) => e.id !== id),
+        );
+        this.syncDay(date);
+      }
+    return { status: 204, body: null };
+  }
+
+  private nutritionSummary(range: string | null) {
+    const today = this.user.today;
+    const from = shiftIso(today, range === 'month' ? -29 : -6);
+    return {
+      from,
+      to: today,
+      days: this.days.filter((d) => between(d.date, from, today)).length,
+      average: this.average(from, today),
+      target: this.nutritionTarget(),
+    };
+  }
+
+  private nutritionSettings() {
+    const target = this.nutritionTarget();
+    return {
+      meals: DEFAULT_MEALS.map((id) => ({ id, name: MEAL_NAMES[this.user.locale][id] })),
+      custom: false,
+      own: false,
+      target,
+      recommended: target,
+      habits: this.user.habits !== null,
+      waterMl: null,
+      waterSuggested: WATER_GOAL,
+      glassMl: 250,
+      bottleMl: 500,
+    };
+  }
+
+  private menuWeek(start: string | null): MenuWeek {
+    const from = monday(start ?? this.user.today);
+    return {
+      start: from,
+      today: this.user.today,
+      meals: [...DEFAULT_MEALS],
+      members: [
+        { id: this.user.id, nickname: this.user.nickname, avatarUrl: null, avatarPreset: null },
+        { id: 'practice-sam', nickname: 'Sam', avatarUrl: null, avatarPreset: null },
+      ],
+      items: this.menu.filter((x) => between(x.date, from, shiftIso(from, 6))),
+      lists: [],
+    };
+  }
+
+  private setEats(id: string, eats: boolean, start: string | null): PracticeResponse {
+    this.menu = this.menu.map((x) =>
+      x.id !== id
+        ? x
+        : {
+            ...x,
+            eaters: eats
+              ? [...new Set([...x.eaters, this.user.id])]
+              : x.eaters.filter((p) => p !== this.user.id),
+          },
+    );
+    this.emit('menu.eats');
+    return ok(this.menuWeek(start ?? this.menu.find((x) => x.id === id)?.date ?? null));
+  }
+
+  /** "Copiar a mi registro": los platos del día que como, como solo calorías (copiar dos veces no duplica) */
+  private copyMenu(date: string): PracticeResponse {
+    const mine = this.menu.filter((x) => x.date === date && x.eaters.includes(this.user.id));
+    for (const x of mine)
+      this.saveEntry(`menu-${x.id}`, {
+        date,
+        meal: x.meal,
+        kind: 'quick',
+        ref: null,
+        name: x.name,
+        amount: null,
+        unit: null,
+        label: null,
+        kcal: x.kcal ?? 0,
+        protein: 0,
+        carbs: 0,
+        fat: 0,
+        fiber: null,
+        sugar: null,
+        sodium: null,
+      });
+    this.emit('menu.copied');
+    return ok({ added: mine.length, skipped: 0 });
   }
 
   // ---------- Entrenamiento ----------
