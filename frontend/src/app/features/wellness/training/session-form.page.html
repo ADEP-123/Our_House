@@ -1,0 +1,139 @@
+<a class="back" routerLink="/bienestar/entrenamiento/historial"
+  >← {{ 'wellness.training.history.title' | t }}</a
+>
+
+<div class="page">
+  <oh-wellness-practice-banner />
+  @if (loading()) {
+    <p class="oh-muted" role="status">{{ 'common.loading' | t }}</p>
+  } @else if (loadError(); as e) {
+    <p class="oh-alert is-error" role="alert">{{ e }}</p>
+  } @else if (session(); as s) {
+    <header class="head">
+      @if (isNew()) {
+        <h1>{{ 'wellness.training.history.logPast' | t }}</h1>
+        <p class="oh-muted">{{ 'wellness.training.history.logPastIntro' | t }}</p>
+      } @else {
+        <h1>{{ s.routineName || ('wellness.training.session.free' | t) }}</h1>
+        <p class="oh-muted">{{ longDate(s.date) }}</p>
+        <p class="sum">
+          {{ summary() }}
+          @if (s.status === 'partial') {
+            <i class="tag partial">{{ 'wellness.training.history.partial' | t }}</i>
+          }
+          @if (s.loggedLater) {
+            <i class="tag">{{ 'wellness.training.history.later' | t }}</i>
+          }
+        </p>
+      }
+    </header>
+
+    @if (editing()) {
+      <section class="oh-panel basics">
+        <label class="field">
+          <span>{{ 'wellness.training.history.date' | t }}</span>
+          <input
+            class="oh-input"
+            type="date"
+            [max]="today() || null"
+            [value]="s.date"
+            (change)="patch({ date: value($event) })"
+          />
+        </label>
+        @if (isNew()) {
+          <label class="field">
+            <span>{{ 'wellness.training.history.routine' | t }}</span>
+            <select class="oh-input" (change)="chooseRoutine(value($event))">
+              <option value="" [selected]="!routineChoice()">
+                {{ 'wellness.training.session.free' | t }}
+              </option>
+              @for (r of routines(); track r.id) {
+                <option [value]="r.id" [selected]="routineChoice() === r.id">{{ r.name }}</option>
+              }
+            </select>
+          </label>
+        }
+      </section>
+
+      @for (e of s.exercises; track e.id) {
+        <section class="oh-panel exercise">
+          <div class="ex-head">
+            <h2>{{ name(e) }}</h2>
+            <button type="button" class="oh-btn oh-btn--text danger" (click)="removeExercise(e.id)">
+              {{ 'wellness.training.edit.remove' | t }}
+            </button>
+          </div>
+          <oh-session-exercise
+            [exercise]="e"
+            [last]="last()[e.source + ':' + e.exerciseId]?.sets ?? null"
+            [units]="units()"
+            [noteEditable]="false"
+            (changed)="changed($event)"
+          />
+        </section>
+      }
+      <button type="button" class="oh-btn oh-btn--outline add" (click)="addExercise()">
+        + {{ 'wellness.training.edit.addExercise' | t }}
+      </button>
+
+      <div class="actions oh-sticky">
+        @if (error(); as err) {
+          <p class="oh-alert is-error" role="alert">{{ err }}</p>
+        }
+        <div class="buttons">
+          <span class="oh-muted count">{{
+            'wellness.training.session.progress' | t: count()
+          }}</span>
+          <button type="button" class="oh-btn oh-btn--text" (click)="cancel()">
+            {{ 'wellness.training.minimums.cancel' | t }}
+          </button>
+          <button type="button" class="oh-btn oh-btn--filled" [disabled]="busy()" (click)="save()">
+            {{ 'wellness.training.session.save' | t }}
+          </button>
+        </div>
+      </div>
+    } @else {
+      <oh-session-insights [session]="s" [units]="units()" />
+      @for (e of s.exercises; track e.id) {
+        @let en = entry(e);
+        <section class="oh-panel exercise">
+          <h2>
+            @if (en) {
+              <a [routerLink]="en.link">{{ name(e) }}</a>
+            } @else {
+              {{ name(e) }}
+            }
+          </h2>
+          <ol class="sets">
+            @for (x of e.sets; track x.id) {
+              <li [class.skipped]="!x.done">
+                <span
+                  >{{ setLine(e, x) }}
+                  @if (recordSets().has(x.id)) {
+                    <i class="tag record">🏆 {{ 'wellness.training.records.mark' | t }}</i>
+                  }
+                </span>
+                <span class="mark">{{
+                  x.done ? '✓' : ('wellness.training.history.notDone' | t)
+                }}</span>
+              </li>
+            }
+          </ol>
+        </section>
+      }
+      @if (error(); as err) {
+        <p class="oh-alert is-error" role="alert">{{ err }}</p>
+      }
+      <div class="view-actions">
+        <button type="button" class="oh-btn oh-btn--tonal" (click)="startEdit()">
+          {{ 'wellness.training.editPlan' | t }}
+        </button>
+        <button type="button" class="oh-btn oh-btn--text danger" (click)="remove()">
+          {{ 'wellness.training.delete' | t }}
+        </button>
+      </div>
+    }
+  }
+</div>
+
+<oh-exercise-picker (picked)="picked($event)" />

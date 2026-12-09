@@ -1,0 +1,145 @@
+// Elegir un ejercicio: en el celular, hoja que sube desde abajo
+dialog {
+  width: min(94vw, 600px);
+  height: min(86vh, 760px);
+  padding: 18px;
+  border: 0;
+  border-radius: var(--oh-radius-lg);
+  background: var(--oh-surface);
+  color: var(--oh-text);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  @media (max-width: 599px) {
+    width: 100vw;
+    max-width: 100vw;
+    height: 88vh;
+    margin: auto 0 0;
+    border-radius: var(--oh-radius-lg) var(--oh-radius-lg) 0 0;
+    padding: 16px 14px calc(12px + env(safe-area-inset-bottom));
+  }
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  h2 {
+    font-size: 1.125rem;
+  }
+}
+
+.intro {
+  font-size: 0.9375rem;
+}
+
+.filters {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.list {
+  flex: 1;
+  overflow-y: auto;
+  margin: 0 -6px;
+  padding: 0 6px;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--oh-radius-sm);
+  background: transparent;
+  color: var(--oh-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--oh-primary-soft);
+  }
+}
+
+.thumb {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--oh-background);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  oh-exercise-figure {
+    width: 64px;
+  }
+}
+
+.text {
+  display: grid;
+  gap: 2px;
+
+  strong {
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+}
+
+.muscles {
+  font-size: 0.8125rem;
+  color: var(--oh-text-muted);
+}
+
+.tag {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--oh-text-muted);
+}
+
+.more {
+  justify-self: center;
+  align-self: center;
+}
+
+.none {
+  padding: 24px 0;
+  text-align: center;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9375rem;
+
+  input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--oh-primary);
+  }
+}

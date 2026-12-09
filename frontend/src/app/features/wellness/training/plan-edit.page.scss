@@ -1,0 +1,159 @@
+.back {
+  display: inline-block;
+  margin-bottom: 16px;
+  text-decoration: none;
+  font-size: 0.9375rem;
+}
+
+.page {
+  display: grid;
+  gap: 16px;
+  max-width: 1120px;
+}
+
+h2 {
+  font-size: 1.0625rem;
+}
+
+.layout {
+  display: grid;
+  gap: 16px;
+
+  /* Escritorio: el volumen queda a la derecha y acompaña al desplazar */
+  @media (min-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    align-items: start;
+
+    .side {
+      position: sticky;
+      top: 16px;
+    }
+
+    .actions {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.main {
+  display: grid;
+  gap: 16px;
+}
+
+.oh-panel {
+  padding: 18px;
+}
+
+.basics {
+  display: grid;
+  gap: 14px;
+}
+
+.place {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: 6px;
+    font-weight: 600;
+    font-size: 0.9375rem;
+  }
+}
+
+.seg {
+  justify-self: start;
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--oh-border-strong);
+  border-radius: 999px;
+
+  button {
+    min-height: 34px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--oh-text);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      background: var(--oh-primary);
+      color: var(--oh-on-primary);
+    }
+  }
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9375rem;
+
+  input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--oh-primary);
+  }
+}
+
+.routines {
+  display: grid;
+  gap: 10px;
+}
+
+.section-head p {
+  font-size: 0.875rem;
+}
+
+.week {
+  display: grid;
+  gap: 12px;
+}
+
+.days {
+  display: grid;
+  gap: 8px 12px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+
+  label {
+    display: grid;
+    gap: 4px;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+}
+
+/* Guardar siempre a la vista; en el celular, encima de la barra inferior */
+.actions {
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  top: auto;
+
+  @media (min-width: 840px) {
+    bottom: 0;
+  }
+
+  display: grid;
+  gap: 8px;
+  box-shadow: 0 -1px 0 var(--oh-border);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.danger {
+  color: var(--oh-error);
+}

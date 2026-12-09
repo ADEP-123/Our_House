@@ -44,7 +44,18 @@ meRoutes.get('/tasks', itemsController.assignedToMe);
 meRoutes.post('/verification-codes', validateBody(z.strictObject({ purpose: z.enum(['secrets']) })), profileController.requestCode);
 
 // Tutoriales: visto, saltado o en qué paso quedó (la práctica en sí nunca llega al servidor)
-const TUTORIALS = ['lists', 'account', 'calendar', 'finance', 'getting-started'] as const;
+const TUTORIALS = [
+  'lists',
+  'account',
+  'calendar',
+  'finance',
+  'getting-started',
+  // Bienestar: la vuelta rápida y los de Mi perfil, Entrenamiento y Nutrición
+  'wellness-intro',
+  'wellness-profile',
+  'wellness-training',
+  'wellness-nutrition',
+] as const;
 meRoutes.put(
   '/tutorials/:tutorial',
   (req, _res, next) => {
@@ -76,6 +87,25 @@ meRoutes.patch(
         secretViews: z.boolean(),
         finance: z.boolean(),
         scheduled: z.boolean(),
+        pushNewLists: z.boolean(),
+        pushAssignments: z.boolean(),
+        pushReminders: z.boolean(),
+        pushSecretViews: z.boolean(),
+        pushFinance: z.boolean(),
+        pushScheduled: z.boolean(),
+        quietStart: z.int('QUIET_HOUR_INVALID').min(0, 'QUIET_HOUR_INVALID').max(23, 'QUIET_HOUR_INVALID'),
+        quietEnd: z.int('QUIET_HOUR_INVALID').min(0, 'QUIET_HOUR_INVALID').max(23, 'QUIET_HOUR_INVALID'),
+        pushTraining: z.boolean(),
+        pushWeigh: z.boolean(),
+        pushWater: z.boolean(),
+        pushMeals: z.boolean(),
+        pushProtein: z.boolean(),
+        pushFamilyMeals: z.boolean(),
+        pushWeekSummary: z.boolean(),
+        pushCelebrations: z.boolean(),
+        pushGroupCelebrations: z.boolean(),
+        trainingPushHour: z.int('QUIET_HOUR_INVALID').min(0, 'QUIET_HOUR_INVALID').max(23, 'QUIET_HOUR_INVALID'),
+        hideNumbers: z.boolean(),
       })
       .partial()
       .refine((v) => Object.keys(v).length > 0, 'SETTINGS_EMPTY'),

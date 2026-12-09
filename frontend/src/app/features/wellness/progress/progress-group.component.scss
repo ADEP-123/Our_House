@@ -1,0 +1,210 @@
+// Tu grupo: tabla y retos (mismos paneles y chips que Progreso)
+:host {
+  display: block;
+}
+
+.oh-panel {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  min-width: 0;
+}
+
+h2 {
+  font-size: 1.0625rem;
+}
+
+h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.challenges-head {
+  margin-top: 6px;
+
+  h3 {
+    flex: 1;
+  }
+}
+
+/* ---------- Tabla ---------- */
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+th,
+td {
+  padding: 8px 10px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--oh-border);
+}
+
+thead th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--oh-text-muted);
+}
+
+tbody th {
+  font-weight: 600;
+}
+
+.who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Retos ---------- */
+.challenges {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.challenge {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--oh-border);
+  border-radius: var(--oh-radius);
+
+  &.done {
+    border-color: var(--oh-secondary);
+  }
+
+  &.ended:not(.done) {
+    opacity: 0.75;
+  }
+}
+
+.c-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--oh-primary-soft);
+  color: var(--oh-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.done .badge {
+  background: color-mix(in srgb, var(--oh-secondary) 20%, transparent);
+  color: var(--oh-text);
+}
+
+.c-meta {
+  margin: -4px 0 0;
+  font-size: 0.8125rem;
+}
+
+.c-bar {
+  display: grid;
+  gap: 4px;
+
+  small {
+    color: var(--oh-text-muted);
+  }
+}
+
+.meter {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--oh-text) 10%, transparent);
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--oh-primary);
+  }
+}
+
+.done .meter i {
+  background: var(--oh-secondary);
+}
+
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  small {
+    color: var(--oh-text-muted);
+  }
+
+  .out {
+    opacity: 0.55;
+  }
+}
+
+.c-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.danger {
+  color: var(--oh-error);
+}
+
+.none {
+  padding: 4px 0;
+}
+
+/* ---------- Ventana del reto (la base es menu-dish.scss) ---------- */
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--oh-border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--oh-text);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}

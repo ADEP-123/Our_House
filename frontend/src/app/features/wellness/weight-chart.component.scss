@@ -1,0 +1,118 @@
+// Gráfica del peso: la tendencia con el color principal de la paleta; los pesajes, suaves
+:host {
+  display: block;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 6px;
+  font-size: 0.8125rem;
+  color: var(--oh-text-muted);
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.sw {
+  display: inline-block;
+
+  &.trend {
+    width: 16px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--oh-primary);
+  }
+
+  &.dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--oh-text) 30%, var(--oh-surface));
+  }
+
+  &.goal {
+    width: 16px;
+    border-top: 2px dashed var(--oh-secondary);
+  }
+}
+
+.wrap {
+  position: relative;
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--oh-border);
+  stroke-width: 1;
+}
+
+.axis {
+  fill: var(--oh-text-muted);
+  // La gráfica se dibuja al ancho real: 1 unidad = 1 px
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.goal {
+  stroke: var(--oh-secondary);
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+}
+
+.dot {
+  fill: color-mix(in srgb, var(--oh-text) 30%, var(--oh-surface));
+}
+
+.trend {
+  fill: none;
+  stroke: var(--oh-primary);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.cross {
+  stroke: var(--oh-text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.focus {
+  fill: var(--oh-primary);
+  stroke: var(--oh-surface);
+  stroke-width: 2;
+}
+
+.hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.tip {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  min-width: 150px;
+  padding: 8px 10px;
+  transform: translateX(-50%);
+  border-radius: var(--oh-radius-sm);
+  background: var(--oh-surface);
+  border: 1px solid var(--oh-border-strong);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.15);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}

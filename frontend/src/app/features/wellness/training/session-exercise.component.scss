@@ -1,0 +1,129 @@
+:host {
+  display: grid;
+  gap: 10px;
+}
+
+.target {
+  font-size: 0.875rem;
+}
+
+/* Serie: # · vez pasada · peso · repeticiones · ✓ (y debajo el esfuerzo) */
+.grid {
+  display: grid;
+  gap: 6px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 22px minmax(56px, 1fr) minmax(64px, 1.1fr) minmax(56px, 1fr) 48px;
+  align-items: center;
+  gap: 8px;
+
+  &.head span {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--oh-text-muted);
+  }
+
+  input {
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 1.0625rem;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+
+  &.done input {
+    background: color-mix(in srgb, var(--oh-success) 8%, var(--oh-surface));
+  }
+}
+
+.n {
+  font-weight: 700;
+  color: var(--oh-text-muted);
+  text-align: center;
+}
+
+.last {
+  font-size: 0.875rem;
+  color: var(--oh-text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* El botón principal: grande para tocarlo con la mano cansada */
+.tick {
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--oh-border-strong);
+  border-radius: 14px;
+  background: var(--oh-surface);
+  color: var(--oh-text-muted);
+  font-size: 1.375rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    border-color: var(--oh-success);
+    background: var(--oh-success);
+    color: #fff;
+  }
+}
+
+.effort {
+  grid-column: 2 / -1;
+  display: flex;
+  gap: 6px;
+
+  button {
+    flex: 1;
+    min-height: 30px;
+    border: 1px solid var(--oh-border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--oh-text-muted);
+    font: inherit;
+    font-size: 0.8125rem;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      border-color: var(--oh-primary);
+      background: var(--oh-primary-soft);
+      color: var(--oh-primary);
+      font-weight: 600;
+    }
+  }
+}
+
+.set-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.cardio {
+  display: grid;
+  grid-template-columns: 1fr 1fr 48px;
+  align-items: end;
+  gap: 8px;
+
+  label {
+    display: grid;
+    gap: 4px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--oh-text-muted);
+  }
+
+  input {
+    min-height: 44px;
+    font-size: 1.0625rem;
+  }
+}
+
+.note {
+  display: grid;
+  gap: 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--oh-text-muted);
+}

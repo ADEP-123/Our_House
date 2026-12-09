@@ -1,0 +1,204 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  max-width: 640px;
+}
+
+.back {
+  justify-self: start;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+
+  h1 {
+    margin: 0;
+  }
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 4px 0 0;
+  color: var(--oh-text-muted);
+}
+
+.tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--oh-primary-soft);
+  color: var(--oh-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.star {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--oh-border);
+  border-radius: 999px;
+  background: var(--oh-surface);
+  color: var(--oh-text-muted);
+  font-size: 1.5rem;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    color: var(--oh-secondary);
+    border-color: var(--oh-secondary);
+  }
+}
+
+.scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Colores propios de la escala Nutri-Score (de A verde a E rojo) */
+.score {
+  padding: 4px 10px;
+  border-radius: var(--oh-radius-sm, 8px);
+  background: var(--oh-surface);
+  border: 1px solid var(--oh-border);
+  font-size: 0.8125rem;
+  font-weight: 700;
+
+  &.ns-a {
+    background: #038141;
+    color: #fff;
+  }
+  &.ns-b {
+    background: #85bb2f;
+    color: #102000;
+  }
+  &.ns-c {
+    background: #fecb02;
+    color: #2b2100;
+  }
+  &.ns-d {
+    background: #ee8100;
+    color: #241200;
+  }
+  &.ns-e {
+    background: #e63e11;
+    color: #fff;
+  }
+}
+
+.amount {
+  display: grid;
+  gap: 14px;
+
+  h2 {
+    font-size: 1.0625rem;
+    margin: 0;
+  }
+}
+
+.portions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--oh-border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--oh-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  small {
+    font-weight: 500;
+    color: var(--oh-text-muted);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--oh-primary);
+    background: var(--oh-primary-soft);
+    color: var(--oh-primary);
+  }
+}
+
+.custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  input {
+    width: 96px;
+  }
+}
+
+.kcal {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+
+  strong {
+    font-size: 2.5rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+
+  div {
+    padding-left: 10px;
+    border-left: 3px solid var(--oh-border);
+  }
+
+  .p {
+    border-left-color: var(--oh-primary);
+  }
+  .c {
+    border-left-color: var(--oh-secondary);
+  }
+  .f {
+    border-left-color: color-mix(in srgb, var(--oh-primary) 35%, var(--oh-secondary));
+  }
+
+  dt {
+    font-size: 0.8125rem;
+    color: var(--oh-text-muted);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.source {
+  font-size: 0.8125rem;
+  color: var(--oh-text-muted);
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+}
+
+.danger {
+  color: var(--oh-error);
+}

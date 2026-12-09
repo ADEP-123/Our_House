@@ -21,6 +21,32 @@ export function toUserView(user: UserRow) {
       finance: user.email_finance,
       scheduled: user.email_scheduled,
     },
+    /** Los mismos avisos por push y las horas de silencio (en la zona horaria de la persona) */
+    push: {
+      newLists: user.push_new_lists,
+      assignments: user.push_assignments,
+      reminders: user.push_reminders,
+      secretViews: user.push_secret_views,
+      finance: user.push_finance,
+      scheduled: user.push_scheduled,
+      quietStart: user.quiet_start,
+      quietEnd: user.quiet_end,
+    },
+    /** Avisos de Bienestar (solo push) y la hora del de entrenamiento */
+    wellnessPush: {
+      training: user.push_training,
+      weigh: user.push_weigh,
+      water: user.push_water,
+      meals: user.push_meals,
+      protein: user.push_protein,
+      familyMeals: user.push_family_meals,
+      weekSummary: user.push_week_summary,
+      celebrations: user.push_celebrations,
+      groupCelebrations: user.push_group_celebrations,
+      trainingHour: user.training_push_hour,
+    },
+    /** Modo sin números en Bienestar */
+    hideNumbers: user.hide_numbers,
     /** Recordatorios de tareas con fecha: valores por defecto de esta persona */
     reminders: {
       hour: user.reminder_hour,

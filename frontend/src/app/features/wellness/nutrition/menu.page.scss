@@ -1,0 +1,212 @@
+// Menú semanal del grupo
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  max-width: 760px;
+}
+
+.head {
+  display: grid;
+  gap: 12px;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  p {
+    margin: 0;
+  }
+}
+
+.weeks {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  .range {
+    flex: 1;
+    margin: 0;
+    font-size: 1.125rem;
+    text-align: center;
+  }
+
+  .arrow {
+    min-width: 44px;
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+}
+
+// Los días se leen como una agenda: una línea a la izquierda marca hoy
+.days {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0 12px 14px;
+  border-left: 3px solid var(--oh-border);
+
+  &.today {
+    border-left-color: var(--oh-primary);
+  }
+
+  &.past {
+    opacity: 0.72;
+  }
+}
+
+.day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+
+  h3 {
+    margin: 0;
+    font-size: 1rem;
+
+    &::first-letter {
+      text-transform: uppercase;
+    }
+  }
+}
+
+.day-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.tag {
+  margin-inline-start: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--oh-primary-soft);
+  color: var(--oh-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.meal {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 8px;
+
+  @media (max-width: 479px) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+.meal-name {
+  padding-top: 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--oh-text-muted);
+}
+
+.dishes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+  }
+
+  li + li {
+    border-top: 1px dashed var(--oh-border);
+  }
+}
+
+.dish {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--oh-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    color: var(--oh-text-muted);
+  }
+}
+
+.faces {
+  display: flex;
+
+  oh-avatar + oh-avatar {
+    margin-inline-start: -8px;
+  }
+
+  @media (max-width: 479px) {
+    display: none;
+  }
+}
+
+.eat {
+  flex: none;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--oh-border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--oh-text-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    border-color: var(--oh-secondary);
+    background: var(--oh-secondary-soft);
+    color: var(--oh-secondary);
+  }
+}
+
+.remove {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--oh-text-muted);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--oh-error-soft);
+    color: var(--oh-error);
+  }
+}
+
+.empty {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--oh-text-muted);
+}

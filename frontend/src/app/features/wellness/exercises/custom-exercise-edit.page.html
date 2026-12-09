@@ -1,0 +1,176 @@
+<a
+  class="back"
+  [routerLink]="
+    editing() ? ['/bienestar/ejercicios/propio', customId()] : ['/bienestar/ejercicios']
+  "
+  >← {{ 'wellness.exercises.back' | t }}</a
+>
+
+<div class="page">
+  <header class="head">
+    <h1>{{ (editing() ? 'wellness.custom.editTitle' : 'wellness.custom.createTitle') | t }}</h1>
+    <p class="oh-muted">{{ 'wellness.custom.intro' | t }}</p>
+  </header>
+
+  @if (loadError(); as e) {
+    <p class="oh-alert is-error" role="alert">{{ e }}</p>
+  } @else if (loading()) {
+    <p class="oh-muted" role="status">{{ 'common.loading' | t }}</p>
+  } @else {
+    <form class="form" (submit)="$event.preventDefault(); save()" novalidate>
+      <section class="oh-panel">
+        <div class="oh-field">
+          <label for="ex-name">{{ 'wellness.custom.name' | t }}</label>
+          <input
+            id="ex-name"
+            class="oh-input"
+            maxlength="60"
+            autocomplete="off"
+            [placeholder]="'wellness.custom.namePlaceholder' | t"
+            [value]="name()"
+            [attr.aria-invalid]="!!fieldError('name')"
+            (input)="name.set(value($event))"
+          />
+          @if (fieldError('name'); as e) {
+            <p class="oh-error">{{ e }}</p>
+          }
+        </div>
+      </section>
+
+      <section class="oh-panel muscles">
+        <fieldset>
+          <legend class="h2">{{ 'wellness.exercises.muscles' | t }}</legend>
+          <p class="oh-hint">{{ 'wellness.custom.musclesHint' | t }}</p>
+          <div class="muscle-grid">
+            <div class="chips">
+              @for (m of muscles; track m) {
+                <button
+                  type="button"
+                  class="chip"
+                  [class.primary]="muscleState(m) === 'primary'"
+                  [class.secondary]="muscleState(m) === 'secondary'"
+                  [attr.aria-pressed]="muscleState(m) !== 'off'"
+                  (click)="toggleMuscle(m)"
+                >
+                  {{ muscleName(m) }}
+                  @if (muscleState(m) !== 'off') {
+                    <span class="state">{{
+                      (muscleState(m) === 'primary'
+                        ? 'wellness.custom.primaryShort'
+                        : 'wellness.custom.secondaryShort'
+                      ) | t
+                    }}</span>
+                  }
+                </button>
+              }
+            </div>
+            <oh-muscle-map [primary]="primary()" [secondary]="secondary()" />
+          </div>
+          @if (fieldError('primary'); as e) {
+            <p class="oh-error">{{ e }}</p>
+          }
+        </fieldset>
+      </section>
+
+      <section class="oh-panel">
+        <fieldset>
+          <legend class="h2">{{ 'wellness.exercises.equipment' | t }}</legend>
+          <div class="chips">
+            @for (e of equipmentList; track e) {
+              <button
+                type="button"
+                class="chip"
+                [attr.aria-pressed]="equipment().includes(e)"
+                (click)="toggleEquipment(e)"
+              >
+                {{ equipmentName(e) }}
+              </button>
+            }
+          </div>
+        </fieldset>
+      </section>
+
+      <section class="oh-panel">
+        <fieldset>
+          <legend class="h2">{{ 'wellness.custom.figure' | t }}</legend>
+          <p class="oh-hint">{{ 'wellness.custom.figureHint' | t }}</p>
+          <input
+            class="oh-input"
+            type="search"
+            autocomplete="off"
+            [attr.aria-label]="'wellness.custom.figureSearch' | t"
+            [placeholder]="'wellness.custom.figureSearch' | t"
+            [value]="figureQuery()"
+            (input)="figureQuery.set(value($event))"
+          />
+          <ul class="figures">
+            <li>
+              <button
+                type="button"
+                class="pick none"
+                [attr.aria-pressed]="!figureId()"
+                (click)="figureId.set(null)"
+              >
+                {{ 'wellness.custom.noFigure' | t }}
+              </button>
+            </li>
+            @for (e of figureChoices(); track e.id) {
+              <li>
+                <button
+                  type="button"
+                  class="pick"
+                  [attr.aria-pressed]="figureId() === e.id"
+                  (click)="figureId.set(e.id)"
+                >
+                  <oh-exercise-figure
+                    [drawing]="e.drawing"
+                    mode="still"
+                    [thumb]="true"
+                    [label]="e.name[i18n.locale()]"
+                  />
+                  <span>{{ e.name[i18n.locale()] }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+          @if (figure(); as f) {
+            <p class="chosen">
+              {{ 'wellness.custom.reference' | t: { name: f.name[i18n.locale()] } }}
+            </p>
+          }
+        </fieldset>
+      </section>
+
+      <section class="oh-panel">
+        <div class="oh-field">
+          <label for="ex-how">{{ 'wellness.exercises.how' | t }}</label>
+          <textarea
+            id="ex-how"
+            class="oh-input"
+            rows="5"
+            maxlength="1500"
+            [placeholder]="'wellness.custom.instructionsPlaceholder' | t"
+            [value]="instructions()"
+            (input)="instructions.set(value($event))"
+          ></textarea>
+        </div>
+        <label class="check">
+          <input type="checkbox" [checked]="shared()" (change)="shared.set(!shared())" />
+          <span>
+            {{ 'wellness.custom.share' | t }}
+            <span class="oh-hint block">{{ 'wellness.custom.shareHint' | t }}</span>
+          </span>
+        </label>
+      </section>
+
+      @if (error(); as e) {
+        <p class="oh-alert is-error" role="alert">{{ e }}</p>
+      }
+      <div class="actions">
+        <button type="submit" class="oh-btn oh-btn--filled" [disabled]="busy()">
+          {{ 'wellness.custom.save' | t }}
+        </button>
+      </div>
+    </form>
+  }
+</div>

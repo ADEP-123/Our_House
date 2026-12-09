@@ -4,12 +4,12 @@ import { runInBackground } from '../lib/background.js';
 import { cardCycle, nextDue, previousDue, type CardCycle, type CardMovement } from '../lib/card-payment.js';
 import { emailTemplates, type Locale } from '../lib/email-templates.js';
 import type { CalendarEvent } from '../lib/google.js';
-import { mailer } from '../lib/mailer.js';
 import { todayIn } from '../lib/recurrence.js';
 import { accountsRepository } from '../repositories/accounts.repository.js';
 import { familiesRepository } from '../repositories/families.repository.js';
 import { computeAccess } from './accounts.service.js';
 import { calendarService } from './calendar.service.js';
+import { channels, deliver, type Channels } from './notify.service.js';
 import { shouldRemind } from './reminders.service.js';
 
 /** Tarjeta con día de pago, activa */
@@ -23,9 +23,9 @@ interface Card {
   currency: string;
 }
 
-interface Person {
-  id: string;
-  email: string;
+const finance = channels('email_finance', 'push_finance');
+
+interface Person extends Channels {
   locale: Locale;
   timezone: string;
   reminder_hour: number;
@@ -64,7 +64,7 @@ async function movementsOf(accountId: string): Promise<CardMovement[]> {
 
 /**
  * Quienes reciben los avisos: quien creó la tarjeta y quienes la pueden editar (sus movimientos),
- * con el correo confirmado y los avisos de finanzas activados. Con sus recordatorios de tareas.
+ * con los avisos de finanzas activados (correo confirmado o push). Con sus recordatorios de tareas.
  */
 async function recipients(card: Card): Promise<Person[]> {
   const members = await familiesRepository.listMembers(card.family_id);
@@ -75,8 +75,9 @@ async function recipients(card: Card): Promise<Person[]> {
   }
   if (!ids.length) return [];
   const { rows } = await db().query<Person>(
-    `SELECT id, email, locale, timezone, reminder_hour, reminder_start_days AS start_days, reminder_every_days AS every_days
-       FROM users WHERE id = ANY($1::uuid[]) AND email_finance AND email_verified_at IS NOT NULL`,
+    `SELECT id, email, locale, timezone, reminder_hour, reminder_start_days AS start_days, reminder_every_days AS every_days,
+            ${finance.select}
+       FROM users WHERE id = ANY($1::uuid[]) AND ${finance.where}`,
     [ids],
   );
   return rows;
@@ -185,8 +186,9 @@ export const cardPaymentsService = {
         );
         if (!claimed.rowCount) continue;
         try {
-          await mailer.send(
-            p.email,
+          await deliver(
+            p,
+            'finance',
             emailTemplates.cardPayment(p.locale, {
               card: card.name,
               amount: money(cycle.pending, card.currency, p.locale),
@@ -197,6 +199,8 @@ export const cardPaymentsService = {
               url: cardUrl(card.id),
               settingsUrl: `${env.appUrl}/perfil#notificaciones`,
             }),
+            cardUrl(card.id),
+            { tag: `card-${card.id}`, snooze: true },
           );
           sent++;
         } catch (err) {

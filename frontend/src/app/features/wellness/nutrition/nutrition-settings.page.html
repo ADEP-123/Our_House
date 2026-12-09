@@ -1,0 +1,151 @@
+<div class="page">
+  <oh-wellness-practice-banner />
+  <a class="back" routerLink="/bienestar/nutricion">← {{ 'wellness.log.back' | t }}</a>
+  <h1>{{ 'wellness.log.settingsTitle' | t }}</h1>
+
+  @if (state() === 'loading') {
+    <p class="oh-muted" role="status">{{ 'wellness.log.loading' | t }}</p>
+  } @else if (state() === 'error') {
+    <p class="oh-alert is-error" role="alert">{{ 'wellness.log.loadError' | t }}</p>
+  } @else if (settings(); as s) {
+    <form class="form" (submit)="$event.preventDefault(); save()" novalidate>
+      <fieldset class="oh-panel">
+        <legend>{{ 'wellness.log.mealsTitle' | t }}</legend>
+        <p class="oh-hint">{{ 'wellness.log.mealsHint' | t }}</p>
+        <ol class="meals">
+          @for (m of meals(); track m.id; let i = $index) {
+            <li>
+              <label class="grow">
+                <span class="oh-sr-only">{{ 'wellness.log.mealN' | t: { n: i + 1 } }}</span>
+                <input
+                  class="oh-input"
+                  maxlength="30"
+                  [value]="m.name"
+                  (input)="renameMeal(i, $any($event.target).value)"
+                />
+              </label>
+              <button
+                type="button"
+                class="oh-btn oh-btn--text"
+                [disabled]="meals().length <= 3"
+                [attr.aria-label]="'wellness.log.removeMeal' | t: { name: m.name }"
+                (click)="removeMeal(i)"
+              >
+                ✕
+              </button>
+            </li>
+          }
+        </ol>
+        @if (meals().length < 6) {
+          <button type="button" class="oh-btn oh-btn--tonal add" (click)="addMeal()">
+            {{ 'wellness.log.addMeal' | t }}
+          </button>
+        }
+      </fieldset>
+
+      @if (!s.habits) {
+        <fieldset class="oh-panel">
+          <legend>{{ 'wellness.log.macrosTitle' | t }}</legend>
+          @if (!s.recommended && !own()) {
+            <p class="oh-hint">{{ 'wellness.log.noTarget' | t }}</p>
+          }
+          <div class="grams">
+            @for (k of macroKeys; track k) {
+              <div class="oh-field">
+                <label [for]="'g-' + k">{{ macroName(k) }} (g)</label>
+                <input
+                  class="oh-input"
+                  type="number"
+                  inputmode="numeric"
+                  min="0"
+                  [id]="'g-' + k"
+                  [value]="grams()[k]"
+                  (input)="setGram(k, $any($event.target).value)"
+                />
+              </div>
+            }
+          </div>
+          <p class="kcal" aria-live="polite">
+            @if (kcal() !== null) {
+              {{ 'wellness.log.kcalLive' | t: { kcal: num(kcal()!) } }}
+            }
+            @if (own()) {
+              <span class="tag">{{ 'wellness.log.ownTargets' | t }}</span>
+            } @else {
+              <span class="tag">{{ 'wellness.log.profileTargets' | t }}</span>
+            }
+          </p>
+          @if (own() && s.recommended) {
+            <button
+              type="button"
+              class="oh-btn oh-btn--text back-btn"
+              (click)="backToRecommended()"
+            >
+              {{ 'wellness.log.backToRecommended' | t: { kcal: num(s.recommended.kcal) } }}
+            </button>
+          }
+        </fieldset>
+      }
+
+      <fieldset class="oh-panel">
+        <legend>{{ 'wellness.log.water' | t }}</legend>
+        <div class="grams">
+          <div class="oh-field">
+            <label for="water-goal">{{ 'wellness.log.waterGoal' | t }}</label>
+            <input
+              id="water-goal"
+              class="oh-input"
+              type="number"
+              inputmode="numeric"
+              min="250"
+              step="50"
+              aria-describedby="water-hint"
+              [placeholder]="s.waterSuggested"
+              [value]="waterMl()"
+              (input)="waterMl.set($any($event.target).value)"
+            />
+          </div>
+          <div class="oh-field">
+            <label for="glass">{{ 'wellness.log.glassSize' | t }}</label>
+            <input
+              id="glass"
+              class="oh-input"
+              type="number"
+              inputmode="numeric"
+              min="50"
+              [value]="glassMl()"
+              (input)="glassMl.set($any($event.target).value)"
+            />
+          </div>
+          <div class="oh-field">
+            <label for="bottle">{{ 'wellness.log.bottleSize' | t }}</label>
+            <input
+              id="bottle"
+              class="oh-input"
+              type="number"
+              inputmode="numeric"
+              min="50"
+              [value]="bottleMl()"
+              (input)="bottleMl.set($any($event.target).value)"
+            />
+          </div>
+        </div>
+        <p id="water-hint" class="oh-hint">
+          {{ 'wellness.log.waterHint' | t: { ml: num(s.waterSuggested) } }}
+        </p>
+      </fieldset>
+
+      @if (error(); as e) {
+        <p class="oh-alert is-error" role="alert">{{ e }}</p>
+      }
+      <div class="actions">
+        <a class="oh-btn oh-btn--text" routerLink="/bienestar/nutricion">{{
+          'wellness.measure.cancel' | t
+        }}</a>
+        <button type="submit" class="oh-btn oh-btn--filled" [disabled]="busy()">
+          {{ 'wellness.log.saveSettings' | t }}
+        </button>
+      </div>
+    </form>
+  }
+</div>

@@ -1,0 +1,33 @@
+// Ficha de un ejercicio propio (lo demás viene de exercise.page.scss)
+.tags li.own {
+  background: var(--oh-secondary-soft);
+  color: var(--oh-secondary);
+}
+
+.owner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.danger {
+  color: var(--oh-error);
+}
+
+.figure-head {
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ref {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--oh-text-muted);
+}
+
+.text {
+  max-width: 62ch;
+  white-space: pre-line;
+}

@@ -1,0 +1,172 @@
+/* La semana: 7 días en fila (en el celular se desplaza de lado) */
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(108px, 1fr));
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+
+.day {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-height: 92px;
+  padding: 10px;
+  border: 1px solid var(--oh-border);
+  border-radius: var(--oh-radius);
+  background: var(--oh-surface);
+  color: var(--oh-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  strong {
+    font-size: 0.875rem;
+    line-height: 1.25;
+  }
+
+  small {
+    font-size: 0.75rem;
+    color: var(--oh-text-muted);
+  }
+
+  .done-mark {
+    color: var(--oh-success, var(--oh-secondary));
+    font-weight: 700;
+  }
+
+  &.rest strong {
+    font-weight: 500;
+    color: var(--oh-text-muted);
+  }
+
+  &[aria-selected='true'] {
+    border-color: var(--oh-primary);
+    box-shadow: inset 0 0 0 1px var(--oh-primary);
+  }
+}
+
+.d-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--oh-text-muted);
+
+  em {
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--oh-primary);
+    color: var(--oh-on-primary);
+    font-style: normal;
+    font-size: 0.6875rem;
+  }
+}
+
+.detail {
+  display: grid;
+  gap: 10px;
+
+  h3 {
+    font-size: 1.0625rem;
+  }
+}
+
+.warmup {
+  padding: 10px 14px;
+  border-radius: var(--oh-radius-sm);
+  background: var(--oh-secondary-soft);
+  font-size: 0.875rem;
+}
+
+.items {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+  }
+}
+
+.thumb {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--oh-background);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.text {
+  display: grid;
+  gap: 2px;
+
+  a {
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  small {
+    font-size: 0.8125rem;
+    color: var(--oh-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.gone {
+  font-style: italic;
+  color: var(--oh-text-muted);
+}
+
+/* La semana real: planeado / hecho y el resumen del domingo */
+.mode {
+  display: inline-flex;
+  margin-bottom: 12px;
+  border: 1px solid var(--oh-border);
+  border-radius: 999px;
+  overflow: hidden;
+
+  button {
+    padding: 6px 14px;
+    border: 0;
+    background: transparent;
+    color: var(--oh-text-muted);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      background: var(--oh-primary);
+      color: var(--oh-on-primary);
+    }
+  }
+}
+
+.week-summary {
+  border-left: 4px solid var(--oh-primary);
+
+  h3 {
+    font-size: 1.0625rem;
+  }
+
+  p {
+    margin: 4px 0 0;
+  }
+}

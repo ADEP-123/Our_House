@@ -2,12 +2,12 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { AuthService, User } from '../../core/auth/auth.service';
+import { AuthService, User, WellnessTutorial } from '../../core/auth/auth.service';
 import { I18n, TranslationKey } from '../../core/i18n/i18n.service';
 import { ToastService } from '../../shared/toast.service';
 import { PracticeMode } from './practice-mode.service';
 
-export type TutorialId = 'lists' | 'account' | 'calendar' | 'finance';
+export type TutorialId = 'lists' | 'account' | 'calendar' | 'finance' | WellnessTutorial;
 export type TutorialState = { state: 'done' | 'skipped' | 'progress'; step?: number };
 
 export interface TourStep {
@@ -44,6 +44,11 @@ const PRACTICE_ROUTES: Record<TutorialId, string> = {
   calendar: '/tutorial/calendario',
   // Finanzas se practica sobre sus pantallas reales, con sus datos en memoria (PracticeMode.use)
   finance: '/finanzas',
+  // Bienestar también corre sobre sus pantallas reales
+  'wellness-intro': '/bienestar',
+  'wellness-profile': '/bienestar',
+  'wellness-training': '/bienestar/entrenamiento',
+  'wellness-nutrition': '/bienestar/nutricion',
 };
 
 /** Tutorial que corre sobre las pantallas reales de un módulo (no en una copia) */
@@ -183,8 +188,9 @@ export class TutorialService {
     if (this.index() + 1 < steps.length) {
       this.index.update((i) => i + 1);
       this.step()?.ensure?.();
-      if (!this.extra())
-        void this.save(this.definition()!.id, { state: 'progress', step: this.index() });
+      // Repetirlo con «?» no lo vuelve a dejar a medias si ya lo había visto
+      const id = this.definition()!.id;
+      if (!this.extra() && !this.seen(id)) void this.save(id, { state: 'progress', step: this.index() });
       return;
     }
     // Terminó los básicos (o un opcional): tarjeta final

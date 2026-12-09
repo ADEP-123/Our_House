@@ -1,9 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toApiError } from '../../core/api/api-error';
-import { AuthService, ReminderDefaults, UserNotifications } from '../../core/auth/auth.service';
+import { AuthService, ReminderDefaults, UserNotifications, UserPush, UserWellnessPush } from '../../core/auth/auth.service';
 import { I18n, TranslationKey } from '../../core/i18n/i18n.service';
 import { TPipe } from '../../core/i18n/t.pipe';
-import { ProfileService } from './profile.service';
+import { PushDevice, PushService } from '../../core/push/push.service';
+import { ProfileService, PushSetting } from './profile.service';
 
 const OPTIONS: { key: keyof UserNotifications; label: TranslationKey; hint: TranslationKey }[] = [
   { key: 'newLists', label: 'profile.notifications.newLists', hint: 'profile.notifications.newListsHint' },
@@ -14,39 +15,212 @@ const OPTIONS: { key: keyof UserNotifications; label: TranslationKey; hint: Tran
   { key: 'scheduled', label: 'profile.notifications.scheduled', hint: 'profile.notifications.scheduledHint' },
 ];
 
+type WellnessKey = Exclude<keyof UserWellnessPush, 'trainingHour'>;
+
+/** Avisos de Bienestar: solo por push */
+const WELLNESS: { key: WellnessKey; label: TranslationKey; hint: TranslationKey }[] = [
+  { key: 'training', label: 'profile.wellnessPush.training', hint: 'profile.wellnessPush.trainingHint' },
+  { key: 'weigh', label: 'profile.wellnessPush.weigh', hint: 'profile.wellnessPush.weighHint' },
+  { key: 'water', label: 'profile.wellnessPush.water', hint: 'profile.wellnessPush.waterHint' },
+  { key: 'meals', label: 'profile.wellnessPush.meals', hint: 'profile.wellnessPush.mealsHint' },
+  { key: 'protein', label: 'profile.wellnessPush.protein', hint: 'profile.wellnessPush.proteinHint' },
+  { key: 'familyMeals', label: 'profile.wellnessPush.familyMeals', hint: 'profile.wellnessPush.familyMealsHint' },
+  { key: 'weekSummary', label: 'profile.wellnessPush.weekSummary', hint: 'profile.wellnessPush.weekSummaryHint' },
+  { key: 'celebrations', label: 'profile.wellnessPush.celebrations', hint: 'profile.wellnessPush.celebrationsHint' },
+  { key: 'groupCelebrations', label: 'profile.wellnessPush.groupCelebrations', hint: 'profile.wellnessPush.groupCelebrationsHint' },
+];
+
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
-/** Qué correos quiere recibir cada persona. Cada interruptor se guarda al cambiarlo. */
+/**
+ * Qué avisos quiere recibir cada persona, por correo y por push (si el servidor tiene push). Cada interruptor se
+ * guarda al cambiarlo. Con push: activar este dispositivo, la lista de dispositivos, una prueba y horas de silencio.
+ */
 @Component({
   selector: 'oh-profile-notifications',
   imports: [TPipe],
-  styleUrl: './profile-section.scss',
+  styleUrls: ['./profile-section.scss', './profile-notifications.scss'],
   host: { id: 'notificaciones' },
   template: `
     <h2>{{ 'profile.notifications.title' | t }}</h2>
     <div class="section-body">
-      <p class="oh-muted">{{ 'profile.notifications.body' | t }}</p>
-      <ul class="toggles">
-        @for (option of options; track option.key) {
-          <li>
-            <label class="toggle">
-              <span>
+      <p class="oh-muted">{{ (pushOn() ? 'profile.notifications.bodyPush' : 'profile.notifications.body') | t }}</p>
+
+      @if (pushOn()) {
+        <div class="device">
+          <h3>{{ 'profile.push.thisDevice' | t }}</h3>
+          @if (!push.supported) {
+            @if (push.needsInstall) {
+              <p>{{ 'profile.push.iosTitle' | t }}</p>
+              <ol class="steps">
+                <li>{{ 'profile.push.iosStep1' | t }}</li>
+                <li>{{ 'profile.push.iosStep2' | t }}</li>
+                <li>{{ 'profile.push.iosStep3' | t }}</li>
+              </ol>
+            } @else {
+              <p class="oh-muted">{{ 'profile.push.unsupported' | t }}</p>
+            }
+          } @else if (push.permission() === 'denied') {
+            <p class="oh-alert is-error">{{ 'profile.push.denied' | t }}</p>
+          } @else if (push.thisDevice(); as d) {
+            <p class="on">✓ {{ 'profile.push.enabledHere' | t: { label: d.label } }}</p>
+            <div class="actions">
+              <button type="button" class="oh-btn oh-btn--tonal" [disabled]="busy() === 'test'" (click)="test()">
+                {{ 'profile.push.test' | t }}
+              </button>
+              <button type="button" class="oh-btn oh-btn--text" [disabled]="busy() === d.id" (click)="remove(d)">
+                {{ 'profile.push.disableHere' | t }}
+              </button>
+            </div>
+          } @else {
+            <p class="oh-muted">{{ 'profile.push.enableBody' | t }}</p>
+            <div class="actions">
+              <button type="button" class="oh-btn oh-btn--filled" [disabled]="busy() === 'enable'" (click)="enable()">
+                {{ 'profile.push.enable' | t }}
+              </button>
+            </div>
+          }
+          @if (otherDevices().length) {
+            <h3>{{ 'profile.push.otherDevices' | t }}</h3>
+            <ul class="devices">
+              @for (d of otherDevices(); track d.id) {
+                <li>
+                  <span>
+                    <strong>{{ d.label }}</strong>
+                    <small>{{ 'profile.push.since' | t: { date: dateLabel(d.createdAt) } }}</small>
+                  </span>
+                  <button
+                    type="button"
+                    class="oh-btn oh-btn--text"
+                    [disabled]="busy() === d.id"
+                    [attr.aria-label]="'profile.push.remove' | t: { label: d.label }"
+                    (click)="remove(d)"
+                  >
+                    {{ 'profile.push.removeShort' | t }}
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      }
+
+      <table class="channels">
+        <thead>
+          <tr>
+            <th scope="col"><span class="oh-sr-only">{{ 'profile.push.notice' | t }}</span></th>
+            <th scope="col">{{ 'profile.push.email' | t }}</th>
+            @if (pushOn()) {
+              <th scope="col">{{ 'profile.push.push' | t }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (option of options; track option.key) {
+            <tr>
+              <th scope="row">
                 <strong>{{ option.label | t }}</strong>
                 <small>{{ option.hint | t }}</small>
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
-                [checked]="settings()[option.key]"
-                [disabled]="busy() === option.key"
-                (change)="save(option.key, $any($event.target).checked)"
-              />
-            </label>
-          </li>
-        }
-      </ul>
+              </th>
+              <td>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  [attr.aria-label]="('profile.push.email' | t) + ': ' + (option.label | t)"
+                  [checked]="settings()[option.key]"
+                  [disabled]="busy() === option.key"
+                  (change)="save(option.key, $any($event.target).checked)"
+                />
+              </td>
+              @if (pushOn()) {
+                <td>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    [attr.aria-label]="('profile.push.push' | t) + ': ' + (option.label | t)"
+                    [checked]="pushSettings()[option.key]"
+                    [disabled]="busy() === pushKey(option.key)"
+                    (change)="save(pushKey(option.key), $any($event.target).checked)"
+                  />
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
 
-      @if (settings().reminders) {
+      @if (pushOn()) {
+        <table class="channels">
+          <caption>{{ 'profile.wellnessPush.title' | t }}</caption>
+          <thead>
+            <tr>
+              <th scope="col"><span class="oh-sr-only">{{ 'profile.push.notice' | t }}</span></th>
+              <th scope="col">{{ 'profile.push.push' | t }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (option of wellness; track option.key) {
+              <tr>
+                <th scope="row">
+                  <strong>{{ option.label | t }}</strong>
+                  <small>{{ option.hint | t }}</small>
+                  @if (option.key === 'training' && wellnessSettings().training) {
+                    <label class="inline-hour">
+                      <span>{{ 'profile.wellnessPush.trainingHour' | t }}</span>
+                      <select class="oh-input" (change)="saveHour($event)">
+                        @for (h of hours; track h) {
+                          <option [value]="h" [selected]="h === wellnessSettings().trainingHour">{{ hourLabel(h) }}</option>
+                        }
+                      </select>
+                    </label>
+                  }
+                </th>
+                <td>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    [attr.aria-label]="('profile.push.push' | t) + ': ' + (option.label | t)"
+                    [checked]="wellnessSettings()[option.key]"
+                    [disabled]="busy() === pushKey(option.key)"
+                    (change)="save(pushKey(option.key), $any($event.target).checked)"
+                  />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+
+        <div class="quiet">
+          <h3>{{ 'profile.push.quietTitle' | t }}</h3>
+          <div class="fields">
+            <div class="oh-field">
+              <label for="quiet-start">{{ 'profile.push.quietFrom' | t }}</label>
+              <select id="quiet-start" class="oh-input" (change)="saveQuiet('quietStart', $event)">
+                @for (h of hours; track h) {
+                  <option [value]="h" [selected]="h === pushSettings().quietStart">{{ hourLabel(h) }}</option>
+                }
+              </select>
+            </div>
+            <div class="oh-field">
+              <label for="quiet-end">{{ 'profile.push.quietTo' | t }}</label>
+              <select id="quiet-end" class="oh-input" (change)="saveQuiet('quietEnd', $event)">
+                @for (h of hours; track h) {
+                  <option [value]="h" [selected]="h === pushSettings().quietEnd">{{ hourLabel(h) }}</option>
+                }
+              </select>
+            </div>
+          </div>
+          <p class="oh-hint">
+            @if (pushSettings().quietStart === pushSettings().quietEnd) {
+              {{ 'profile.push.quietNone' | t }}
+            } @else {
+              {{ 'profile.push.quietHint' | t: { from: hourLabel(pushSettings().quietStart), to: hourLabel(pushSettings().quietEnd) } }}
+            }
+          </p>
+        </div>
+      }
+
+      @if (settings().reminders || pushSettings().reminders) {
         <!-- Valores por defecto de los recordatorios; cada tarea puede cambiarlos -->
         <form class="reminders" (submit)="$event.preventDefault(); saveReminders()">
           <p class="oh-muted">{{ 'profile.notifications.remindersBody' | t }}</p>
@@ -82,87 +256,15 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
       }
     </div>
   `,
-  styles: `
-    .toggles {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: 4px;
-    }
-    .reminders {
-      display: grid;
-      gap: 12px;
-      padding: 16px;
-      border-radius: 14px;
-      background: color-mix(in srgb, var(--oh-primary) 6%, var(--oh-surface));
-    }
-    .fields {
-      display: grid;
-      gap: 12px;
-      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    }
-    .toggle {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 10px 0;
-      cursor: pointer;
-    }
-    small {
-      display: block;
-      color: var(--oh-text-muted);
-      line-height: 1.4;
-      margin-top: 2px;
-    }
-    input[role='switch'] {
-      appearance: none;
-      flex: none;
-      width: 44px;
-      height: 26px;
-      border-radius: 999px;
-      background: color-mix(in srgb, var(--oh-text) 22%, transparent);
-      position: relative;
-      cursor: pointer;
-      transition: background 0.15s;
-    }
-    input[role='switch']::after {
-      content: '';
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      background: #fff;
-      box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
-      transition: transform 0.15s;
-    }
-    input[role='switch']:checked {
-      background: var(--oh-primary);
-    }
-    input[role='switch']:checked::after {
-      transform: translateX(18px);
-    }
-    input[role='switch']:focus-visible {
-      outline: 2px solid var(--oh-primary);
-      outline-offset: 2px;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      input[role='switch'],
-      input[role='switch']::after {
-        transition: none;
-      }
-    }
-  `,
 })
-export class ProfileNotificationsComponent {
+export class ProfileNotificationsComponent implements OnInit {
   private readonly auth = inject(AuthService);
+  protected readonly push = inject(PushService);
   private readonly profile = inject(ProfileService);
   private readonly i18n = inject(I18n);
 
   protected readonly options = OPTIONS;
+  protected readonly wellness = WELLNESS;
   protected readonly hours = HOURS;
   // Una sesión guardada antes de esta versión no trae preferencias: por defecto todo activado
   protected readonly settings = computed<UserNotifications>(() => ({
@@ -174,6 +276,36 @@ export class ProfileNotificationsComponent {
     scheduled: true,
     ...this.auth.user()?.notifications,
   }));
+  protected readonly pushSettings = computed<UserPush>(() => ({
+    newLists: true,
+    assignments: true,
+    reminders: true,
+    secretViews: true,
+    finance: true,
+    scheduled: true,
+    quietStart: 22,
+    quietEnd: 7,
+    ...this.auth.user()?.push,
+  }));
+  protected readonly wellnessSettings = computed<UserWellnessPush>(() => ({
+    training: true,
+    weigh: true,
+    water: true,
+    meals: true,
+    protein: true,
+    familyMeals: true,
+    weekSummary: true,
+    celebrations: true,
+    groupCelebrations: true,
+    trainingHour: 7,
+    ...this.auth.user()?.wellnessPush,
+  }));
+  /** El servidor tiene push configurado */
+  protected readonly pushOn = computed(() => !!this.push.config()?.enabled);
+  protected readonly otherDevices = computed(() => {
+    const here = this.push.thisDevice()?.id;
+    return this.push.devices().filter((d) => d.id !== here);
+  });
   private readonly saved = computed<ReminderDefaults>(() => ({ hour: 8, startDays: 3, everyDays: 1, ...this.auth.user()?.reminders }));
   /** Lo que se está editando de los recordatorios (se guarda con el botón) */
   private readonly edits = signal<Partial<ReminderDefaults>>({});
@@ -193,6 +325,79 @@ export class ProfileNotificationsComponent {
   });
   protected readonly busy = signal<string | null>(null);
   protected readonly message = signal<{ text: string; error: boolean } | null>(null);
+
+  async ngOnInit(): Promise<void> {
+    try {
+      await this.push.loadConfig();
+      if (this.pushOn()) await this.push.loadDevices();
+    } catch {
+      // Sin conexión o sin push: se muestran solo los correos
+    }
+  }
+
+  protected pushKey(key: keyof UserNotifications | WellnessKey): PushSetting {
+    return `push${key[0]!.toUpperCase()}${key.slice(1)}` as PushSetting;
+  }
+
+  protected dateLabel(iso: string): string {
+    return new Date(iso).toLocaleDateString(this.i18n.locale(), { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  private async run(key: string, op: () => Promise<unknown>, ok?: string): Promise<void> {
+    this.busy.set(key);
+    this.message.set(null);
+    try {
+      await op();
+      if (ok) this.message.set({ text: ok, error: false });
+    } catch (err) {
+      this.message.set({ text: this.i18n.error(toApiError(err).code), error: true });
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  protected async enable(): Promise<void> {
+    this.busy.set('enable');
+    this.message.set(null);
+    try {
+      await this.push.enable();
+      this.message.set({ text: this.i18n.t('profile.push.enabled'), error: false });
+    } catch (err) {
+      // El navegador rechazó el permiso o no pudo suscribirse
+      this.message.set({
+        text:
+          this.push.permission() === 'denied'
+            ? this.i18n.t('profile.push.denied')
+            : err instanceof Error && !('status' in err)
+              ? this.i18n.t('profile.push.failed')
+              : this.i18n.error(toApiError(err).code),
+        error: true,
+      });
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  protected remove(d: PushDevice): Promise<void> {
+    return this.run(d.id, () => this.push.remove(d), this.i18n.t('profile.push.removed', { label: d.label }));
+  }
+
+  protected async test(): Promise<void> {
+    await this.run('test', async () => {
+      const sent = await this.push.test();
+      this.message.set({ text: this.i18n.t(sent ? 'profile.push.testSent' : 'profile.push.testNone'), error: !sent });
+    });
+  }
+
+  protected saveHour(event: Event): Promise<void> {
+    const value = Number((event.target as HTMLSelectElement).value);
+    return this.run('trainingPushHour', () => this.profile.setSettings({ trainingPushHour: value }), this.i18n.t('profile.notifications.saved'));
+  }
+
+  protected saveQuiet(key: 'quietStart' | 'quietEnd', event: Event): Promise<void> {
+    const value = Number((event.target as HTMLSelectElement).value);
+    return this.run(key, () => this.profile.setSettings({ [key]: value }), this.i18n.t('profile.notifications.saved'));
+  }
 
   protected hourLabel(hour: number): string {
     return new Date(2000, 0, 1, hour).toLocaleTimeString(this.i18n.locale(), { hour: 'numeric', minute: '2-digit' });
@@ -219,7 +424,7 @@ export class ProfileNotificationsComponent {
     }
   }
 
-  async save(key: keyof UserNotifications, value: boolean): Promise<void> {
+  async save(key: keyof UserNotifications | PushSetting, value: boolean): Promise<void> {
     this.busy.set(key);
     this.message.set(null);
     try {

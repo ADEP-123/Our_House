@@ -1,0 +1,99 @@
+// Ajustes del registro de Nutrición
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  max-width: 640px;
+}
+
+h1 {
+  margin: 0;
+}
+
+.back {
+  justify-self: start;
+  color: var(--oh-text-muted);
+  text-decoration: none;
+}
+
+.form {
+  display: grid;
+  gap: 14px;
+}
+
+fieldset.oh-panel {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 18px;
+  min-width: 0;
+}
+
+legend {
+  float: left;
+  padding: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+
+  + * {
+    clear: both;
+  }
+}
+
+.meals {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.grow {
+  flex: 1;
+
+  input {
+    width: 100%;
+  }
+}
+
+.add,
+.back-btn {
+  justify-self: start;
+}
+
+.grams {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.kcal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--oh-primary-soft);
+  color: var(--oh-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

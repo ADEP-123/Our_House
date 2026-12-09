@@ -250,6 +250,17 @@ export const calendarService = {
     }
   },
 
+  /** Cambia un evento propio que ya existe (p. ej. una fecha de un evento que se repite); si ya no está, no pasa nada */
+  async patchEvent(userId: string, eventId: string, event: CalendarEvent): Promise<void> {
+    const acc = googleAvailable() ? await accountOf(userId) : null;
+    if (!acc) return;
+    try {
+      await google.updateEvent(await accessTokenFor(acc), acc.calendar_id, eventId, event);
+    } catch (err) {
+      if (!isGone(err) && !(err instanceof AccountGone)) throw err;
+    }
+  },
+
   hashOf,
 
   /**

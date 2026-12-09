@@ -15,6 +15,15 @@ import { categoryBudgetRoute, familyBudgetsRoutes, familySavingsRoutes, savingsR
 import { familyMovementsRoutes, movementsRoutes, transfersRoutes } from './movements.routes.js';
 import { debtsRoutes, familyDebtsRoutes } from './debts.routes.js';
 import { ratesRoutes } from './rates.routes.js';
+import { fitnessRoutes } from './fitness.routes.js';
+import { exercisesRoutes } from './exercises.routes.js';
+import { foodsRoutes } from './foods.routes.js';
+import { recipesRoutes } from './recipes.routes.js';
+import { nutritionRoutes } from './nutrition.routes.js';
+import { familyMenuRoutes } from './menu.routes.js';
+import { familyChallengesRoutes } from './challenges.routes.js';
+import { pushRoutes } from './push.routes.js';
+import { trainingRoutes } from './training.routes.js';
 
 /** Punto único donde se registran las rutas de cada módulo (tareas, calendario, finanzas...). */
 export const apiRouter = Router();
@@ -32,6 +41,8 @@ apiRouter.use('/families/:familyId/savings', familySavingsRoutes);
 apiRouter.use('/families/:familyId/budgets', familyBudgetsRoutes);
 apiRouter.use('/families/:familyId/scheduled', familyScheduledRoutes);
 apiRouter.use('/families/:familyId/debts', familyDebtsRoutes);
+apiRouter.use('/families/:familyId/menu', familyMenuRoutes);
+apiRouter.use('/families/:familyId/challenges', familyChallengesRoutes);
 apiRouter.use('/families/:familyId', familyFinanceIoRoutes);
 apiRouter.use('/families', familiesRoutes);
 apiRouter.use('/lists', listsRoutes);
@@ -46,6 +57,13 @@ apiRouter.use('/movements', movementsRoutes);
 apiRouter.use('/transfers', transfersRoutes);
 apiRouter.use('/invitations', invitationsRoutes);
 apiRouter.use('/google', googleRoutes);
+apiRouter.use('/fitness', fitnessRoutes);
+apiRouter.use('/exercises', exercisesRoutes);
+apiRouter.use('/foods', foodsRoutes);
+apiRouter.use('/recipes', recipesRoutes);
+apiRouter.use('/nutrition', nutritionRoutes);
+apiRouter.use('/push', pushRoutes);
+apiRouter.use('/training', trainingRoutes);
 
 // Tareas programadas (las dispara el workflow "Recordatorios" de GitHub cada hora)
 apiRouter.post('/cron/reminders', cronController.reminders);

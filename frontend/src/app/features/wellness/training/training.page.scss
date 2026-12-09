@@ -1,0 +1,158 @@
+.page {
+  display: grid;
+  gap: 16px;
+  max-width: 960px;
+}
+
+.head {
+  display: grid;
+  gap: 12px;
+}
+
+h2 {
+  font-size: 1.125rem;
+}
+
+.oh-panel {
+  padding: 18px;
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  max-width: 62ch;
+}
+
+.plan {
+  display: grid;
+  gap: 14px;
+}
+
+.plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 16px;
+
+  h2 {
+    font-size: 1.5rem;
+    line-height: 1.2;
+  }
+}
+
+.label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--oh-primary);
+}
+
+.meta {
+  font-size: 0.875rem;
+}
+
+.deload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-size: 0.875rem;
+
+  p {
+    max-width: 52ch;
+  }
+
+  &.on {
+    padding: 10px 14px;
+    border-radius: var(--oh-radius-sm);
+    background: var(--oh-secondary-soft);
+    font-weight: 600;
+  }
+}
+
+.plans {
+  display: grid;
+  gap: 10px;
+}
+
+.plans-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+
+  p {
+    font-size: 0.875rem;
+  }
+}
+
+.other-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.dup {
+  justify-self: start;
+}
+
+.danger {
+  color: var(--oh-error);
+}
+
+.empty-actions,
+.plans-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ramp {
+  padding: 10px 14px;
+  border-radius: var(--oh-radius-sm);
+  background: var(--oh-secondary-soft);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Entrenamiento a medias */
+.resume {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--oh-primary);
+  border-radius: var(--oh-radius);
+  background: var(--oh-primary-soft);
+
+  p {
+    font-size: 0.9375rem;
+  }
+}
+
+.resume-actions,
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.start {
+  display: flex;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
