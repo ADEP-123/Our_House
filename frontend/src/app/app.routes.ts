@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/auth/auth.guards';
+import { wellnessTexts } from './core/i18n/wellness-texts.guard';
 import { AuthLayoutComponent } from './features/auth/auth-layout.component';
 
 // Rutas en español: son las que aparecen en los enlaces de los correos
@@ -91,133 +92,140 @@ export const routes: Routes = [
       },
       {
         path: 'bienestar',
-        loadComponent: () => import('./features/wellness/wellness.page').then((m) => m.WellnessPage),
-      },
-      {
-        path: 'bienestar/progreso/logros',
-        loadComponent: () => import('./features/wellness/progress/achievements.page').then((m) => m.AchievementsPage),
-      },
-      {
-        path: 'bienestar/progreso',
-        loadComponent: () => import('./features/wellness/progress/progress.page').then((m) => m.ProgressPage),
-      },
-      {
-        path: 'bienestar/ejercicios',
-        loadComponent: () => import('./features/wellness/exercises/exercises.page').then((m) => m.ExercisesPage),
-      },
-      {
-        path: 'bienestar/ejercicios/nuevo',
-        loadComponent: () =>
-          import('./features/wellness/exercises/custom-exercise-edit.page').then((m) => m.CustomExerciseEditPage),
-      },
-      {
-        path: 'bienestar/ejercicios/propio/:customId',
-        loadComponent: () =>
-          import('./features/wellness/exercises/custom-exercise.page').then((m) => m.CustomExercisePage),
-      },
-      {
-        path: 'bienestar/ejercicios/propio/:customId/editar',
-        loadComponent: () =>
-          import('./features/wellness/exercises/custom-exercise-edit.page').then((m) => m.CustomExerciseEditPage),
-      },
-      {
-        path: 'bienestar/ejercicios/biblioteca/:libId',
-        loadComponent: () =>
-          import('./features/wellness/exercises/library-exercise.page').then((m) => m.LibraryExercisePage),
-      },
-      {
-        path: 'bienestar/ejercicios/:id',
-        loadComponent: () => import('./features/wellness/exercises/exercise.page').then((m) => m.ExercisePage),
-      },
-      {
-        path: 'bienestar/entrenamiento',
-        loadComponent: () => import('./features/wellness/training/training.page').then((m) => m.TrainingPage),
-      },
-      {
-        path: 'bienestar/entrenamiento/nuevo',
-        loadComponent: () => import('./features/wellness/training/plan-edit.page').then((m) => m.PlanEditPage),
-      },
-      {
-        path: 'bienestar/entrenamiento/sesion',
-        loadComponent: () => import('./features/wellness/training/live-session.page').then((m) => m.LiveSessionPage),
-      },
-      {
-        path: 'bienestar/entrenamiento/historial',
-        loadComponent: () => import('./features/wellness/training/history.page').then((m) => m.HistoryPage),
-      },
-      {
-        path: 'bienestar/entrenamiento/historial/:sessionId',
-        loadComponent: () => import('./features/wellness/training/session-form.page').then((m) => m.SessionFormPage),
-      },
-      {
-        path: 'bienestar/entrenamiento/registrar',
-        loadComponent: () => import('./features/wellness/training/session-form.page').then((m) => m.SessionFormPage),
-      },
-      {
-        path: 'bienestar/entrenamiento/programas',
-        loadComponent: () => import('./features/wellness/training/programs.page').then((m) => m.ProgramsPage),
-      },
-      {
-        path: 'bienestar/entrenamiento/plan/:planId',
-        loadComponent: () => import('./features/wellness/training/plan-edit.page').then((m) => m.PlanEditPage),
-      },
-      {
-        path: 'bienestar/nutricion',
-        pathMatch: 'full',
-        loadComponent: () => import('./features/wellness/nutrition/nutrition-day.page').then((m) => m.NutritionDayPage),
-      },
-      {
-        path: 'bienestar/nutricion/menu',
-        loadComponent: () => import('./features/wellness/nutrition/menu.page').then((m) => m.MenuPage),
-      },
-      {
-        path: 'bienestar/nutricion/ajustes',
-        loadComponent: () =>
-          import('./features/wellness/nutrition/nutrition-settings.page').then((m) => m.NutritionSettingsPage),
-      },
-      {
-        path: 'bienestar/nutricion/alimentos',
-        loadComponent: () => import('./features/wellness/nutrition/foods.page').then((m) => m.FoodsPage),
-      },
-      {
-        path: 'bienestar/nutricion/alimentos/nuevo',
-        loadComponent: () => import('./features/wellness/nutrition/food-form.page').then((m) => m.FoodFormPage),
-      },
-      {
-        path: 'bienestar/nutricion/alimentos/buscar',
-        loadComponent: () => import('./features/wellness/nutrition/food-search.page').then((m) => m.FoodSearchPage),
-      },
-      {
-        path: 'bienestar/nutricion/alimentos/generico/:ndb',
-        loadComponent: () => import('./features/wellness/nutrition/food.page').then((m) => m.FoodPage),
-      },
-      {
-        path: 'bienestar/nutricion/alimentos/:foodId',
-        loadComponent: () => import('./features/wellness/nutrition/food.page').then((m) => m.FoodPage),
-      },
-      {
-        path: 'bienestar/nutricion/alimentos/:foodId/editar',
-        loadComponent: () => import('./features/wellness/nutrition/food-form.page').then((m) => m.FoodFormPage),
-      },
-      {
-        path: 'bienestar/nutricion/recetas',
-        loadComponent: () => import('./features/wellness/nutrition/recipes.page').then((m) => m.RecipesPage),
-      },
-      {
-        path: 'bienestar/nutricion/recetas/nueva',
-        loadComponent: () => import('./features/wellness/nutrition/recipe-form.page').then((m) => m.RecipeFormPage),
-      },
-      {
-        path: 'bienestar/nutricion/recetas/:recipeId',
-        loadComponent: () => import('./features/wellness/nutrition/recipe.page').then((m) => m.RecipePage),
-      },
-      {
-        path: 'bienestar/nutricion/recetas/:recipeId/editar',
-        loadComponent: () => import('./features/wellness/nutrition/recipe-form.page').then((m) => m.RecipeFormPage),
-      },
-      {
-        path: 'bienestar/perfil',
-        loadComponent: () => import('./features/wellness/profile-edit.page').then((m) => m.ProfileEditPage),
+        canActivate: [wellnessTexts],
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () => import('./features/wellness/wellness.page').then((m) => m.WellnessPage),
+          },
+          {
+            path: 'progreso/logros',
+            loadComponent: () => import('./features/wellness/progress/achievements.page').then((m) => m.AchievementsPage),
+          },
+          {
+            path: 'progreso',
+            loadComponent: () => import('./features/wellness/progress/progress.page').then((m) => m.ProgressPage),
+          },
+          {
+            path: 'ejercicios',
+            loadComponent: () => import('./features/wellness/exercises/exercises.page').then((m) => m.ExercisesPage),
+          },
+          {
+            path: 'ejercicios/nuevo',
+            loadComponent: () =>
+              import('./features/wellness/exercises/custom-exercise-edit.page').then((m) => m.CustomExerciseEditPage),
+          },
+          {
+            path: 'ejercicios/propio/:customId',
+            loadComponent: () =>
+              import('./features/wellness/exercises/custom-exercise.page').then((m) => m.CustomExercisePage),
+          },
+          {
+            path: 'ejercicios/propio/:customId/editar',
+            loadComponent: () =>
+              import('./features/wellness/exercises/custom-exercise-edit.page').then((m) => m.CustomExerciseEditPage),
+          },
+          {
+            path: 'ejercicios/biblioteca/:libId',
+            loadComponent: () =>
+              import('./features/wellness/exercises/library-exercise.page').then((m) => m.LibraryExercisePage),
+          },
+          {
+            path: 'ejercicios/:id',
+            loadComponent: () => import('./features/wellness/exercises/exercise.page').then((m) => m.ExercisePage),
+          },
+          {
+            path: 'entrenamiento',
+            loadComponent: () => import('./features/wellness/training/training.page').then((m) => m.TrainingPage),
+          },
+          {
+            path: 'entrenamiento/nuevo',
+            loadComponent: () => import('./features/wellness/training/plan-edit.page').then((m) => m.PlanEditPage),
+          },
+          {
+            path: 'entrenamiento/sesion',
+            loadComponent: () => import('./features/wellness/training/live-session.page').then((m) => m.LiveSessionPage),
+          },
+          {
+            path: 'entrenamiento/historial',
+            loadComponent: () => import('./features/wellness/training/history.page').then((m) => m.HistoryPage),
+          },
+          {
+            path: 'entrenamiento/historial/:sessionId',
+            loadComponent: () => import('./features/wellness/training/session-form.page').then((m) => m.SessionFormPage),
+          },
+          {
+            path: 'entrenamiento/registrar',
+            loadComponent: () => import('./features/wellness/training/session-form.page').then((m) => m.SessionFormPage),
+          },
+          {
+            path: 'entrenamiento/programas',
+            loadComponent: () => import('./features/wellness/training/programs.page').then((m) => m.ProgramsPage),
+          },
+          {
+            path: 'entrenamiento/plan/:planId',
+            loadComponent: () => import('./features/wellness/training/plan-edit.page').then((m) => m.PlanEditPage),
+          },
+          {
+            path: 'nutricion',
+            pathMatch: 'full',
+            loadComponent: () => import('./features/wellness/nutrition/nutrition-day.page').then((m) => m.NutritionDayPage),
+          },
+          {
+            path: 'nutricion/menu',
+            loadComponent: () => import('./features/wellness/nutrition/menu.page').then((m) => m.MenuPage),
+          },
+          {
+            path: 'nutricion/ajustes',
+            loadComponent: () =>
+              import('./features/wellness/nutrition/nutrition-settings.page').then((m) => m.NutritionSettingsPage),
+          },
+          {
+            path: 'nutricion/alimentos',
+            loadComponent: () => import('./features/wellness/nutrition/foods.page').then((m) => m.FoodsPage),
+          },
+          {
+            path: 'nutricion/alimentos/nuevo',
+            loadComponent: () => import('./features/wellness/nutrition/food-form.page').then((m) => m.FoodFormPage),
+          },
+          {
+            path: 'nutricion/alimentos/buscar',
+            loadComponent: () => import('./features/wellness/nutrition/food-search.page').then((m) => m.FoodSearchPage),
+          },
+          {
+            path: 'nutricion/alimentos/generico/:ndb',
+            loadComponent: () => import('./features/wellness/nutrition/food.page').then((m) => m.FoodPage),
+          },
+          {
+            path: 'nutricion/alimentos/:foodId',
+            loadComponent: () => import('./features/wellness/nutrition/food.page').then((m) => m.FoodPage),
+          },
+          {
+            path: 'nutricion/alimentos/:foodId/editar',
+            loadComponent: () => import('./features/wellness/nutrition/food-form.page').then((m) => m.FoodFormPage),
+          },
+          {
+            path: 'nutricion/recetas',
+            loadComponent: () => import('./features/wellness/nutrition/recipes.page').then((m) => m.RecipesPage),
+          },
+          {
+            path: 'nutricion/recetas/nueva',
+            loadComponent: () => import('./features/wellness/nutrition/recipe-form.page').then((m) => m.RecipeFormPage),
+          },
+          {
+            path: 'nutricion/recetas/:recipeId',
+            loadComponent: () => import('./features/wellness/nutrition/recipe.page').then((m) => m.RecipePage),
+          },
+          {
+            path: 'nutricion/recetas/:recipeId/editar',
+            loadComponent: () => import('./features/wellness/nutrition/recipe-form.page').then((m) => m.RecipeFormPage),
+          },
+          {
+            path: 'perfil',
+            loadComponent: () => import('./features/wellness/profile-edit.page').then((m) => m.ProfileEditPage),
+          },
+        ],
       },
       {
         path: 'familias',

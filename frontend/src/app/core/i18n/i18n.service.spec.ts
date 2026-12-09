@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { en } from './en';
+import { enWellness } from './en-wellness';
 import { es } from './es';
+import { esWellness } from './es-wellness';
 import { I18n } from './i18n.service';
 
 const keys = (node: object, prefix = ''): string[] =>
@@ -13,6 +15,22 @@ describe('I18n', () => {
 
   it('español e inglés tienen exactamente las mismas claves', () => {
     expect(keys(en).sort()).toEqual(keys(es).sort());
+    expect(keys(enWellness).sort()).toEqual(keys(esWellness).sort());
+  });
+
+  it('los textos de Bienestar se cargan aparte y siguen al cambiar de idioma', async () => {
+    const i18n = TestBed.inject(I18n);
+    await i18n.setLocale('es');
+    expect(i18n.t('wellness.title')).toBe('wellness.title');
+    await i18n.loadSection('wellness');
+    expect(i18n.t('wellness.title')).toBe(esWellness.wellness.title);
+    // Lo que ya estaba en la misma rama sigue (tutorial.invite y tutorial.wellness)
+    expect(i18n.t('tutorial.wellness.intro.welcome.title')).toBe(
+      esWellness.tutorial.wellness.intro.welcome.title,
+    );
+    expect(i18n.t('tutorial.invite.wellness-intro')).toBe(es.tutorial.invite['wellness-intro']);
+    await i18n.setLocale('en');
+    expect(i18n.t('wellness.title')).toBe(enWellness.wellness.title);
   });
 
   it('traduce con parámetros y cambia de idioma al instante', async () => {
