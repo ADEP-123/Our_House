@@ -24,6 +24,7 @@ import { MenuItem, MenuItemInput, MenuMeal, MenuService, MenuWeek } from './menu
 import { MenuShoppingComponent } from './menu-shopping.component';
 import { NutritionTabsComponent } from './nutrition-tabs.component';
 import { Recipe, RecipesService } from './recipes.service';
+import { WellnessPracticeBannerComponent } from '../tutorial/wellness-practice-banner.component';
 
 interface DishForm {
   date: string;
@@ -43,6 +44,7 @@ interface DishForm {
     RouterLink,
     TPipe,
     WellnessNavComponent,
+    WellnessPracticeBannerComponent,
     NutritionTabsComponent,
     AvatarComponent,
     MenuShoppingComponent,

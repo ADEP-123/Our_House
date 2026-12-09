@@ -7,6 +7,7 @@ import { ToastService } from '../../../shared/toast.service';
 import { formatNumber } from '../units';
 import { kcalOfMacros } from './food-calc';
 import { MealDef, NutritionLogService, NutritionSettings } from './nutrition-log.service';
+import { WellnessPracticeBannerComponent } from '../tutorial/wellness-practice-banner.component';
 
 type Macro = 'protein' | 'carbs' | 'fat';
 
@@ -16,7 +17,7 @@ type Macro = 'protein' | 'carbs' | 'fat';
  */
 @Component({
   selector: 'oh-nutrition-settings-page',
-  imports: [RouterLink, TPipe],
+  imports: [RouterLink, TPipe, WellnessPracticeBannerComponent],
   templateUrl: './nutrition-settings.page.html',
   styleUrl: './nutrition-settings.page.scss',
 })

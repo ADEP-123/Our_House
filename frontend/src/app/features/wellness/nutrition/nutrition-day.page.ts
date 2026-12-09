@@ -34,6 +34,9 @@ import {
   withEntries,
 } from './nutrition-log.service';
 import { WellnessTour } from '../tutorial/wellness-tour';
+import { WellnessPracticeBannerComponent } from '../tutorial/wellness-practice-banner.component';
+import { PracticeMode } from '../../tutorial/practice-mode.service';
+import { TutorialButtonComponent } from '../../tutorial/tutorial-button.component';
 
 /**
  * Registro del día: calorías contra la meta (más el entrenamiento si la persona lo activó), macros, fibra y sodio
@@ -50,6 +53,8 @@ import { WellnessTour } from '../tutorial/wellness-tour';
     MacroBarComponent,
     LogAddComponent,
     SharePromptComponent,
+    TutorialButtonComponent,
+    WellnessPracticeBannerComponent,
   ],
   templateUrl: './nutrition-day.page.html',
   styleUrls: ['./nutrition-day.page.scss', './nutrition-day-bottom.scss'],
@@ -57,6 +62,7 @@ import { WellnessTour } from '../tutorial/wellness-tour';
 export class NutritionDayPage implements OnInit {
   private readonly service = inject(NutritionLogService);
   private readonly tour = inject(WellnessTour);
+  private readonly practice = inject(PracticeMode);
   private readonly i18n = inject(I18n);
   private readonly toast = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
@@ -81,10 +87,25 @@ export class NutritionDayPage implements OnInit {
     effect(() => {
       if (this.service.queue.synced() > 0) untracked(() => void this.reload());
     });
+    // Al entrar o salir de la práctica del tutorial: el día de práctica o el real (la primera carga es la de ngOnInit)
+    let first = true;
+    effect(() => {
+      this.practice.revision();
+      if (first) {
+        first = false;
+        return;
+      }
+      untracked(() => void this.init());
+    });
   }
 
   async ngOnInit(): Promise<void> {
-    this.tour.offer(null);
+    // La primera vez en Bienestar, la vuelta rápida; después, el tutorial de Nutrición
+    this.tour.offer('wellness-nutrition');
+    await this.init();
+  }
+
+  private async init(): Promise<void> {
     const fecha = this.route.snapshot.queryParamMap.get('fecha');
     const asked = fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : null;
     await this.load(asked ?? this.localDate);
@@ -96,8 +117,14 @@ export class NutritionDayPage implements OnInit {
 
   protected async load(date: string): Promise<void> {
     this.state.set(this.day() ? 'ready' : 'loading');
+    const revision = this.practice.revision();
     try {
-      this.day.set(await this.service.day(date));
+      const day = await this.service.day(date);
+      // Una respuesta que llega después de entrar o salir de la práctica ya no sirve
+      if (revision !== this.practice.revision()) return;
+      this.day.set(day);
+      if (!this.practice.active() && day.habits !== (this.tour.habits() !== null))
+        this.tour.habits.set(day.habits ? 'supervised' : null);
       this.state.set('ready');
     } catch {
       this.state.set('error');

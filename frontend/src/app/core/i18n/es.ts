@@ -319,6 +319,61 @@ export const es = {
           },
         },
       },
+      nutrition: {
+        welcome: { title: 'Anota lo que comes', body: 'Practica con la persona de ejemplo: ya desayunó y lleva días anotando. Anota, toma agua y cierra el día sin miedo: nada se guarda.' },
+        budget: {
+          title: 'Tu meta del día',
+          titlePlain: 'Tu meta del día',
+          titleHabits: 'Tus hábitos de hoy',
+          body: 'Las calorías que llevas contra tu meta, cuánto te queda y los macros. Al 80 % y al 100 % te avisa aquí mismo.',
+          bodyPlain: 'Con el modo sin números ves el avance del día en barras, sin cifras.',
+          bodyHabits: 'Aquí ves cuántas comidas del día llevas anotadas. No hay metas de calorías: lo que cuenta es el hábito.',
+        },
+        add: { title: 'Anota una comida', body: 'Toca «Anotar en Almuerzo».' },
+        pick: { title: 'Elige un alimento', body: 'Busca uno (por ejemplo «banano»), elige la porción o escribe los gramos y toca «Agregar». La ventana queda abierta por si quieres sumar más.' },
+        ways: {
+          title: 'Otras formas de anotar',
+          body: 'Escanear lee el código de barras con la cámara y lo busca en Open Food Facts. También puedes anotar una receta, solo calorías, una comida guardada o repetir la de otro día.',
+        },
+        water: { title: 'El agua', body: 'Toca «+ Vaso» o «+ Botella». La meta sale de tu peso y la cambias en Ajustes.' },
+        close: { title: 'Terminé por hoy', body: 'Cuando ya no vas a comer más, toca «Terminé por hoy». Cuenta para tu racha y evita el aviso de la noche.' },
+        average: {
+          title: 'Tu promedio',
+          body: 'El promedio por día de la semana o del mes, contra tu meta, con los macros.',
+          bodyPlain: 'Cuántos días anotaste en la semana o en el mes.',
+          bodyHabits: 'Cuántos días anotaste en la semana o en el mes.',
+        },
+        menu: { title: 'El menú del grupo', body: 'Toca «Menú»: ahí se planean los platos de la semana para todos.' },
+        week: {
+          title: 'La semana de tu grupo',
+          body: 'Cada quien marca «Como» o «No como». «Copiar a mi registro» anota de una vez los platos del día, y «Lista de compras» suma los ingredientes de las recetas.',
+        },
+        reminders: {
+          title: 'Avisos que te ayudan',
+          body: 'Si activas los avisos en Perfil, la app te recuerda tomar agua cuando vas atrasado, anotar la cena y la proteína de la tarde. Cuando alguien anota una comida familiar, te pregunta cuánto comiste.',
+          bodyPlain: 'Si activas los avisos en Perfil, la app te recuerda tomar agua cuando vas atrasado y anotar la cena, sin cifras. Cuando alguien anota una comida familiar, te pregunta cuánto comiste.',
+          bodyHabits: 'Si activas los avisos en Perfil, la app te recuerda tomar agua cuando vas atrasado y anotar la cena. Cuando alguien anota una comida familiar, te pregunta cuánto comiste.',
+        },
+        more: {
+          foods: {
+            chapter: 'Tus alimentos',
+            find: { title: 'Busca un alimento', body: 'Aquí están tus alimentos y unos 300 genéricos. Si no está, al final de la lista puedes escanear el código, buscar en Open Food Facts o en USDA, o crearlo con los datos de la etiqueta. En la práctica no se busca afuera ni se crea.' },
+          },
+          recipes: {
+            chapter: 'Recetas',
+            new: { title: 'Arma una receta', body: 'Con los totales de la etiqueta o sumando ingredientes. Luego anotas porciones o gramos, y la compartes con tu grupo si quieres.' },
+          },
+          settings: {
+            chapter: 'Ajustes de Nutrición',
+            meals: {
+              title: 'Tus comidas y metas',
+              body: 'Renombra tus comidas (de 3 a 6), cambia los gramos de proteína, carbohidratos y grasa, y ajusta la meta de agua, el vaso y la botella.',
+              bodyPlain: 'Renombra tus comidas (de 3 a 6), cambia tus metas de macros y ajusta la meta de agua, el vaso y la botella.',
+              bodyHabits: 'Renombra tus comidas (de 3 a 6) y ajusta la meta de agua, el vaso y la botella.',
+            },
+          },
+        },
+      },
     },
     finance: {
       welcome: {

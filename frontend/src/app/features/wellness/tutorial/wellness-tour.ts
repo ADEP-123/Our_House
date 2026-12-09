@@ -21,6 +21,8 @@ const HOME = '/bienestar';
 const TRAINING = '/bienestar/entrenamiento';
 const SESSION = '/bienestar/entrenamiento/sesion';
 const HISTORY = '/bienestar/entrenamiento/historial';
+const NUTRITION = '/bienestar/nutricion';
+const ADDER = 'oh-log-add dialog[open]';
 const MEASURE_DIALOG = 'oh-measurement-dialog dialog[open]';
 const tab = (path: string) => `oh-wellness-nav a[href="${path}"]`;
 
@@ -54,6 +56,7 @@ export class WellnessTour {
     this.tutorial.host('wellness-intro', HOME, () => this.intro());
     this.tutorial.host('wellness-profile', HOME, () => this.profile());
     this.tutorial.host('wellness-training', HOME, () => this.training());
+    this.tutorial.host('wellness-nutrition', HOME, () => this.nutrition());
   }
 
   /** La primera vez en Bienestar, la vuelta rápida; después, el tutorial de la pestaña (si tiene) */
@@ -528,6 +531,152 @@ export class WellnessTour {
       finalAction: needsPush
         ? { label: k('pushAction'), run: () => void this.enableTrainingPush() }
         : undefined,
+    };
+  }
+
+  // ---------- Nutrición ----------
+
+  /** Los pasos dentro de la ventana de anotar: si está cerrada (al retomar), la abre en la primera comida */
+  private openAdder(): void {
+    const open = () => {
+      if (!document.querySelector(ADDER))
+        document.querySelector<HTMLElement>('[data-tour="add"]')?.click();
+    };
+    setTimeout(open, 300);
+  }
+
+  private nutrition(): TourDefinition {
+    this.newPractice();
+    const k = (key: string) => `tutorial.wellness.nutrition.${key}` as TranslationKey;
+    const variant = this.variant('tutorial.wellness.nutrition');
+    return {
+      id: 'wellness-nutrition',
+      steps: [
+        {
+          id: 'welcome',
+          title: k('welcome.title'),
+          body: k('welcome.body'),
+          ensure: this.at(NUTRITION),
+        },
+        {
+          id: 'budget',
+          target: '[data-tour="budget"]',
+          title: variant('budget.title'),
+          body: variant('budget.body'),
+          ensure: this.at(NUTRITION),
+        },
+        {
+          id: 'add',
+          target: '[data-tour="add"]',
+          title: k('add.title'),
+          body: k('add.body'),
+          until: () => !!document.querySelector(ADDER),
+          ensure: this.at(NUTRITION),
+        },
+        {
+          id: 'pick',
+          target: `${ADDER} oh-ingredient-picker`,
+          title: k('pick.title'),
+          body: k('pick.body'),
+          until: () => this.happened('entry.saved'),
+          ensure: this.at(NUTRITION, () => this.openAdder()),
+        },
+        {
+          id: 'ways',
+          target: `${ADDER} .modes`,
+          title: k('ways.title'),
+          body: k('ways.body'),
+          ensure: this.at(NUTRITION, () => this.openAdder()),
+        },
+        {
+          id: 'water',
+          target: '[data-tour="water"]',
+          title: k('water.title'),
+          body: k('water.body'),
+          until: () => this.happened('water.saved'),
+          // La ventana de anotar tapa la pantalla: se cierra al seguir
+          ensure: this.at(NUTRITION, () =>
+            document.querySelector<HTMLDialogElement>(ADDER)?.close(),
+          ),
+        },
+        {
+          id: 'close',
+          target: '[data-tour="close-day"]',
+          title: k('close.title'),
+          body: k('close.body'),
+          until: () => this.happened('day.closed'),
+          ensure: this.at(NUTRITION),
+        },
+        {
+          id: 'average',
+          target: '[data-tour="average"]',
+          title: k('average.title'),
+          body: variant('average.body'),
+          ensure: this.at(NUTRITION),
+        },
+        {
+          id: 'menu',
+          target: `oh-nutrition-tabs a[href="${NUTRITION}/menu"]`,
+          title: k('menu.title'),
+          body: k('menu.body'),
+          until: () => this.router.url.startsWith(`${NUTRITION}/menu`),
+          ensure: this.at(NUTRITION),
+        },
+        {
+          id: 'week',
+          target: 'oh-menu-page li.day.today',
+          title: k('week.title'),
+          body: k('week.body'),
+          ensure: this.at(`${NUTRITION}/menu`),
+        },
+        {
+          id: 'reminders',
+          title: k('reminders.title'),
+          body: variant('reminders.body'),
+          ensure: this.at(NUTRITION),
+        },
+      ],
+      extras: [
+        {
+          id: 'foods',
+          title: k('more.foods.chapter'),
+          steps: [
+            {
+              id: 'find',
+              target: 'oh-foods-page label.search',
+              title: k('more.foods.find.title'),
+              body: k('more.foods.find.body'),
+              ensure: this.at(`${NUTRITION}/alimentos`),
+            },
+          ],
+        },
+        {
+          id: 'recipes',
+          title: k('more.recipes.chapter'),
+          steps: [
+            {
+              id: 'new',
+              target: 'oh-recipes-page a[href$="/recetas/nueva"]',
+              title: k('more.recipes.new.title'),
+              body: k('more.recipes.new.body'),
+              ensure: this.at(`${NUTRITION}/recetas`),
+            },
+          ],
+        },
+        {
+          id: 'settings',
+          title: k('more.settings.chapter'),
+          steps: [
+            {
+              id: 'meals',
+              target: 'oh-nutrition-settings-page fieldset',
+              title: k('more.settings.meals.title'),
+              body: variant('more.settings.meals.body'),
+              ensure: this.at(`${NUTRITION}/ajustes`),
+            },
+          ],
+        },
+      ],
     };
   }
 }

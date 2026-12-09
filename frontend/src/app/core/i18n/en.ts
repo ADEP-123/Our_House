@@ -320,6 +320,61 @@ export const en: Dictionary = {
           },
         },
       },
+      nutrition: {
+        welcome: { title: 'Log what you eat', body: 'Practice with the sample person: they already had breakfast and have been logging for days. Log, drink water and close the day freely: nothing is saved.' },
+        budget: {
+          title: 'Your daily goal',
+          titlePlain: 'Your daily goal',
+          titleHabits: 'Today\'s habits',
+          body: 'Calories so far against your goal, what\'s left and your macros. At 80 % and 100 % you get a heads-up right here.',
+          bodyPlain: 'In no-numbers mode you see the day\'s progress as bars, without figures.',
+          bodyHabits: 'Here you see how many of today\'s meals you logged. There are no calorie goals: the habit is what counts.',
+        },
+        add: { title: 'Log a meal', body: 'Tap "Log to Lunch".' },
+        pick: { title: 'Pick a food', body: 'Search for one (for example "banana"), pick a portion or type the grams and tap "Add". The window stays open in case you want to add more.' },
+        ways: {
+          title: 'Other ways to log',
+          body: 'Scan reads the barcode with the camera and looks it up in Open Food Facts. You can also log a recipe, calories only, a saved meal or repeat another day\'s.',
+        },
+        water: { title: 'Water', body: 'Tap "+ Glass" or "+ Bottle". The goal comes from your weight and you can change it in Settings.' },
+        close: { title: 'Done for today', body: 'When you won\'t eat anything else, tap "I\'m done for today". It counts for your streak and skips the evening reminder.' },
+        average: {
+          title: 'Your average',
+          body: 'The daily average for the week or the month, against your goal, with macros.',
+          bodyPlain: 'How many days you logged this week or month.',
+          bodyHabits: 'How many days you logged this week or month.',
+        },
+        menu: { title: 'Your group\'s menu', body: 'Tap "Menu": that\'s where the week\'s dishes are planned for everyone.' },
+        week: {
+          title: 'Your group\'s week',
+          body: 'Everyone marks "I\'m eating" or "Not eating". "Copy to my log" logs the day\'s dishes at once, and "Shopping list" adds up the recipes\' ingredients.',
+        },
+        reminders: {
+          title: 'Helpful reminders',
+          body: 'Turn on notifications in Profile and the app reminds you to drink water when you fall behind, to log dinner and about protein in the afternoon. When someone logs a family meal, it asks how much you ate.',
+          bodyPlain: 'Turn on notifications in Profile and the app reminds you to drink water when you fall behind and to log dinner, without figures. When someone logs a family meal, it asks how much you ate.',
+          bodyHabits: 'Turn on notifications in Profile and the app reminds you to drink water when you fall behind and to log dinner. When someone logs a family meal, it asks how much you ate.',
+        },
+        more: {
+          foods: {
+            chapter: 'Your foods',
+            find: { title: 'Find a food', body: 'Your foods and about 300 generic ones are here. If it isn\'t listed, at the end of the list you can scan the barcode, search Open Food Facts or USDA, or create it from the label. Nothing is searched outside or created in practice.' },
+          },
+          recipes: {
+            chapter: 'Recipes',
+            new: { title: 'Build a recipe', body: 'From the label totals or by adding ingredients. Then log servings or grams, and share it with your group if you like.' },
+          },
+          settings: {
+            chapter: 'Nutrition settings',
+            meals: {
+              title: 'Your meals and goals',
+              body: 'Rename your meals (3 to 6), change the grams of protein, carbs and fat, and set your water goal, glass and bottle.',
+              bodyPlain: 'Rename your meals (3 to 6), change your macro goals and set your water goal, glass and bottle.',
+              bodyHabits: 'Rename your meals (3 to 6) and set your water goal, glass and bottle.',
+            },
+          },
+        },
+      },
     },
     finance: {
       welcome: {
