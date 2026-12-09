@@ -2,12 +2,17 @@ import request from 'supertest';
 import { vi } from 'vitest';
 import app from '../src/app.js';
 import { db } from '../src/config/database.js';
+import { settleBackground } from '../src/lib/background.js';
 import { mailer } from '../src/lib/mailer.js';
 import type { EmailContent } from '../src/lib/email-templates.js';
 
 export const api = () => request(app);
 
-export const resetDb = () => db().query('TRUNCATE users CASCADE');
+/** Espera las tareas de fondo de la prueba anterior: si siguen escribiendo, el TRUNCATE choca con ellas (deadlock). */
+export async function resetDb() {
+  await settleBackground();
+  await db().query('TRUNCATE users CASCADE');
+}
 
 /** Captura los correos en vez de enviarlos. */
 export function captureMail() {
