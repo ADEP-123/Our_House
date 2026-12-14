@@ -165,6 +165,7 @@
   display: grid;
   gap: 8px;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  align-items: start;
 
   label {
     display: grid;
@@ -175,8 +176,26 @@
   }
 
   .reps {
+    display: grid;
+    gap: 2px;
+    align-content: start;
+  }
+
+  .wide {
     grid-column: span 2;
   }
+}
+
+.range-toggle {
+  justify-self: start;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--oh-primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .range {

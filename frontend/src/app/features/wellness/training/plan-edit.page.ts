@@ -101,6 +101,8 @@ export class PlanEditPage {
   protected readonly error = signal<string | null>(null);
   protected readonly fieldErrors = signal<Record<string, string>>({});
   protected readonly busy = signal(false);
+  /** Ejercicios con "+ Rango" abierto aunque aún no tengan "hasta" */
+  private readonly rangeOpen = signal(new Set<string>());
   protected readonly units = signal<Units>(defaultUnits(this.i18n.locale()));
   protected readonly minimums = signal<Record<Muscle, number>>({} as Record<Muscle, number>);
 
@@ -246,7 +248,7 @@ export class PlanEditPage {
     if (p.kind === 'add') {
       const item: PlanItem = e.cardio
         ? { ...blankItem(e), kind: 'cardio', minutes: 20 }
-        : { ...blankItem(e), sets: 3, repsMin: 8, repsMax: 12, restS: DEFAULT_REST_S };
+        : { ...blankItem(e), sets: 3, repsMin: 10, restS: DEFAULT_REST_S };
       this.updateRoutine(p.routineId, (r) => ({ ...r, items: [...r.items, item] }));
       return;
     }
@@ -286,6 +288,23 @@ export class PlanEditPage {
       ...i,
       [field]: n === null || Number.isNaN(n) ? null : n,
     }));
+  }
+
+  protected hasRange(item: PlanItem): boolean {
+    return item.repsMax !== null || this.rangeOpen().has(item.id);
+  }
+
+  protected openRange(itemId: string): void {
+    this.rangeOpen.update((s) => new Set(s).add(itemId));
+  }
+
+  protected removeRange(routineId: string, itemId: string): void {
+    this.rangeOpen.update((s) => {
+      const next = new Set(s);
+      next.delete(itemId);
+      return next;
+    });
+    this.updateItem(routineId, itemId, (i) => ({ ...i, repsMax: null }));
   }
 
   protected setWeight(routineId: string, itemId: string, raw: string): void {
