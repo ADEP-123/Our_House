@@ -84,7 +84,7 @@ export class ExerciseIndexService {
 
   private readonly custom = signal<ExerciseEntry[]>([]);
   private readonly libEntries = signal<ExerciseEntry[]>([]);
-  private loading: Promise<void> | null = null;
+  private libLoading: Promise<void> | null = null;
 
   private readonly drawn: ExerciseEntry[] = EXERCISES.map((e) => ({
     key: entryKey('drawn', e.id),
@@ -103,12 +103,15 @@ export class ExerciseIndexService {
   readonly all = computed(() => [...this.drawn, ...this.custom(), ...this.libEntries()]);
   private readonly byKey = computed(() => new Map(this.all().map((e) => [e.key, e])));
 
-  /** Carga propios y biblioteca una vez (se puede volver a llamar: si algo falló, lo reintenta) */
-  load(): Promise<void> {
-    this.loading ??= Promise.all([this.loadCustom(), this.loadLibrary()]).then(() => {
-      if (!this.custom().length || !this.libEntries().length) this.loading = null;
+  /**
+   * Los propios se piden en cada llamada (pudo crearse uno desde la última vez);
+   * la biblioteca una sola vez, salvo que haya fallado.
+   */
+  async load(): Promise<void> {
+    this.libLoading ??= this.loadLibrary().then(() => {
+      if (!this.libEntries().length) this.libLoading = null;
     });
-    return this.loading;
+    await Promise.all([this.loadCustom(), this.libLoading]);
   }
 
   find(source: ExerciseSource, id: string): ExerciseEntry | undefined {
