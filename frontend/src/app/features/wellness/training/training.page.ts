@@ -371,7 +371,8 @@ export class TrainingPage implements OnInit {
 
   protected warmupText(r: PlanRoutine): string | null {
     if (!this.active()?.warmup) return null;
-    const first = r.items.find((i) => i.kind === 'strength');
+    // El calentamiento va con el primero de repeticiones (no con uno por tiempo)
+    const first = r.items.find((i) => i.kind === 'strength' && !i.seconds);
     if (!first) return null;
     const name =
       this.entry(first)?.name[this.locale()] ?? this.i18n.t('wellness.training.edit.deleted');
