@@ -894,6 +894,12 @@ export const esWellness = {
         more: 'Ver más',
         none: 'Ningún ejercicio coincide.',
       },
+      preview: {
+        open: 'Ver {name} en movimiento',
+        add: 'Agregar a la rutina',
+        swap: 'Usar este',
+        noSteps: 'Este ejercicio no tiene pasos escritos.',
+      },
     },
     library: {
       tabs: 'Origen de los ejercicios',
