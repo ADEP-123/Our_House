@@ -237,34 +237,57 @@
                                   (input)="setNumber(r.id, it.id, 'sets', value($event))"
                                 />
                               </label>
-                              <label class="reps">
-                                <span>{{ 'wellness.training.edit.reps' | t }}</span>
-                                <span class="range">
-                                  <input
-                                    class="oh-input"
-                                    type="number"
-                                    inputmode="numeric"
-                                    min="1"
-                                    max="100"
-                                    [value]="it.repsMin ?? ''"
-                                    [attr.aria-invalid]="!!fieldError(at + '.repsMin')"
-                                    (input)="setNumber(r.id, it.id, 'repsMin', value($event))"
-                                  />
-                                  <span aria-hidden="true">–</span>
-                                  <input
-                                    class="oh-input"
-                                    type="number"
-                                    inputmode="numeric"
-                                    min="1"
-                                    max="100"
-                                    [placeholder]="'wellness.training.edit.repsMaxPlaceholder' | t"
-                                    [attr.aria-label]="'wellness.training.edit.repsMax' | t"
-                                    [value]="it.repsMax ?? ''"
-                                    [attr.aria-invalid]="!!fieldError(at + '.repsMax')"
-                                    (input)="setNumber(r.id, it.id, 'repsMax', value($event))"
-                                  />
-                                </span>
-                              </label>
+                              <div class="reps" [class.wide]="hasRange(it)">
+                                <label>
+                                  <span>{{ 'wellness.training.edit.reps' | t }}</span>
+                                  <span [class.range]="hasRange(it)">
+                                    <input
+                                      class="oh-input"
+                                      type="number"
+                                      inputmode="numeric"
+                                      min="1"
+                                      max="100"
+                                      [value]="it.repsMin ?? ''"
+                                      [attr.aria-invalid]="!!fieldError(at + '.repsMin')"
+                                      (input)="setNumber(r.id, it.id, 'repsMin', value($event))"
+                                    />
+                                    @if (hasRange(it)) {
+                                      <span aria-hidden="true">–</span>
+                                      <input
+                                        class="oh-input"
+                                        type="number"
+                                        inputmode="numeric"
+                                        min="1"
+                                        max="100"
+                                        [placeholder]="
+                                          'wellness.training.edit.repsMaxPlaceholder' | t
+                                        "
+                                        [attr.aria-label]="'wellness.training.edit.repsMax' | t"
+                                        [value]="it.repsMax ?? ''"
+                                        [attr.aria-invalid]="!!fieldError(at + '.repsMax')"
+                                        (input)="setNumber(r.id, it.id, 'repsMax', value($event))"
+                                      />
+                                    }
+                                  </span>
+                                </label>
+                                @if (hasRange(it)) {
+                                  <button
+                                    type="button"
+                                    class="range-toggle"
+                                    (click)="removeRange(r.id, it.id)"
+                                  >
+                                    {{ 'wellness.training.edit.removeRange' | t }}
+                                  </button>
+                                } @else {
+                                  <button
+                                    type="button"
+                                    class="range-toggle"
+                                    (click)="openRange(it.id)"
+                                  >
+                                    {{ 'wellness.training.edit.addRange' | t }}
+                                  </button>
+                                }
+                              </div>
                               <label>
                                 <span>{{
                                   'wellness.training.edit.weight' | t: { unit: weightUnit() }
