@@ -68,10 +68,17 @@ describe('cálculos del dashboard', () => {
       ['d', 'reps', 10],
     ]);
     expect(curve(sets.filter((x) => x.key === 'drawn:bench_press'))).toEqual([
-      { date: '2026-11-02', sessionId: 'a', weightKg: 65, e1rm: 76, reps: null },
-      { date: '2026-11-05', sessionId: 'b', weightKg: 72.5, e1rm: 81.5, reps: null },
-      { date: '2026-11-09', sessionId: 'c', weightKg: 70, e1rm: 93.5, reps: null },
+      { date: '2026-11-02', sessionId: 'a', weightKg: 65, e1rm: 76, reps: null, seconds: null },
+      { date: '2026-11-05', sessionId: 'b', weightKg: 72.5, e1rm: 81.5, reps: null, seconds: null },
+      { date: '2026-11-09', sessionId: 'c', weightKg: 70, e1rm: 93.5, reps: null, seconds: null },
     ]);
+  });
+
+  it('por tiempo: récord de más tiempo aguantado y la curva con los segundos', () => {
+    const t = (sessionId: string, seconds: number): DoneSet => ({ sessionId, date: `2026-11-0${sessionId === 'a' ? 2 : 5}`, key: 'drawn:plank', weightKg: null, reps: 0, seconds });
+    const sets = [t('a', 40), t('a', 45), t('b', 44), t('b', 50)];
+    expect(records(sets).map((r) => [r.sessionId, r.kind, r.value])).toEqual([['b', 'seconds', 50]]);
+    expect(curve(sets).map((p) => p.seconds)).toEqual([45, 50]);
   });
 });
 
