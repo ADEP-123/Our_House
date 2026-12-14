@@ -26,6 +26,7 @@ import {
   bestOf,
   defaultMinimum,
   sessionKcal,
+  recordValue,
   setRecord,
   type Best,
   type PlanItem,
@@ -1004,12 +1005,7 @@ export class WellnessPractice implements PracticeHandler {
               sessionId: s.id,
               key,
               kind,
-              value:
-                kind === 'reps'
-                  ? set.reps!
-                  : kind === 'weight'
-                    ? set.weightKg!
-                    : bestOf([set]).e1rm!,
+              value: recordValue(kind, set),
             });
           if (best) best = bestOf([set], best);
         }
@@ -1237,7 +1233,14 @@ export class WellnessPractice implements PracticeHandler {
         if (!e) return [];
         const b = bestOf(e.sets);
         return [
-          { date: s.date, sessionId: s.id, weightKg: b.weightKg, e1rm: b.e1rm, reps: b.reps },
+          {
+            date: s.date,
+            sessionId: s.id,
+            weightKg: b.weightKg,
+            e1rm: b.e1rm,
+            reps: b.reps,
+            seconds: b.seconds ?? null,
+          },
         ];
       });
   }

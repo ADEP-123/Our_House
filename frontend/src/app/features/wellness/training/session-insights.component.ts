@@ -15,7 +15,7 @@ import { TrainingPlan, TrainingService } from './training.service';
 interface Suggestion {
   itemId: string;
   text: string;
-  body: { weightKg: number } | { repsMin: number; repsMax: number | null };
+  body: { weightKg: number } | { repsMin: number; repsMax: number | null } | { seconds: number };
 }
 
 /**
@@ -148,7 +148,12 @@ export class SessionInsightsComponent {
     const s = this.session();
     return (s.records ?? []).map((r) => {
       const e = s.exercises.find((x) => x.id === r.exerciseId);
-      const value = r.kind === 'reps' ? String(r.value) : this.weight(r.value);
+      const value =
+        r.kind === 'reps'
+          ? String(r.value)
+          : r.kind === 'seconds'
+            ? `${r.value} s`
+            : this.weight(r.value);
       return `${e ? this.name(e) : ''}: ${this.i18n.t(`wellness.training.records.${r.kind}`, { value })}`;
     });
   });
@@ -159,20 +164,33 @@ export class SessionInsightsComponent {
     return s.exercises.flatMap((e) => {
       const item = items.find((i) => i.id === e.planItemId);
       const prev = this.prev()[exerciseKey(e)];
-      if (!item || item.kind !== 'strength' || !prev || prev.date > s.date) return [];
+      if (!item || item.kind !== 'strength') return [];
+      // Por repeticiones hace falta la sesión anterior; por tiempo basta con esta
+      if (!item.seconds && (!prev || prev.date > s.date)) return [];
       const p = progression(
-        { sets: e.targetSets ?? item.sets, repsMin: item.repsMin, repsMax: item.repsMax },
+        {
+          sets: e.targetSets ?? item.sets,
+          repsMin: item.repsMin,
+          repsMax: item.repsMax,
+          seconds: item.seconds,
+        },
         e.sets,
-        prev.sets,
+        prev?.sets ?? [],
         { exerciseId: e.exerciseId, imperial: this.units() === 'imperial' },
       );
-      // Ya aplicada: el plan tiene ese peso o más
+      // Ya aplicada: el plan tiene ese peso (o esos segundos) o más
       if (!p || (p.kind === 'weight' && (item.weightKg ?? 0) >= p.weightKg)) return [];
+      if (p.kind === 'seconds' && (item.seconds ?? 0) >= p.seconds) return [];
       return [{ itemId: item.id, text: this.text(e, p), body: bodyOf(p) }];
     });
   });
 
   private text(e: SessionExercise, p: Progression): string {
+    if (p.kind === 'seconds')
+      return this.i18n.t('wellness.training.insights.nextSeconds', {
+        name: this.name(e),
+        seconds: p.seconds,
+      });
     return p.kind === 'weight'
       ? this.i18n.t('wellness.training.insights.nextWeight', {
           name: this.name(e),
@@ -200,4 +218,8 @@ export class SessionInsightsComponent {
 }
 
 const bodyOf = (p: Progression): Suggestion['body'] =>
-  p.kind === 'weight' ? { weightKg: p.weightKg } : { repsMin: p.repsMin, repsMax: p.repsMax };
+  p.kind === 'weight'
+    ? { weightKg: p.weightKg }
+    : p.kind === 'seconds'
+      ? { seconds: p.seconds }
+      : { repsMin: p.repsMin, repsMax: p.repsMax };

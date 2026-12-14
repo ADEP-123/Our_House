@@ -114,7 +114,7 @@ export class TrainingService {
   async progress(
     planId: string,
     itemId: string,
-    body: { weightKg: number } | { repsMin: number; repsMax: number | null },
+    body: { weightKg: number } | { repsMin: number; repsMax: number | null } | { seconds: number },
   ): Promise<TrainingPlan> {
     return this.plan(
       this.http.patch<{ plan: TrainingPlan }>(

@@ -26,7 +26,7 @@ import { RestTimerComponent } from './rest-timer.component';
 import { SessionExerciseComponent } from './session-exercise.component';
 import { exerciseKey, freeExercise, liveRecord, setsCount } from './session-logic';
 import { LastTime, SessionExercise, SessionsService } from './sessions.service';
-import { WARMUP, e1rm, warmupWeight } from './training-calc';
+import { WARMUP, e1rm, warmupWeight, type RecordKind } from './training-calc';
 import { WellnessPracticeBannerComponent } from '../tutorial/wellness-practice-banner.component';
 
 const SOUND_KEY = 'oh_training_sound';
@@ -179,13 +179,15 @@ export class LiveSessionPage implements OnInit {
     }
   }
 
-  private celebrate(e: SessionExercise, n: number, kind: 'weight' | 'e1rm' | 'reps'): void {
+  private celebrate(e: SessionExercise, n: number, kind: RecordKind): void {
     const set = e.sets[n]!;
     const kg = kind === 'e1rm' ? e1rm(set.weightKg, set.reps)! : (set.weightKg ?? 0);
     const value =
       kind === 'reps'
         ? String(set.reps)
-        : `${formatNumber(weightIn(kg, this.units()), this.locale(), 1)} ${weightUnit(this.units())}`;
+        : kind === 'seconds'
+          ? `${set.seconds} s`
+          : `${formatNumber(weightIn(kg, this.units()), this.locale(), 1)} ${weightUnit(this.units())}`;
     this.record.set({
       title: this.i18n.t('wellness.training.records.celebrate', { name: this.name(e) }),
       text: this.i18n.t(`wellness.training.records.${kind}`, { value }),
