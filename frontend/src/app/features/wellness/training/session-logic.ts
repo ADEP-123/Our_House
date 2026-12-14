@@ -73,9 +73,9 @@ export function fromPlanItem(
       const p = prev[n] ?? prev.at(-1);
       // Si el plan subió el peso (sugerencia aceptada), manda el del plan
       const w = Math.max(p?.weightKg ?? 0, item.weightKg ?? 0);
-      // Por tiempo: lo aguantado la vez pasada (si fue por tiempo), si no, lo del plan
+      // Por tiempo: lo del plan (es la meta de la cuenta regresiva; la vez pasada se ve al lado)
       return item.seconds
-        ? blankSet(newId, { weightKg: w || null, seconds: p?.seconds ?? item.seconds })
+        ? blankSet(newId, { weightKg: w || null, seconds: item.seconds })
         : blankSet(newId, { weightKg: w || null, reps: p?.reps ?? item.repsMin });
     }),
   };
