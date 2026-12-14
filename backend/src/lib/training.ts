@@ -22,6 +22,8 @@ export interface PlanItem {
   repsMin: number | null;
   /** null = repeticiones fijas (repsMin) */
   repsMax: number | null;
+  /** Por tiempo: segundos por serie, en lugar de repeticiones (plancha, sentadilla en pared…) */
+  seconds: number | null;
   weightKg: number | null;
   restS: number | null;
   /** Cardio */
@@ -150,7 +152,7 @@ export function routineMinutes(routine: PlanRoutine, warmup: boolean, factor = 1
     if (!sets) continue;
     strength = true;
     const reps = item.repsMax ? (item.repsMin! + item.repsMax) / 2 : (item.repsMin ?? 10);
-    seconds += sets * reps * 3 + (sets - 1) * (item.restS ?? DEFAULT_REST_S);
+    seconds += sets * (item.seconds ?? reps * 3) + (sets - 1) * (item.restS ?? DEFAULT_REST_S);
   }
   seconds += Math.max(0, routine.items.length - 1) * 60;
   if (warmup && strength) seconds += 180;
@@ -166,6 +168,8 @@ export interface LoggedSet {
   reps: number | null;
   effort?: number | null;
   minutes?: number | null;
+  /** Por tiempo: lo que se aguantó */
+  seconds?: number | null;
 }
 
 /** Mejores marcas de un ejercicio: peso máximo, 1RM estimado y más repeticiones sin peso */
@@ -287,7 +291,7 @@ export function estimatedMinutes(exercises: readonly KcalExercise[]): number {
   for (const e of exercises) {
     for (const s of e.sets) {
       if (!s.done) continue;
-      seconds += e.kind === 'cardio' ? (s.minutes ?? 0) * 60 : (s.reps ?? 10) * 3 + (e.restS ?? DEFAULT_REST_S);
+      seconds += e.kind === 'cardio' ? (s.minutes ?? 0) * 60 : (s.seconds ?? (s.reps ?? 10) * 3) + (e.restS ?? DEFAULT_REST_S);
     }
   }
   return Math.round(seconds / 60);

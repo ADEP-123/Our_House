@@ -261,6 +261,7 @@ export function buildProgram(
         sets: slot.sets,
         repsMin: min,
         repsMax: max,
+        seconds: null,
         weightKg: null,
         restS: id === 'first_time' ? 90 : REST[slot.kind],
         minutes: null,

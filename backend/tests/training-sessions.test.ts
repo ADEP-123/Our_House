@@ -66,6 +66,30 @@ describe('registro de entrenamientos (API)', () => {
     await ana.agent.get(`/api/training/sessions/${id}`).expect(404);
   });
 
+  it('por tiempo: guarda lo planeado y los segundos de cada serie', async () => {
+    const { users } = await setupFamily(['ana']);
+    const ana = users.ana!;
+    const id = randomUUID();
+    const plank = {
+      ...exercise('plank', [
+        { id: randomUUID(), done: true, seconds: 45 },
+        { id: randomUUID(), done: true, seconds: 38, weightKg: 10 },
+      ]),
+      targetSets: 2,
+      targetRepsMin: null,
+      targetRepsMax: null,
+      targetSeconds: 45,
+    };
+    const s = (await save(ana, id, { date: today(), status: 'done', exercises: [plank] }).expect(200)).body.session;
+    expect(s.exercises[0]).toMatchObject({ targetSeconds: 45, targetRepsMin: null });
+    expect(s.exercises[0].sets.map((t: { seconds: number; reps: number | null }) => [t.seconds, t.reps])).toEqual([
+      [45, null],
+      [38, null],
+    ]);
+    const bad = { ...plank, sets: [{ id: randomUUID(), done: true, seconds: 4000 }] };
+    await save(ana, randomUUID(), { date: today(), status: 'done', exercises: [bad] }).expect(400);
+  });
+
   it('la última vez de cada ejercicio: solo series hechas, sin la sesión que se edita', async () => {
     const { users } = await setupFamily(['ana']);
     const ana = users.ana!;

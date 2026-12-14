@@ -57,6 +57,7 @@ interface ItemRow {
   sets: number | null;
   reps_min: number | null;
   reps_max: number | null;
+  seconds: number | null;
   weight_kg: number | null;
   rest_s: number | null;
   minutes: number | null;
@@ -104,6 +105,7 @@ export const trainingRepository = {
         sets: i.sets,
         repsMin: i.reps_min,
         repsMax: i.reps_max,
+        seconds: i.seconds,
         weightKg: i.weight_kg,
         restS: i.rest_s,
         minutes: i.minutes,
@@ -213,9 +215,9 @@ export const trainingRepository = {
       for (const [ipos, i] of r.items.entries()) {
         await client.query(
           `INSERT INTO training_routine_items (id, routine_id, position, kind, exercise_source, exercise_id, sets, reps_min, reps_max,
-                                               weight_kg, rest_s, minutes, distance_km)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-          [i.id, r.id, ipos, i.kind, i.source, i.exerciseId, i.sets, i.repsMin, i.repsMax, i.weightKg, i.restS, i.minutes, i.distanceKm],
+                                               seconds, weight_kg, rest_s, minutes, distance_km)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+          [i.id, r.id, ipos, i.kind, i.source, i.exerciseId, i.sets, i.repsMin, i.repsMax, i.seconds, i.weightKg, i.restS, i.minutes, i.distanceKm],
         );
       }
     }
