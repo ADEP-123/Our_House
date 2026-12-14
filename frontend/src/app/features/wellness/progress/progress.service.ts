@@ -19,7 +19,7 @@ export interface RecordHit {
   date: string;
   sessionId: string;
   key: string;
-  kind: 'weight' | 'e1rm' | 'reps';
+  kind: 'weight' | 'e1rm' | 'reps' | 'seconds';
   value: number;
 }
 
@@ -189,6 +189,7 @@ export interface ExportData {
     done: boolean;
     weightKg: number | null;
     reps: number | null;
+    seconds: number | null;
     effort: number | null;
     minutes: number | null;
     distanceKm: number | null;
@@ -218,6 +219,8 @@ export interface CurvePoint {
   weightKg: number | null;
   e1rm: number | null;
   reps: number | null;
+  /** Más tiempo aguantado (por tiempo) */
+  seconds: number | null;
 }
 
 /** Dashboard de progreso; sin conexión se muestra la última copia de cada período (solo lectura) */
