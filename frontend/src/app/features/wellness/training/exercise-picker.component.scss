@@ -127,8 +127,15 @@ dialog::backdrop {
 }
 
 .none {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
   padding: 24px 0;
   text-align: center;
+}
+
+.create {
+  justify-self: start;
 }
 
 .check {
