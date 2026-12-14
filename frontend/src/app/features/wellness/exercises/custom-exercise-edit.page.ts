@@ -1,10 +1,19 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { toApiError } from '../../../core/api/api-error';
 import { I18n } from '../../../core/i18n/i18n.service';
 import { TPipe } from '../../../core/i18n/t.pipe';
 import { ToastService } from '../../../shared/toast.service';
-import { CustomExercisesService } from './custom-exercises.service';
+import { CustomExercise, CustomExercisesService } from './custom-exercises.service';
 import { EXERCISES, exerciseById } from './exercise-catalog';
 import { ExerciseFigureComponent } from './exercise-figure.component';
 import { MuscleMapComponent } from './muscle-map.component';
@@ -17,7 +26,9 @@ const FIGURE_CHOICES = 12;
 /**
  * Crear o editar un ejercicio propio: nombre, músculos (con el mapa al lado), equipo, un dibujo
  * parecido del catálogo como referencia (opcional), instrucciones y si se comparte con mis grupos.
- * /bienestar/ejercicios/nuevo y /bienestar/ejercicios/propio/:customId/editar
+ * /bienestar/ejercicios/nuevo y /bienestar/ejercicios/propio/:customId/editar.
+ * Con [embedded] va dentro de una ventana (crear desde el buscador de la rutina): sin enlace de volver
+ * ni título, y al guardar avisa con (saved) en lugar de ir a la ficha.
  */
 @Component({
   selector: 'oh-custom-exercise-edit-page',
@@ -28,6 +39,10 @@ const FIGURE_CHOICES = 12;
 export class CustomExerciseEditPage {
   /** Vacío al crear */
   readonly customId = input<string>('');
+  readonly embedded = input(false);
+  /** Nombre con el que empieza (lo que se buscaba) */
+  readonly initialName = input('');
+  readonly saved = output<CustomExercise>();
 
   private readonly service = inject(CustomExercisesService);
   private readonly router = inject(Router);
@@ -71,6 +86,10 @@ export class CustomExerciseEditPage {
   });
 
   constructor() {
+    effect(() => {
+      const name = this.initialName();
+      untracked(() => this.name.set(name));
+    });
     effect(() => {
       const id = this.customId();
       untracked(() => {
@@ -166,7 +185,8 @@ export class CustomExerciseEditPage {
         ? await this.service.update(this.customId(), input)
         : await this.service.create(input);
       this.toast.show(this.i18n.t('wellness.custom.saved'));
-      await this.router.navigate(['/bienestar/ejercicios/propio', saved.id]);
+      if (this.embedded()) this.saved.emit(saved);
+      else await this.router.navigate(['/bienestar/ejercicios/propio', saved.id]);
     } catch (err) {
       const e = toApiError(err);
       if (e.code === 'VALIDATION') this.fieldErrors.set(e.fields);
