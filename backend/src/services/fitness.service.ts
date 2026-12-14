@@ -307,6 +307,7 @@ export const fitnessService = {
     return {
       ...base,
       units: profile.units,
+      heightCm: profile.height_cm,
       plan: { ...plan, energy: null, age: undefined },
       measurements: toMeasurements(rows, profile),
     };

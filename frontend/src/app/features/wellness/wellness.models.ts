@@ -86,6 +86,7 @@ export interface PersonView extends SharedSummary {
   habits: HabitsReason;
   /** Solo con cifras */
   units?: Units;
+  heightCm?: number;
   plan?: FitnessPlan;
   measurements?: Measurement[];
 }
