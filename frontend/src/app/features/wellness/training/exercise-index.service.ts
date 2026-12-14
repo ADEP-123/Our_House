@@ -23,6 +23,10 @@ export interface ExerciseEntry {
   equipment: EquipmentId[];
   drawing: Drawing | null;
   photo: string | null;
+  /** Foto final (biblioteca): la miniatura alterna las dos */
+  photoEnd: string | null;
+  /** Pasos escritos por quien creó el ejercicio (propios) */
+  instructions: string | null;
   /** Se registra en minutos (cardio de la biblioteca) */
   cardio: boolean;
   /** Ficha del ejercicio */
@@ -96,6 +100,8 @@ export class ExerciseIndexService {
     equipment: e.equipment,
     drawing: e.drawing,
     photo: null,
+    photoEnd: null,
+    instructions: null,
     cardio: false,
     link: ['/bienestar/ejercicios', e.id],
   }));
@@ -136,6 +142,8 @@ export class ExerciseIndexService {
           equipment: c.equipment,
           drawing: c.figureId ? (exerciseById(c.figureId)?.drawing ?? null) : null,
           photo: null,
+          photoEnd: null,
+          instructions: c.instructions,
           cardio: false,
           link: ['/bienestar/ejercicios/propio', c.id],
         })),
@@ -159,6 +167,8 @@ export class ExerciseIndexService {
           equipment: e.equipment,
           drawing: null,
           photo: libraryPhoto(data.imageBase, e, 0),
+          photoEnd: libraryPhoto(data.imageBase, e, 1),
+          instructions: null,
           cardio: e.category === 'cardio',
           link: ['/bienestar/ejercicios/biblioteca', e.id],
         })),
