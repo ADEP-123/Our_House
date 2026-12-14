@@ -58,6 +58,7 @@ describe('plan de entrenamiento', () => {
     expect(isoWeekday('2026-12-06')).toBe(7);
     expect(repsText({ repsMin: 8, repsMax: 12 })).toBe('8-12');
     expect(repsText({ repsMin: 10, repsMax: null })).toBe('10');
+    expect(repsText({ repsMin: null, repsMax: null, seconds: 45 })).toBe('45 s');
     expect([restText(45), restText(90), restText(120), restText(100)]).toEqual([
       '45 s',
       '1:30 min',

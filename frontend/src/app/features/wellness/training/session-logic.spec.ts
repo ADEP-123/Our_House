@@ -24,6 +24,7 @@ const item = (over: Partial<PlanItem> = {}): PlanItem => ({
   sets: 4,
   repsMin: 8,
   repsMax: 12,
+  seconds: null,
   weightKg: 50,
   restS: 90,
   minutes: null,
@@ -35,6 +36,7 @@ const set = (weightKg: number | null, reps: number | null, done = true) => ({
   done,
   weightKg,
   reps,
+  seconds: null as number | null,
   effort: null,
   minutes: null,
   distanceKm: null,
@@ -72,6 +74,19 @@ describe('sesión de entrenamiento', () => {
     });
     expect(cardio.sets).toHaveLength(1);
     expect(cardio.sets[0]).toMatchObject({ minutes: 25, distanceKm: 4 });
+  });
+
+  it('por tiempo: segundos planeados en cada serie (o lo aguantado la vez pasada), sin repeticiones', () => {
+    const plank = item({ exerciseId: 'plank', sets: 3, repsMin: null, repsMax: null, seconds: 45, weightKg: null });
+    const fresh = fromPlanItem(plank, 1, {}, id);
+    expect(fresh).toMatchObject({ targetSeconds: 45, targetRepsMin: null });
+    expect(fresh.sets.map((s) => [s.seconds, s.reps])).toEqual([
+      [45, null],
+      [45, null],
+      [45, null],
+    ]);
+    const last: LastTime = { 'drawn:plank': { date: '2026-11-25', sets: [{ ...set(null, null), seconds: 50 }] } };
+    expect(fromPlanItem(plank, 1, last, id).sets.map((s) => s.seconds)).toEqual([50, 50, 50]);
   });
 
   it('ejercicio libre: 3 series (o las de la vez pasada)', () => {
