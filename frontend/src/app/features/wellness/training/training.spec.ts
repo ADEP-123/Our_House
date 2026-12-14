@@ -11,6 +11,8 @@ const entry = (id: string, over: Partial<ExerciseEntry> = {}): ExerciseEntry => 
   equipment: [],
   drawing: null,
   photo: null,
+  photoEnd: null,
+  instructions: null,
   cardio: false,
   link: [],
   ...over,

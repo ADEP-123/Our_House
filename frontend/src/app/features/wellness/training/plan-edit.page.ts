@@ -21,7 +21,6 @@ import { I18n } from '../../../core/i18n/i18n.service';
 import { TPipe } from '../../../core/i18n/t.pipe';
 import { ConfirmService } from '../../../shared/confirm.service';
 import { ToastService } from '../../../shared/toast.service';
-import { ExerciseFigureComponent } from '../exercises/exercise-figure.component';
 import { Muscle } from '../exercises/muscles';
 import { defaultUnits, toKg, weightIn, weightUnit } from '../units';
 import type { Units } from '../wellness.models';
@@ -46,6 +45,8 @@ import { TrainingService } from './training.service';
 import { VolumePanelComponent } from './volume-panel.component';
 import { KM_PER_MI, weekdayNames } from './training-format';
 import { WellnessPracticeBannerComponent } from '../tutorial/wellness-practice-banner.component';
+import { ExercisePreviewComponent } from './exercise-preview.component';
+import { ExerciseThumbComponent } from './exercise-thumb.component';
 
 const MAX_ROUTINES = 7;
 const MAX_ITEMS = 20;
@@ -69,7 +70,8 @@ type Pending =
     CdkDropList,
     CdkDrag,
     CdkDragHandle,
-    ExerciseFigureComponent,
+    ExerciseThumbComponent,
+    ExercisePreviewComponent,
     ExercisePickerComponent,
     MinimumsDialogComponent,
     VolumePanelComponent,

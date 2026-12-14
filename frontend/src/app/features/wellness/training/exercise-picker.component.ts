@@ -2,7 +2,6 @@ import { Component, ElementRef, computed, inject, output, signal, viewChild } fr
 import { I18n } from '../../../core/i18n/i18n.service';
 import { TPipe } from '../../../core/i18n/t.pipe';
 import { openModal } from '../../../shared/modal';
-import { ExerciseFigureComponent } from '../exercises/exercise-figure.component';
 import { MUSCLES, Muscle, fold } from '../exercises/muscles';
 import {
   ExerciseEntry,
@@ -10,6 +9,8 @@ import {
   equivalents,
   fitsPlace,
 } from './exercise-index.service';
+import { ExercisePreviewComponent } from './exercise-preview.component';
+import { ExerciseThumbComponent } from './exercise-thumb.component';
 import type { Place } from './training-calc';
 
 const PAGE = 40;
@@ -20,7 +21,7 @@ const PAGE = 40;
  */
 @Component({
   selector: 'oh-exercise-picker',
-  imports: [TPipe, ExerciseFigureComponent],
+  imports: [TPipe, ExerciseThumbComponent, ExercisePreviewComponent],
   template: `
     <dialog #dialog aria-labelledby="picker-title" (close)="target.set(null)">
       <div class="head">
@@ -78,21 +79,15 @@ const PAGE = 40;
         <ul class="list">
           @for (e of visible(); track e.key) {
             <li>
+              <button
+                type="button"
+                class="thumb"
+                [attr.aria-label]="'wellness.training.preview.open' | t: { name: e.name[locale()] }"
+                (click)="showPreview(e)"
+              >
+                <oh-exercise-thumb [entry]="e" />
+              </button>
               <button type="button" class="row" (click)="pick(e)">
-                <span class="thumb" aria-hidden="true">
-                  @if (e.photo) {
-                    <img
-                      [src]="e.photo"
-                      alt=""
-                      width="64"
-                      height="48"
-                      loading="lazy"
-                      crossorigin="anonymous"
-                    />
-                  } @else if (e.drawing) {
-                    <oh-exercise-figure [drawing]="e.drawing" mode="still" [label]="''" />
-                  }
-                </span>
                 <span class="text">
                   <strong>{{ e.name[locale()] }}</strong>
                   <span class="muscles">{{ musclesOf(e) }}</span>
@@ -114,6 +109,7 @@ const PAGE = 40;
       } @else {
         <p class="oh-muted none">{{ 'wellness.training.picker.none' | t }}</p>
       }
+      <oh-exercise-preview />
     </dialog>
   `,
   styleUrl: './exercise-picker.component.scss',
@@ -124,6 +120,7 @@ export class ExercisePickerComponent {
   private readonly i18n = inject(I18n);
   private readonly index = inject(ExerciseIndexService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly preview = viewChild.required(ExercisePreviewComponent);
 
   protected readonly locale = this.i18n.locale;
   protected readonly muscles = MUSCLES;
@@ -179,6 +176,12 @@ export class ExercisePickerComponent {
   protected pick(e: ExerciseEntry): void {
     this.picked.emit(e);
     this.close();
+  }
+
+  /** Verlo en movimiento antes de elegirlo; el botón de la vista previa lo elige */
+  protected async showPreview(e: ExerciseEntry): Promise<void> {
+    const label = this.i18n.t(`wellness.training.preview.${this.target() ? 'swap' : 'add'}`);
+    if (await this.preview().open(e, label)) this.pick(e);
   }
 
   protected setQuery(v: string): void {

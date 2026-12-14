@@ -890,6 +890,12 @@ export const enWellness: WellnessDictionary = {
         more: 'Show more',
         none: 'No exercise matches.',
       },
+      preview: {
+        open: 'See {name} in motion',
+        add: 'Add to routine',
+        swap: 'Use this one',
+        noSteps: 'This exercise has no written steps.',
+      },
     },
     library: {
       tabs: 'Exercise source',

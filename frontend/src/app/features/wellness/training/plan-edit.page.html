@@ -173,20 +173,20 @@
                                 <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />
                               </svg>
                             </span>
-                            <span class="thumb" aria-hidden="true">
-                              @if (e?.photo; as p) {
-                                <img
-                                  [src]="p"
-                                  alt=""
-                                  width="56"
-                                  height="42"
-                                  loading="lazy"
-                                  crossorigin="anonymous"
-                                />
-                              } @else if (e?.drawing; as d) {
-                                <oh-exercise-figure [drawing]="d" mode="still" [label]="''" />
-                              }
-                            </span>
+                            @if (e) {
+                              <button
+                                type="button"
+                                class="thumb"
+                                [attr.aria-label]="
+                                  'wellness.training.preview.open' | t: { name: e.name[locale()] }
+                                "
+                                (click)="preview.open(e)"
+                              >
+                                <oh-exercise-thumb [entry]="e" />
+                              </button>
+                            } @else {
+                              <span class="thumb" aria-hidden="true"></span>
+                            }
                             <span class="i-name">
                               @if (e) {
                                 <strong>{{ e.name[locale()] }}</strong>
@@ -463,4 +463,5 @@
 </div>
 
 <oh-exercise-picker (picked)="picked($event)" />
+<oh-exercise-preview #preview />
 <oh-minimums-dialog (saved)="minimums.set($event)" />
