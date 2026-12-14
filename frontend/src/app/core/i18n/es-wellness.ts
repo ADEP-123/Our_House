@@ -863,6 +863,8 @@ export const esWellness = {
         reps: 'Repeticiones',
         repsMax: 'Hasta (opcional)',
         repsMaxPlaceholder: 'hasta',
+        addRange: '+ Rango',
+        removeRange: 'Quitar rango',
         weight: 'Peso ({unit})',
         optional: 'Opcional',
         rest: 'Descanso (s)',

@@ -859,6 +859,8 @@ export const enWellness: WellnessDictionary = {
         reps: 'Reps',
         repsMax: 'Up to (optional)',
         repsMaxPlaceholder: 'up to',
+        addRange: '+ Range',
+        removeRange: 'Remove range',
         weight: 'Weight ({unit})',
         optional: 'Optional',
         rest: 'Rest (s)',
