@@ -889,6 +889,8 @@ export const enWellness: WellnessDictionary = {
         library: 'Photo',
         more: 'Show more',
         none: 'No exercise matches.',
+        create: '+ Create exercise',
+        createNamed: 'Create “{name}”',
       },
       preview: {
         open: 'See {name} in motion',

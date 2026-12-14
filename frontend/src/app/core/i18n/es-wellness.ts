@@ -893,6 +893,8 @@ export const esWellness = {
         library: 'Foto',
         more: 'Ver más',
         none: 'Ningún ejercicio coincide.',
+        create: '+ Crear ejercicio',
+        createNamed: 'Crear «{name}»',
       },
       preview: {
         open: 'Ver {name} en movimiento',
