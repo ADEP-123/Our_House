@@ -328,7 +328,8 @@ export class SessionFormPage {
     const effort = s.effort
       ? ` · ${this.i18n.t(`wellness.training.session.efforts.${EFFORT_KEY[s.effort]}`)}`
       : '';
-    return `${w}${s.reps ?? 0}${effort}`;
+    const amount = s.seconds !== null ? `${s.seconds} s` : `${s.reps ?? 0}`;
+    return `${w}${amount}${effort}`;
   }
 
   protected value(event: Event): string {

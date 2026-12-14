@@ -132,8 +132,8 @@ export class RestTimerComponent {
   }
 }
 
-/** Dos pitidos cortos */
-function beep(): void {
+/** Dos pitidos cortos (también al terminar una serie por tiempo) */
+export function beep(): void {
   try {
     const ctx = new AudioContext();
     [0, 0.3].forEach((at) => {

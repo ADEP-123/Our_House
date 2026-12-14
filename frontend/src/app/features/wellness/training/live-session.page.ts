@@ -99,7 +99,8 @@ export class LiveSessionPage implements OnInit {
     const s = this.s();
     const c = this.current();
     if (!s?.warmupOn || !c || c.kind !== 'strength') return null;
-    if (s.exercises.find((e) => e.kind === 'strength')?.id !== c.id) return null;
+    if (s.exercises.find((e) => e.kind === 'strength' && !e.targetSeconds)?.id !== c.id)
+      return null;
     const w = c.sets[0]?.weightKg ?? null;
     return WARMUP.map((step) => {
       const kg = warmupWeight(w, step.pct);
