@@ -49,7 +49,7 @@ import {
   RecordHit,
 } from './progress.service';
 
-type Metric = 'weightKg' | 'e1rm' | 'reps';
+type Metric = 'weightKg' | 'e1rm' | 'reps' | 'seconds';
 
 /**
  * Progreso: cómo voy en el período elegido (comparado con el anterior del mismo largo). Peso y medidas,
@@ -128,25 +128,29 @@ export class ProgressPage implements OnInit {
   /** Las medidas que tiene la curva (sin peso solo repeticiones) */
   protected readonly metrics = computed<Metric[]>(() => {
     const c = this.curve();
-    return (['e1rm', 'weightKg', 'reps'] as Metric[]).filter((m) => c.some((p) => p[m] !== null));
+    return (['e1rm', 'weightKg', 'reps', 'seconds'] as Metric[]).filter((m) =>
+      c.some((p) => p[m] !== null && p[m] !== undefined),
+    );
   });
   protected readonly curvePoints = computed<CurveChartPoint[]>(() => {
     const m = this.curveMetric();
     return this.curve()
-      .filter((p) => p[m] !== null)
+      .filter((p) => p[m] !== null && p[m] !== undefined)
       .map((p) => ({
         date: p.date,
         sessionId: p.sessionId,
-        value: m === 'reps' ? p.reps! : weightIn(p[m]!, this.units()),
+        value: m === 'reps' || m === 'seconds' ? p[m]! : weightIn(p[m]!, this.units()),
       }));
   });
   protected readonly curveFormat = computed(() => {
-    const reps = this.curveMetric() === 'reps';
+    const m = this.curveMetric();
     const unit = weightUnit(this.units());
     return (v: number) =>
-      reps
+      m === 'reps'
         ? this.i18n.t('wellness.dash.repsN', { n: this.num(v) })
-        : `${formatNumber(v, this.i18n.locale(), 1)} ${unit}`;
+        : m === 'seconds'
+          ? `${this.num(v)} s`
+          : `${formatNumber(v, this.i18n.locale(), 1)} ${unit}`;
   });
 
   // ---------- Calendario ----------
@@ -311,6 +315,7 @@ export class ProgressPage implements OnInit {
   }
 
   protected recordValue(r: RecordHit): string {
+    if (r.kind === 'seconds') return `${r.value} s`;
     return r.kind === 'reps'
       ? this.i18n.t('wellness.dash.repsN', { n: r.value })
       : formatWeight(r.value, this.units(), this.i18n.locale());

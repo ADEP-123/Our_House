@@ -66,6 +66,7 @@ const TEXT = {
       'Hecha',
       `Peso (${w})`,
       'Repeticiones',
+      'Segundos',
       'Esfuerzo (1-3)',
       'Minutos',
       `Distancia (${d})`,
@@ -149,6 +150,7 @@ const TEXT = {
       'Done',
       `Weight (${w})`,
       'Reps',
+      'Seconds',
       'Effort (1-3)',
       'Minutes',
       `Distance (${d})`,
@@ -294,6 +296,7 @@ export function buildSheets(
           yesNo(s.done),
           kg(s.weightKg),
           s.reps,
+          s.seconds,
           s.effort,
           s.minutes,
           s.distanceKm === null

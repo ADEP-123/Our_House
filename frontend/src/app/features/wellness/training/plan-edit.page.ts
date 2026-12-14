@@ -282,14 +282,26 @@ export class PlanEditPage {
   protected setNumber(
     routineId: string,
     itemId: string,
-    field: 'sets' | 'repsMin' | 'repsMax' | 'restS' | 'minutes',
+    field: 'sets' | 'repsMin' | 'repsMax' | 'seconds' | 'restS' | 'minutes',
     raw: string,
   ): void {
-    const n = raw.trim() === '' ? null : Math.round(Number(raw));
+    let n = raw.trim() === '' ? null : Math.round(Number(raw));
+    // Vacío o inválido queda en 0 (no en null): seconds en null volvería a "Repeticiones"
+    if (field === 'seconds' && (n === null || Number.isNaN(n))) n = 0;
     this.updateItem(routineId, itemId, (i) => ({
       ...i,
       [field]: n === null || Number.isNaN(n) ? null : n,
     }));
+  }
+
+  /** Repeticiones (10) o tiempo (30 s por serie) */
+  protected setMeasure(routineId: string, itemId: string, measure: 'reps' | 'time'): void {
+    this.updateItem(routineId, itemId, (i) => {
+      if ((measure === 'time') === (i.seconds !== null)) return i;
+      return measure === 'time'
+        ? { ...i, seconds: 30, repsMin: null, repsMax: null }
+        : { ...i, seconds: null, repsMin: 10, repsMax: null };
+    });
   }
 
   protected hasRange(item: PlanItem): boolean {
@@ -347,7 +359,8 @@ export class PlanEditPage {
   /** Calentamiento sugerido: el primer ejercicio de fuerza de la rutina */
   protected warmupText(r: PlanRoutine): string | null {
     if (!this.warmup()) return null;
-    const first = r.items.find((i) => i.kind === 'strength');
+    // El calentamiento va con el primero de repeticiones (no con uno por tiempo)
+    const first = r.items.find((i) => i.kind === 'strength' && !i.seconds);
     if (!first) return null;
     const name =
       this.entry(first)?.name[this.locale()] ?? this.i18n.t('wellness.training.edit.deleted');
@@ -408,7 +421,10 @@ export class PlanEditPage {
         const at = `routines.${ri}.items.${ii}`;
         if (i.kind === 'strength') {
           if (!i.sets || i.sets < 1 || i.sets > 20) missing[`${at}.sets`] = 'TRAINING_SETS_INVALID';
-          if (!i.repsMin || i.repsMin < 1 || i.repsMin > 100)
+          if (i.seconds !== null) {
+            if (i.seconds < 1 || i.seconds > 3600)
+              missing[`${at}.seconds`] = 'TRAINING_SECONDS_INVALID';
+          } else if (!i.repsMin || i.repsMin < 1 || i.repsMin > 100)
             missing[`${at}.repsMin`] = 'TRAINING_REPS_INVALID';
           if (i.repsMax !== null && i.repsMin && i.repsMax <= i.repsMin)
             missing[`${at}.repsMax`] = 'TRAINING_REPS_RANGE';
@@ -504,6 +520,7 @@ function blankItem(e: ExerciseEntry): PlanItem {
     sets: null,
     repsMin: null,
     repsMax: null,
+    seconds: null,
     weightKg: null,
     restS: null,
     minutes: null,

@@ -320,11 +320,11 @@ export const wellnessPushService = {
     session: {
       id: string;
       exercises: { id: string; source: string; exerciseId: string }[];
-      records: { exerciseId: string; kind: 'weight' | 'e1rm' | 'reps'; value: number }[];
+      records: { exerciseId: string; kind: 'weight' | 'e1rm' | 'reps' | 'seconds'; value: number }[];
     },
   ): Promise<void> {
-    // El de peso primero; si no, el 1RM estimado; si no, repeticiones
-    const rec = ['weight', 'e1rm', 'reps'].map((k) => session.records.find((r) => r.kind === k)).find(Boolean);
+    // El de peso primero; si no, el 1RM estimado; si no, repeticiones; si no, tiempo
+    const rec = ['weight', 'e1rm', 'reps', 'seconds'].map((k) => session.records.find((r) => r.kind === k)).find(Boolean);
     const ex = rec && session.exercises.find((e) => e.id === rec.exerciseId);
     if (!rec || !ex) return;
     const profile = await fitnessRepository.findProfile(userId);
@@ -332,7 +332,7 @@ export const wellnessPushService = {
       userId,
       session.id,
       await exerciseName(userId, ex.source, ex.exerciseId),
-      rec.kind === 'reps' ? { reps: rec.value } : { kg: rec.value },
+      rec.kind === 'reps' ? { reps: rec.value } : rec.kind === 'seconds' ? { seconds: rec.value } : { kg: rec.value },
       profile?.units ?? 'metric',
     );
   },
@@ -341,7 +341,7 @@ export const wellnessPushService = {
     userId: string,
     sessionId: string,
     exercise: { es: string; en: string },
-    value: { kg?: number; reps?: number },
+    value: { kg?: number; reps?: number; seconds?: number },
     units: 'metric' | 'imperial',
   ) {
     const who = await nickname(userId);
@@ -352,7 +352,9 @@ export const wellnessPushService = {
           ? units === 'imperial'
             ? `${num(value.kg / 0.45359237, u.locale, 1)} lb`
             : `${num(value.kg, u.locale, 1)} kg`
-          : t.reps(value.reps ?? 0);
+          : value.seconds !== undefined
+            ? `${value.seconds} s`
+            : t.reps(value.reps ?? 0);
       return {
         type: 'celebrations',
         title: t.recordTitle,

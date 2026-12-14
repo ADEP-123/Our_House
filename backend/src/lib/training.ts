@@ -22,6 +22,8 @@ export interface PlanItem {
   repsMin: number | null;
   /** null = repeticiones fijas (repsMin) */
   repsMax: number | null;
+  /** Por tiempo: segundos por serie, en lugar de repeticiones (plancha, sentadilla en pared…) */
+  seconds: number | null;
   weightKg: number | null;
   restS: number | null;
   /** Cardio */
@@ -150,7 +152,7 @@ export function routineMinutes(routine: PlanRoutine, warmup: boolean, factor = 1
     if (!sets) continue;
     strength = true;
     const reps = item.repsMax ? (item.repsMin! + item.repsMax) / 2 : (item.repsMin ?? 10);
-    seconds += sets * reps * 3 + (sets - 1) * (item.restS ?? DEFAULT_REST_S);
+    seconds += sets * (item.seconds ?? reps * 3) + (sets - 1) * (item.restS ?? DEFAULT_REST_S);
   }
   seconds += Math.max(0, routine.items.length - 1) * 60;
   if (warmup && strength) seconds += 180;
@@ -166,13 +168,16 @@ export interface LoggedSet {
   reps: number | null;
   effort?: number | null;
   minutes?: number | null;
+  /** Por tiempo: lo que se aguantó */
+  seconds?: number | null;
 }
 
-/** Mejores marcas de un ejercicio: peso máximo, 1RM estimado y más repeticiones sin peso */
+/** Mejores marcas de un ejercicio: peso máximo, 1RM estimado, más repeticiones sin peso y más tiempo aguantado */
 export interface Best {
   weightKg: number | null;
   e1rm: number | null;
   reps: number | null;
+  seconds?: number | null;
 }
 
 /** 1RM estimado (Epley), redondeado a 0,5 kg. Solo de 1 a 12 repeticiones: más allá no es fiable. */
@@ -184,32 +189,44 @@ export function e1rm(weightKg: number | null, reps: number | null): number | nul
 const max = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.max(a, b));
 
 /** Mejores marcas de unas series (solo las hechas) */
-export function bestOf(sets: readonly LoggedSet[], start: Best = { weightKg: null, e1rm: null, reps: null }): Best {
+export function bestOf(sets: readonly LoggedSet[], start: Best = { weightKg: null, e1rm: null, reps: null, seconds: null }): Best {
   return sets
-    .filter((s) => s.done && s.reps)
+    .filter((s) => s.done && (s.reps || s.seconds))
     .reduce<Best>(
       (b, s) =>
-        s.weightKg
-          ? { ...b, weightKg: max(b.weightKg, s.weightKg), e1rm: max(b.e1rm, e1rm(s.weightKg, s.reps)) }
-          : { ...b, reps: max(b.reps, s.reps) },
+        s.seconds
+          ? { ...b, seconds: max(b.seconds ?? null, s.seconds) }
+          : s.weightKg
+            ? { ...b, weightKg: max(b.weightKg, s.weightKg), e1rm: max(b.e1rm, e1rm(s.weightKg, s.reps ?? null)) }
+            : { ...b, reps: max(b.reps, s.reps ?? null) },
       start,
     );
 }
 
-export type RecordKind = 'weight' | 'e1rm' | 'reps';
+export type RecordKind = 'weight' | 'e1rm' | 'reps' | 'seconds';
 
 /**
  * Récord de una serie contra las mejores marcas anteriores (sin historial no hay récord: es la primera vez).
  * Si sube el peso máximo no se cuenta además el 1RM.
  */
 export function setRecord(set: LoggedSet, before: Best | null): RecordKind | null {
-  if (!before || !set.done || !set.reps) return null;
+  if (!before || !set.done) return null;
+  // Por tiempo: más tiempo aguantado (con o sin peso)
+  if (set.seconds) return before.seconds != null && set.seconds > before.seconds ? 'seconds' : null;
+  if (!set.reps) return null;
   if (set.weightKg) {
     if (before.weightKg !== null && set.weightKg > before.weightKg) return 'weight';
     const est = e1rm(set.weightKg, set.reps);
     return est !== null && before.e1rm !== null && est > before.e1rm ? 'e1rm' : null;
   }
   return before.reps !== null && set.reps > before.reps ? 'reps' : null;
+}
+
+/** La marca de un récord: kilos, 1RM estimado, repeticiones o segundos */
+export function recordValue(kind: RecordKind, set: LoggedSet): number {
+  if (kind === 'e1rm') return e1rm(set.weightKg, set.reps ?? null)!;
+  if (kind === 'weight') return set.weightKg!;
+  return kind === 'seconds' ? set.seconds! : set.reps!;
 }
 
 /** Básicos de pierna: suben el doble (5 kg / 10 lb) */
@@ -227,19 +244,32 @@ export const LEG_BASICS = [
 ];
 const LB = 0.45359237;
 
-export type Progression = { kind: 'weight'; weightKg: number } | { kind: 'reps'; repsMin: number; repsMax: number | null };
+export type Progression =
+  | { kind: 'weight'; weightKg: number }
+  | { kind: 'reps'; repsMin: number; repsMax: number | null }
+  | { kind: 'seconds'; seconds: number };
+
+/** Lo que se suma por tiempo cuando se completan todas las series */
+export const SECONDS_STEP = 5;
 
 /**
  * Sugerencia de sobrecarga progresiva: todas las series al tope del rango, con el mismo peso, dos sesiones seguidas
  * (esta y la anterior). Con peso: +2,5 kg / 5 lb (el doble en los básicos de pierna); sin peso: 2 repeticiones más.
+ * Por tiempo: todas las series de esta sesión aguantando lo planeado → 5 s más.
  * No se sugiere si la última serie fue "al límite".
  */
 export function progression(
-  target: { sets: number | null; repsMin: number | null; repsMax: number | null },
+  target: { sets: number | null; repsMin: number | null; repsMax: number | null; seconds?: number | null },
   current: readonly LoggedSet[],
   previous: readonly LoggedSet[],
   opts: { exerciseId: string; imperial: boolean },
 ): Progression | null {
+  // Por tiempo: todas las series hechas aguantando lo planeado en esta sesión → 5 s más
+  if (target.seconds) {
+    const need = target.sets ?? current.length;
+    const done = current.length >= need && need > 0 && current.every((s) => s.done && (s.seconds ?? 0) >= target.seconds!);
+    return done && current.at(-1)?.effort !== 3 ? { kind: 'seconds', seconds: Math.min(3600, target.seconds + SECONDS_STEP) } : null;
+  }
   const top = target.repsMax ?? target.repsMin;
   const need = target.sets ?? current.length;
   if (!top || !need || current.length < need || current.at(-1)?.effort === 3) return null;
@@ -287,7 +317,7 @@ export function estimatedMinutes(exercises: readonly KcalExercise[]): number {
   for (const e of exercises) {
     for (const s of e.sets) {
       if (!s.done) continue;
-      seconds += e.kind === 'cardio' ? (s.minutes ?? 0) * 60 : (s.reps ?? 10) * 3 + (e.restS ?? DEFAULT_REST_S);
+      seconds += e.kind === 'cardio' ? (s.minutes ?? 0) * 60 : (s.seconds ?? (s.reps ?? 10) * 3) + (e.restS ?? DEFAULT_REST_S);
     }
   }
   return Math.round(seconds / 60);

@@ -35,7 +35,7 @@ export const achievementsService = {
       id: string;
       date: string;
       exercises: { id: string; source: string; exerciseId: string }[];
-      records: { exerciseId: string; kind: 'weight' | 'e1rm' | 'reps' }[];
+      records: { exerciseId: string; kind: 'weight' | 'e1rm' | 'reps' | 'seconds' }[];
     },
   ): Promise<void> {
     const [trained, planDays, now] = await Promise.all([
@@ -46,8 +46,8 @@ export const achievementsService = {
     if (trained.length === 1 && (await repo.grant(userId, 'first_training', 'first_training', {}, session.date)))
       await wellnessPushService.milestone(userId, 'first_training', 'first_training');
 
-    // El de peso primero; si no, el 1RM estimado; si no, repeticiones (como el aviso)
-    const rec = ['weight', 'e1rm', 'reps'].map((k) => session.records.find((r) => r.kind === k)).find(Boolean);
+    // El de peso primero; si no, el 1RM estimado; si no, repeticiones; si no, tiempo (como el aviso)
+    const rec = ['weight', 'e1rm', 'reps', 'seconds'].map((k) => session.records.find((r) => r.kind === k)).find(Boolean);
     const ex = rec && session.exercises.find((e) => e.id === rec.exerciseId);
     if (rec && ex)
       await repo.grant(

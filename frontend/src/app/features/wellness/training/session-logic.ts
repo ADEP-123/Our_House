@@ -22,6 +22,7 @@ export function blankSet(newId: () => string, base: Partial<SessionSet> = {}): S
     done: false,
     weightKg: null,
     reps: null,
+    seconds: null,
     effort: null,
     minutes: null,
     distanceKm: null,
@@ -50,6 +51,7 @@ export function fromPlanItem(
     targetSets: item.sets,
     targetRepsMin: item.repsMin,
     targetRepsMax: item.repsMax,
+    targetSeconds: item.seconds,
     restS: item.restS,
   };
   if (item.kind === 'cardio') {
@@ -71,10 +73,10 @@ export function fromPlanItem(
       const p = prev[n] ?? prev.at(-1);
       // Si el plan subió el peso (sugerencia aceptada), manda el del plan
       const w = Math.max(p?.weightKg ?? 0, item.weightKg ?? 0);
-      return blankSet(newId, {
-        weightKg: w || null,
-        reps: p?.reps ?? item.repsMin,
-      });
+      // Por tiempo: lo del plan (es la meta de la cuenta regresiva; la vez pasada se ve al lado)
+      return item.seconds
+        ? blankSet(newId, { weightKg: w || null, seconds: item.seconds })
+        : blankSet(newId, { weightKg: w || null, reps: p?.reps ?? item.repsMin });
     }),
   };
 }
@@ -95,6 +97,7 @@ export function freeExercise(
     targetSets: null,
     targetRepsMin: null,
     targetRepsMax: null,
+    targetSeconds: null,
     restS: e.cardio ? null : 90,
   };
   if (e.cardio)
@@ -182,7 +185,10 @@ export function liveRecord(
 /** Volumen real: series hechas por grupo muscular (principal 1, secundario 0,5) */
 export function doneVolume(
   sets: { source: SessionExercise['source']; exerciseId: string; sets: number }[],
-  musclesOf: (e: { source: SessionExercise['source']; exerciseId: string }) => ExerciseMuscles | null,
+  musclesOf: (e: {
+    source: SessionExercise['source'];
+    exerciseId: string;
+  }) => ExerciseMuscles | null,
 ): Record<string, number> {
   const out: Record<string, number> = {};
   for (const x of sets) {

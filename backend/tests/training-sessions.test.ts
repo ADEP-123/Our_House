@@ -66,6 +66,34 @@ describe('registro de entrenamientos (API)', () => {
     await ana.agent.get(`/api/training/sessions/${id}`).expect(404);
   });
 
+  it('por tiempo: guarda lo planeado y los segundos de cada serie', async () => {
+    const { users } = await setupFamily(['ana']);
+    const ana = users.ana!;
+    const id = randomUUID();
+    const plank = {
+      ...exercise('plank', [
+        { id: randomUUID(), done: true, seconds: 45 },
+        { id: randomUUID(), done: true, seconds: 38, weightKg: 10 },
+      ]),
+      targetSets: 2,
+      targetRepsMin: null,
+      targetRepsMax: null,
+      targetSeconds: 45,
+    };
+    const s = (await save(ana, id, { date: today(), status: 'done', exercises: [plank] }).expect(200)).body.session;
+    expect(s.exercises[0]).toMatchObject({ targetSeconds: 45, targetRepsMin: null });
+    expect(s.exercises[0].sets.map((t: { seconds: number; reps: number | null }) => [t.seconds, t.reps])).toEqual([
+      [45, null],
+      [38, null],
+    ]);
+    // Otra sesión aguantando más: récord de tiempo
+    const again = { ...plank, id: randomUUID(), sets: [{ id: randomUUID(), done: true, seconds: 50 }] };
+    const s2 = (await save(ana, randomUUID(), { date: today(), startedAt: new Date().toISOString(), status: 'done', exercises: [again] }).expect(200)).body.session;
+    expect(s2.records).toEqual([expect.objectContaining({ kind: 'seconds', value: 50 })]);
+    const bad = { ...plank, sets: [{ id: randomUUID(), done: true, seconds: 4000 }] };
+    await save(ana, randomUUID(), { date: today(), status: 'done', exercises: [bad] }).expect(400);
+  });
+
   it('la última vez de cada ejercicio: solo series hechas, sin la sesión que se edita', async () => {
     const { users } = await setupFamily(['ana']);
     const ana = users.ana!;
@@ -174,8 +202,8 @@ describe('registro de entrenamientos (API)', () => {
     expect((await ana.agent.get(`/api/training/sessions/${first}`)).body.session.records).toEqual([]);
 
     const last = (await ana.agent.get(`/api/training/last?exercises=drawn:bench_press,drawn:push_up&except=${id}`)).body.last;
-    expect(last['drawn:bench_press'].best).toEqual({ weightKg: 60, e1rm: 76, reps: null });
-    expect(last['drawn:push_up'].best).toEqual({ weightKg: null, e1rm: null, reps: 15 });
+    expect(last['drawn:bench_press'].best).toEqual({ weightKg: 60, e1rm: 76, reps: null, seconds: null });
+    expect(last['drawn:push_up'].best).toEqual({ weightKg: null, e1rm: null, reps: 15, seconds: null });
 
     const week = (await ana.agent.get('/api/training/week').expect(200)).body;
     expect(week.today).toBe(today());

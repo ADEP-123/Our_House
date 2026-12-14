@@ -1,7 +1,7 @@
 import { daysBetween } from './fitness.js';
 import { weekStart } from './foods.js';
 import { addDays } from './recurrence.js';
-import { bestOf, e1rm, setRecord, type Best, type RecordKind } from './training.js';
+import { bestOf, recordValue, setRecord, type Best, type RecordKind } from './training.js';
 
 /** Períodos del dashboard en semanas completas (lunes a domingo); "all" va desde el primer dato */
 export const RANGES = { '4w': 4, '3m': 13, '6m': 26, '1y': 52, all: null } as const;
@@ -120,7 +120,9 @@ export interface DoneSet {
   date: string;
   key: string;
   weightKg: number | null;
+  /** 0 en las series por tiempo */
   reps: number;
+  seconds?: number | null;
 }
 
 /** Peso corporal de un día: la tendencia del último pesaje hasta ese día (o el primero, si es antes) */
@@ -155,7 +157,7 @@ export function records(sets: readonly DoneSet[]): RecordHit[] {
     const seen = new Map<string, DoneSet[]>();
     for (; i < sets.length && sets[i]!.sessionId === sessionId; i++) {
       const s = sets[i]!;
-      const set = { done: true, weightKg: s.weightKg || null, reps: s.reps };
+      const set = { done: true, weightKg: s.weightKg || null, reps: s.reps, seconds: s.seconds ?? null };
       let best = running.has(s.key) ? running.get(s.key)! : (prior.get(s.key) ?? null);
       const kind = setRecord(set, best);
       if (kind)
@@ -164,7 +166,7 @@ export function records(sets: readonly DoneSet[]): RecordHit[] {
           sessionId,
           key: s.key,
           kind,
-          value: kind === 'e1rm' ? e1rm(set.weightKg, set.reps)! : kind === 'weight' ? set.weightKg! : set.reps,
+          value: recordValue(kind, set),
         });
       if (best) best = bestOf([set], best);
       running.set(s.key, best);
@@ -175,7 +177,7 @@ export function records(sets: readonly DoneSet[]): RecordHit[] {
       prior.set(
         key,
         bestOf(
-          list.map((s) => ({ done: true, weightKg: s.weightKg || null, reps: s.reps })),
+          list.map((s) => ({ done: true, weightKg: s.weightKg || null, reps: s.reps, seconds: s.seconds ?? null })),
           prior.get(key),
         ),
       );
@@ -186,10 +188,11 @@ export function records(sets: readonly DoneSet[]): RecordHit[] {
 export interface CurvePoint {
   date: string;
   sessionId: string;
-  /** Peso máximo, 1RM estimado y repeticiones máximas sin peso de esa sesión */
+  /** Peso máximo, 1RM estimado, repeticiones máximas sin peso y más tiempo aguantado de esa sesión */
   weightKg: number | null;
   e1rm: number | null;
   reps: number | null;
+  seconds: number | null;
 }
 
 /** La curva de un ejercicio: un punto por sesión (las series ya vienen filtradas por ese ejercicio y en orden) */
@@ -197,11 +200,13 @@ export function curve(sets: readonly DoneSet[]): CurvePoint[] {
   const out: CurvePoint[] = [];
   for (const s of sets) {
     let p = out.at(-1);
-    if (p?.sessionId !== s.sessionId) out.push((p = { date: s.date, sessionId: s.sessionId, weightKg: null, e1rm: null, reps: null }));
-    const b = bestOf([{ done: true, weightKg: s.weightKg || null, reps: s.reps }], p);
+    if (p?.sessionId !== s.sessionId)
+      out.push((p = { date: s.date, sessionId: s.sessionId, weightKg: null, e1rm: null, reps: null, seconds: null }));
+    const b = bestOf([{ done: true, weightKg: s.weightKg || null, reps: s.reps, seconds: s.seconds ?? null }], p);
     p.weightKg = b.weightKg;
     p.e1rm = b.e1rm;
     p.reps = b.reps;
+    p.seconds = b.seconds ?? null;
   }
   return out;
 }

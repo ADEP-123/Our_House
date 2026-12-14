@@ -6,6 +6,8 @@ export interface SessionSet {
   done: boolean;
   weightKg: number | null;
   reps: number | null;
+  /** Por tiempo: lo que se aguantó */
+  seconds: number | null;
   effort: number | null;
   minutes: number | null;
   distanceKm: number | null;
@@ -20,6 +22,7 @@ export interface SessionExercise {
   targetSets: number | null;
   targetRepsMin: number | null;
   targetRepsMax: number | null;
+  targetSeconds: number | null;
   restS: number | null;
   sets: SessionSet[];
 }
@@ -73,6 +76,7 @@ interface ExerciseRow {
   target_sets: number | null;
   target_reps_min: number | null;
   target_reps_max: number | null;
+  target_seconds: number | null;
   rest_s: number | null;
 }
 
@@ -82,6 +86,7 @@ interface SetRow {
   done: boolean;
   weight_kg: number | null;
   reps: number | null;
+  seconds: number | null;
   effort: number | null;
   minutes: number | null;
   distance_km: number | null;
@@ -92,6 +97,7 @@ const toSet = (s: SetRow): SessionSet => ({
   done: s.done,
   weightKg: s.weight_kg,
   reps: s.reps,
+  seconds: s.seconds,
   effort: s.effort,
   minutes: s.minutes,
   distanceKm: s.distance_km,
@@ -141,6 +147,7 @@ export const trainingSessionsRepository = {
       targetSets: e.target_sets,
       targetRepsMin: e.target_reps_min,
       targetRepsMax: e.target_reps_max,
+      targetSeconds: e.target_seconds,
       restS: e.rest_s,
       sets: sets.rows.filter((s) => s.exercise_id === e.id).map(toSet),
     }));
@@ -173,15 +180,15 @@ export const trainingSessionsRepository = {
     for (const [pos, e] of s.exercises.entries()) {
       await client.query(
         `INSERT INTO training_session_exercises (id, session_id, position, kind, exercise_source, exercise_id, plan_item_id,
-                                                 target_sets, target_reps_min, target_reps_max, rest_s)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-        [e.id, id, pos, e.kind, e.source, e.exerciseId, e.planItemId, e.targetSets, e.targetRepsMin, e.targetRepsMax, e.restS],
+                                                 target_sets, target_reps_min, target_reps_max, target_seconds, rest_s)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        [e.id, id, pos, e.kind, e.source, e.exerciseId, e.planItemId, e.targetSets, e.targetRepsMin, e.targetRepsMax, e.targetSeconds, e.restS],
       );
       for (const [spos, t] of e.sets.entries()) {
         await client.query(
-          `INSERT INTO training_sets (id, exercise_id, position, done, weight_kg, reps, effort, minutes, distance_km)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-          [t.id, e.id, spos, t.done, t.weightKg, t.reps, t.effort, t.minutes, t.distanceKm],
+          `INSERT INTO training_sets (id, exercise_id, position, done, weight_kg, reps, seconds, effort, minutes, distance_km)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          [t.id, e.id, spos, t.done, t.weightKg, t.reps, t.seconds, t.effort, t.minutes, t.distanceKm],
         );
       }
     }
@@ -232,19 +239,19 @@ export const trainingSessionsRepository = {
     opts: { except?: string | null; before?: { date: string; at: Date } },
   ): Promise<Map<string, Best>> {
     if (!keys.length) return new Map();
-    const { rows } = await db().query<{ key: string; weight_kg: number | null; reps: number }>(
-      `SELECT e.exercise_source || ':' || e.exercise_id AS key, t.weight_kg, t.reps
+    const { rows } = await db().query<{ key: string; weight_kg: number | null; reps: number | null; seconds: number | null }>(
+      `SELECT e.exercise_source || ':' || e.exercise_id AS key, t.weight_kg, t.reps, t.seconds
          FROM training_sets t
          JOIN training_session_exercises e ON e.id = t.exercise_id
          JOIN training_sessions s ON s.id = e.session_id
-        WHERE s.owner_id = $1 AND (e.exercise_source || ':' || e.exercise_id) = ANY($2) AND t.done AND t.reps > 0
+        WHERE s.owner_id = $1 AND (e.exercise_source || ':' || e.exercise_id) = ANY($2) AND t.done AND (t.reps > 0 OR t.seconds > 0)
           AND s.id IS DISTINCT FROM $3
           AND ($4::date IS NULL OR (s.date, coalesce(s.started_at, s.created_at)) < ($4::date, $5::timestamptz))
-        GROUP BY 1, 2, 3`,
+        GROUP BY 1, 2, 3, 4`,
       [userId, keys, opts.except ?? null, opts.before?.date ?? null, opts.before?.at ?? null],
     );
     const out = new Map<string, Best>();
-    for (const r of rows) out.set(r.key, bestOf([{ done: true, weightKg: r.weight_kg, reps: r.reps }], out.get(r.key)));
+    for (const r of rows) out.set(r.key, bestOf([{ done: true, weightKg: r.weight_kg, reps: r.reps, seconds: r.seconds }], out.get(r.key)));
     return out;
   },
 

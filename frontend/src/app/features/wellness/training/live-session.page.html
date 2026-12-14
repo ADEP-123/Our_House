@@ -122,7 +122,9 @@
           [units]="units()"
           [note]="noteOf(c)"
           (changed)="changed($event)"
+          [live]="true"
           (setDone)="setDone(c, $event)"
+          (holdStarted)="live.stopRest()"
           (noteChange)="saveNote(c, $event)"
         />
 

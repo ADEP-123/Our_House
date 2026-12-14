@@ -23,8 +23,10 @@ const strength = z.strictObject({
   ...base,
   kind: z.literal('strength'),
   sets: z.int('TRAINING_SETS_INVALID').min(1, 'TRAINING_SETS_INVALID').max(20, 'TRAINING_SETS_INVALID'),
-  repsMin: z.int('TRAINING_REPS_INVALID').min(1, 'TRAINING_REPS_INVALID').max(100, 'TRAINING_REPS_INVALID'),
+  // Repeticiones o segundos por serie (con segundos se ignoran las repeticiones)
+  repsMin: z.int('TRAINING_REPS_INVALID').min(1, 'TRAINING_REPS_INVALID').max(100, 'TRAINING_REPS_INVALID').nullable().default(null),
   repsMax: z.int('TRAINING_REPS_INVALID').min(1, 'TRAINING_REPS_INVALID').max(100, 'TRAINING_REPS_INVALID').nullable().default(null),
+  seconds: z.int('TRAINING_SECONDS_INVALID').min(1, 'TRAINING_SECONDS_INVALID').max(3600, 'TRAINING_SECONDS_INVALID').nullable().default(null),
   weightKg: kg.nullable().default(null),
   restS: z.int('TRAINING_REST_INVALID').min(0, 'TRAINING_REST_INVALID').max(600, 'TRAINING_REST_INVALID').default(90),
   // El editor manda todos los campos: los de cardio llegan en null
@@ -40,6 +42,7 @@ const cardio = z.strictObject({
   sets: z.null().optional(),
   repsMin: z.null().optional(),
   repsMax: z.null().optional(),
+  seconds: z.null().optional(),
   weightKg: z.null().optional(),
   restS: z.null().optional(),
 });
@@ -49,8 +52,10 @@ const item = z
   .discriminatedUnion('kind', [strength, cardio], 'TRAINING_KIND_INVALID')
   .transform((i) =>
     i.kind === 'strength'
-      ? { ...i, minutes: null, distanceKm: null }
-      : { ...i, sets: null, repsMin: null, repsMax: null, weightKg: null, restS: null },
+      ? i.seconds !== null
+        ? { ...i, repsMin: null, repsMax: null, minutes: null, distanceKm: null }
+        : { ...i, minutes: null, distanceKm: null }
+      : { ...i, sets: null, repsMin: null, repsMax: null, seconds: null, weightKg: null, restS: null },
   );
 
 const routine = z.strictObject({
@@ -61,6 +66,9 @@ const routine = z.strictObject({
     .max(20, 'TRAINING_ROUTINE_TOO_LONG')
     .superRefine((items, ctx) =>
       items.forEach((i, n) => {
+        if (i.kind === 'strength' && i.repsMin === null && i.seconds === null) {
+          ctx.addIssue({ code: 'custom', path: [n, 'repsMin'], message: 'TRAINING_REPS_INVALID' });
+        }
         if (i.repsMax !== null && i.repsMin !== null && i.repsMax <= i.repsMin) {
           ctx.addIssue({ code: 'custom', path: [n, 'repsMax'], message: 'TRAINING_REPS_RANGE' });
         }
@@ -109,6 +117,7 @@ const sessionSet = z.strictObject({
     .nullable()
     .default(null),
   reps: optInt(0, 500, 'TRAINING_REPS_INVALID'),
+  seconds: optInt(0, 3600, 'TRAINING_SECONDS_INVALID'),
   effort: optInt(1, 3, 'TRAINING_EFFORT_INVALID'),
   minutes: num(0, 600, 'TRAINING_MINUTES_INVALID')
     .transform((v) => Math.round(v * 10) / 10)
@@ -129,6 +138,7 @@ const sessionExercise = z.strictObject({
   targetSets: optInt(1, 20, 'TRAINING_SETS_INVALID'),
   targetRepsMin: optInt(1, 100, 'TRAINING_REPS_INVALID'),
   targetRepsMax: optInt(1, 100, 'TRAINING_REPS_INVALID'),
+  targetSeconds: optInt(1, 3600, 'TRAINING_SECONDS_INVALID'),
   restS: optInt(0, 600, 'TRAINING_REST_INVALID'),
   sets: z.array(sessionSet).max(30, 'TRAINING_SETS_TOO_MANY'),
 });
@@ -232,6 +242,9 @@ one.patch(
           repsMax: z.int('TRAINING_REPS_INVALID').min(2, 'TRAINING_REPS_INVALID').max(100, 'TRAINING_REPS_INVALID').nullable(),
         })
         .refine((r) => r.repsMax === null || r.repsMax > r.repsMin, { path: ['repsMax'], message: 'TRAINING_REPS_RANGE' }),
+      z.strictObject({
+        seconds: z.int('TRAINING_SECONDS_INVALID').min(1, 'TRAINING_SECONDS_INVALID').max(3600, 'TRAINING_SECONDS_INVALID'),
+      }),
     ]),
   ),
   trainingController.progress,
