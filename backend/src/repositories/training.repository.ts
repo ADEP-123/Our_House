@@ -267,20 +267,24 @@ export const trainingRepository = {
     if (id) await client.query('UPDATE training_plans SET active = true WHERE id = $1 AND owner_id = $2', [id, userId]);
   },
 
-  /** Sube el peso o las repeticiones de un ejercicio de fuerza del plan (sugerencia aceptada). false si no existe. */
+  /**
+   * Sube el peso, las repeticiones o los segundos de un ejercicio de fuerza del plan (sugerencia aceptada).
+   * Las repeticiones solo cambian en uno por repeticiones y los segundos en uno por tiempo. false si no existe.
+   */
   async progressItem(
     planId: string,
     itemId: string,
-    p: { weightKg?: number; repsMin?: number; repsMax?: number | null },
+    p: { weightKg?: number; repsMin?: number; repsMax?: number | null; seconds?: number },
   ): Promise<boolean> {
     const { rowCount } = await db().query(
       `UPDATE training_routine_items i
           SET weight_kg = coalesce($3, weight_kg),
-              reps_min = coalesce($4, reps_min),
-              reps_max = CASE WHEN $4::int IS NULL THEN reps_max ELSE $5 END
+              reps_min = CASE WHEN $4::int IS NULL OR i.seconds IS NOT NULL THEN reps_min ELSE $4 END,
+              reps_max = CASE WHEN $4::int IS NULL OR i.seconds IS NOT NULL THEN reps_max ELSE $5 END,
+              seconds = CASE WHEN i.seconds IS NULL THEN NULL ELSE coalesce($6, i.seconds) END
          FROM training_routines r
         WHERE i.id = $2 AND i.routine_id = r.id AND r.plan_id = $1 AND i.kind = 'strength'`,
-      [planId, itemId, p.weightKg ?? null, p.repsMin ?? null, p.repsMax ?? null],
+      [planId, itemId, p.weightKg ?? null, p.repsMin ?? null, p.repsMax ?? null, p.seconds ?? null],
     );
     return (rowCount ?? 0) > 0;
   },

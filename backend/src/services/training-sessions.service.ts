@@ -3,7 +3,7 @@ import { DRAWN_EXERCISES } from '../lib/drawn-exercises.js';
 import { badRequest, conflict, notFound } from '../lib/http-error.js';
 import { LIBRARY_EXERCISES } from '../lib/library-exercises.js';
 import { addDays, todayIn } from '../lib/recurrence.js';
-import { bestOf, e1rm, sessionKcal, setRecord, type RecordKind } from '../lib/training.js';
+import { bestOf, recordValue, sessionKcal, setRecord, type RecordKind } from '../lib/training.js';
 import { exercisesRepository } from '../repositories/exercises.repository.js';
 import {
   trainingSessionsRepository as repo,
@@ -82,7 +82,7 @@ export const trainingSessionsService = {
             exerciseId: e.id,
             setId: set.id,
             kind,
-            value: kind === 'e1rm' ? e1rm(set.weightKg, set.reps)! : kind === 'weight' ? set.weightKg! : set.reps!,
+            value: recordValue(kind, set),
           });
         if (best) best = bestOf([set], best);
       }

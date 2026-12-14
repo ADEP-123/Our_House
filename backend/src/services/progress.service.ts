@@ -263,6 +263,7 @@ export const progressService = {
         done: x.done,
         weightKg: x.weight_kg,
         reps: x.reps,
+        seconds: x.seconds,
         effort: x.effort,
         minutes: x.minutes,
         distanceKm: x.distance_km,

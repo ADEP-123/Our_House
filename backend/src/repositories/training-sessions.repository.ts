@@ -239,19 +239,19 @@ export const trainingSessionsRepository = {
     opts: { except?: string | null; before?: { date: string; at: Date } },
   ): Promise<Map<string, Best>> {
     if (!keys.length) return new Map();
-    const { rows } = await db().query<{ key: string; weight_kg: number | null; reps: number }>(
-      `SELECT e.exercise_source || ':' || e.exercise_id AS key, t.weight_kg, t.reps
+    const { rows } = await db().query<{ key: string; weight_kg: number | null; reps: number | null; seconds: number | null }>(
+      `SELECT e.exercise_source || ':' || e.exercise_id AS key, t.weight_kg, t.reps, t.seconds
          FROM training_sets t
          JOIN training_session_exercises e ON e.id = t.exercise_id
          JOIN training_sessions s ON s.id = e.session_id
-        WHERE s.owner_id = $1 AND (e.exercise_source || ':' || e.exercise_id) = ANY($2) AND t.done AND t.reps > 0
+        WHERE s.owner_id = $1 AND (e.exercise_source || ':' || e.exercise_id) = ANY($2) AND t.done AND (t.reps > 0 OR t.seconds > 0)
           AND s.id IS DISTINCT FROM $3
           AND ($4::date IS NULL OR (s.date, coalesce(s.started_at, s.created_at)) < ($4::date, $5::timestamptz))
-        GROUP BY 1, 2, 3`,
+        GROUP BY 1, 2, 3, 4`,
       [userId, keys, opts.except ?? null, opts.before?.date ?? null, opts.before?.at ?? null],
     );
     const out = new Map<string, Best>();
-    for (const r of rows) out.set(r.key, bestOf([{ done: true, weightKg: r.weight_kg, reps: r.reps }], out.get(r.key)));
+    for (const r of rows) out.set(r.key, bestOf([{ done: true, weightKg: r.weight_kg, reps: r.reps, seconds: r.seconds }], out.get(r.key)));
     return out;
   },
 

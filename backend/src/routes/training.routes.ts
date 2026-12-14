@@ -242,6 +242,9 @@ one.patch(
           repsMax: z.int('TRAINING_REPS_INVALID').min(2, 'TRAINING_REPS_INVALID').max(100, 'TRAINING_REPS_INVALID').nullable(),
         })
         .refine((r) => r.repsMax === null || r.repsMax > r.repsMin, { path: ['repsMax'], message: 'TRAINING_REPS_RANGE' }),
+      z.strictObject({
+        seconds: z.int('TRAINING_SECONDS_INVALID').min(1, 'TRAINING_SECONDS_INVALID').max(3600, 'TRAINING_SECONDS_INVALID'),
+      }),
     ]),
   ),
   trainingController.progress,

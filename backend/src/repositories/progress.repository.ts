@@ -58,23 +58,30 @@ export const progressRepository = {
   },
 
   /**
-   * Series hechas de fuerza con repeticiones hasta una fecha, en el orden en que se hicieron (para el volumen y los
+   * Series hechas de fuerza con repeticiones o segundos hasta una fecha, en el orden en que se hicieron (para el volumen y los
    * récords). Con key solo las de ese ejercicio ("source:id").
    */
   async doneSets(userId: string, to: string, key: string | null = null): Promise<DoneSet[]> {
     // shortcut: trae todo el historial en cada consulta; si una persona llega a decenas de miles de series, guardar los récords al registrar
-    const { rows } = await db().query<{ session_id: string; date: string; key: string; weight_kg: number | null; reps: number }>(
+    const { rows } = await db().query<{
+      session_id: string;
+      date: string;
+      key: string;
+      weight_kg: number | null;
+      reps: number;
+      seconds: number | null;
+    }>(
       `SELECT s.id AS session_id, to_char(s.date, 'YYYY-MM-DD') AS date, e.exercise_source || ':' || e.exercise_id AS key,
-              t.weight_kg::float AS weight_kg, t.reps
+              t.weight_kg::float AS weight_kg, coalesce(t.reps, 0) AS reps, t.seconds
          FROM training_sets t
          JOIN training_session_exercises e ON e.id = t.exercise_id
          JOIN training_sessions s ON s.id = e.session_id
-        WHERE s.owner_id = $1 AND s.date <= $2 AND t.done AND t.reps > 0 AND e.kind = 'strength'
+        WHERE s.owner_id = $1 AND s.date <= $2 AND t.done AND (t.reps > 0 OR t.seconds > 0) AND e.kind = 'strength'
           AND ($3::text IS NULL OR e.exercise_source || ':' || e.exercise_id = $3)
         ORDER BY s.date, coalesce(s.started_at, s.created_at), s.id, e.position, t.position`,
       [userId, to, key],
     );
-    return rows.map((r) => ({ sessionId: r.session_id, date: r.date, key: r.key, weightKg: r.weight_kg, reps: r.reps }));
+    return rows.map((r) => ({ sessionId: r.session_id, date: r.date, key: r.key, weightKg: r.weight_kg, reps: r.reps, seconds: r.seconds }));
   },
 
   /** Minutos de cardio hechos entre dos fechas */
@@ -123,13 +130,14 @@ export const progressRepository = {
       done: boolean;
       weight_kg: number | null;
       reps: number | null;
+      seconds: number | null;
       effort: number | null;
       minutes: number | null;
       distance_km: number | null;
     }>(
       `SELECT s.id AS session_id, to_char(s.date, 'YYYY-MM-DD') AS date, e.exercise_source AS source, e.exercise_id, e.kind,
               row_number() OVER (PARTITION BY e.id ORDER BY t.position)::int AS n, t.done, t.weight_kg::float AS weight_kg, t.reps,
-              t.effort, t.minutes::float AS minutes, t.distance_km::float AS distance_km
+              t.seconds, t.effort, t.minutes::float AS minutes, t.distance_km::float AS distance_km
          FROM training_sets t
          JOIN training_session_exercises e ON e.id = t.exercise_id
          JOIN training_sessions s ON s.id = e.session_id
