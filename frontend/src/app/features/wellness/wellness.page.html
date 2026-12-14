@@ -335,10 +335,10 @@
     <div class="body-grid">
       <oh-body-figure [measures]="measures()" [units]="units()" [plain]="plain()" />
       <dl class="facts">
-        @if (!readonly && profile(); as p) {
+        @if (readonly ? other()?.heightCm : profile()?.heightCm; as h) {
           <div>
             <dt>{{ 'wellness.body.height' | t }}</dt>
-            <dd>{{ height(p.heightCm) }}</dd>
+            <dd>{{ height(h) }}</dd>
           </div>
         }
         <div>

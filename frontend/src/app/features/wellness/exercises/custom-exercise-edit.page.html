@@ -1,16 +1,20 @@
-<a
-  class="back"
-  [routerLink]="
-    editing() ? ['/bienestar/ejercicios/propio', customId()] : ['/bienestar/ejercicios']
-  "
-  >← {{ 'wellness.exercises.back' | t }}</a
->
+@if (!embedded()) {
+  <a
+    class="back"
+    [routerLink]="
+      editing() ? ['/bienestar/ejercicios/propio', customId()] : ['/bienestar/ejercicios']
+    "
+    >← {{ 'wellness.exercises.back' | t }}</a
+  >
+}
 
 <div class="page">
-  <header class="head">
-    <h1>{{ (editing() ? 'wellness.custom.editTitle' : 'wellness.custom.createTitle') | t }}</h1>
-    <p class="oh-muted">{{ 'wellness.custom.intro' | t }}</p>
-  </header>
+  @if (!embedded()) {
+    <header class="head">
+      <h1>{{ (editing() ? 'wellness.custom.editTitle' : 'wellness.custom.createTitle') | t }}</h1>
+      <p class="oh-muted">{{ 'wellness.custom.intro' | t }}</p>
+    </header>
+  }
 
   @if (loadError(); as e) {
     <p class="oh-alert is-error" role="alert">{{ e }}</p>

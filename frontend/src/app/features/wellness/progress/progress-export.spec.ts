@@ -41,6 +41,7 @@ const data: ExportData = {
       done: true,
       weightKg: null,
       reps: null,
+      seconds: null,
       effort: null,
       minutes: 20,
       distanceKm: 3.218688,
@@ -91,7 +92,8 @@ describe('exportar progreso', () => {
     expect(sheets[0]!.rows[1]![5]).toBe(35.4); // 90 cm en pulgadas
     expect(sheets[1]!.rows[1]).toEqual(['2026-12-02', 'Libre', 'Completo', 45, 300, 'No']);
     expect(sheets[2]!.rows[1]!.slice(2, 4)).toEqual(['ej:bench_press', 'Cardio']);
-    expect(sheets[2]!.rows[1]![10]).toBe(2); // 3,22 km = 2 mi
+    expect(sheets[2]!.rows[0]![8]).toBe('Segundos');
+    expect(sheets[2]!.rows[1]![11]).toBe(2); // 3,22 km = 2 mi
     expect(sheets[3]!.rows[1]!.slice(1, 6)).toEqual(['Cena', 'Sopa', 1.5, 'porción', 400]);
     expect(sheets[4]!.rows[1]!.slice(0, 4)).toEqual(['2026-12-02', 1500, 'Sí', 400]);
   });

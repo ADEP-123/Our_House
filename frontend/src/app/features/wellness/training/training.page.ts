@@ -15,7 +15,6 @@ import { TPipe } from '../../../core/i18n/t.pipe';
 import { hideNumbers } from '../numbers-mode';
 import { ConfirmService } from '../../../shared/confirm.service';
 import { ToastService } from '../../../shared/toast.service';
-import { ExerciseFigureComponent } from '../exercises/exercise-figure.component';
 import { MUSCLES, Muscle } from '../exercises/muscles';
 import { defaultUnits, formatNumber, weightIn, weightUnit } from '../units';
 import type { Units } from '../wellness.models';
@@ -57,6 +56,8 @@ import { WellnessTour } from '../tutorial/wellness-tour';
 import { PracticeMode } from '../../tutorial/practice-mode.service';
 import { TutorialButtonComponent } from '../../tutorial/tutorial-button.component';
 import { WellnessPracticeBannerComponent } from '../tutorial/wellness-practice-banner.component';
+import { ExercisePreviewComponent } from './exercise-preview.component';
+import { ExerciseThumbComponent } from './exercise-thumb.component';
 
 /**
  * Entrenamiento: el plan activo (la semana, el detalle de cada día con calentamiento y descarga, el volumen
@@ -69,7 +70,8 @@ import { WellnessPracticeBannerComponent } from '../tutorial/wellness-practice-b
     RouterLink,
     TPipe,
     WellnessNavComponent,
-    ExerciseFigureComponent,
+    ExerciseThumbComponent,
+    ExercisePreviewComponent,
     VolumePanelComponent,
     MinimumsDialogComponent,
     SharedPlansComponent,
@@ -369,7 +371,8 @@ export class TrainingPage implements OnInit {
 
   protected warmupText(r: PlanRoutine): string | null {
     if (!this.active()?.warmup) return null;
-    const first = r.items.find((i) => i.kind === 'strength');
+    // El calentamiento va con el primero de repeticiones (no con uno por tiempo)
+    const first = r.items.find((i) => i.kind === 'strength' && !i.seconds);
     if (!first) return null;
     const name =
       this.entry(first)?.name[this.locale()] ?? this.i18n.t('wellness.training.edit.deleted');

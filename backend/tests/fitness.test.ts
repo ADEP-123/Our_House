@@ -126,6 +126,7 @@ describe('bienestar: perfil físico', () => {
     expect(view.person.level).toBe('progress');
     expect(view.measurements).toBeUndefined();
     expect(view.plan).toBeUndefined();
+    expect(view.heightCm).toBeUndefined();
     await dani.agent.get(`/api/fitness/people/${ana.user.id}`).expect(404);
 
     // Personas elegidas, con cifras (las calorías nunca se comparten)
@@ -136,6 +137,7 @@ describe('bienestar: perfil físico', () => {
     const caroView = (await caro.agent.get(`/api/fitness/people/${ana.user.id}`).expect(200)).body;
     expect(caroView.person.level).toBe('numbers');
     expect(caroView.measurements[0].weightKg).toBe(80);
+    expect(caroView.heightCm).toBeGreaterThan(0);
     expect(caroView.plan.energy).toBeNull();
     expect((await me(ana)).profile.viewers).toEqual([caro.user.id]);
 

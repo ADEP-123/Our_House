@@ -1,9 +1,10 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { I18n } from '../../../core/i18n/i18n.service';
 import { TPipe } from '../../../core/i18n/t.pipe';
 import { formatNumber, toKg, weightIn, weightUnit } from '../units';
 import type { Units } from '../wellness.models';
 import { EFFORT_KEY } from './effort';
+import { HoldTimerComponent } from './hold-timer.component';
 import { blankSet } from './session-logic';
 import type { SessionExercise, SessionSet } from './sessions.service';
 import { KM_PER_MI, repsText, restText } from './training-format';
@@ -15,7 +16,7 @@ import { KM_PER_MI, repsText, restText } from './training-format';
  */
 @Component({
   selector: 'oh-session-exercise',
-  imports: [TPipe],
+  imports: [TPipe, HoldTimerComponent],
   template: `
     @let ex = exercise();
     @if (target(); as t) {
@@ -30,7 +31,9 @@ import { KM_PER_MI, repsText, restText } from './training-format';
           <span role="columnheader">{{
             'wellness.training.session.weight' | t: { unit: unit() }
           }}</span>
-          <span role="columnheader">{{ 'wellness.training.session.reps' | t }}</span>
+          <span role="columnheader">{{
+            (timed() ? 'wellness.training.session.seconds' : 'wellness.training.session.reps') | t
+          }}</span>
           <span role="columnheader" class="oh-sr-only">{{
             'wellness.training.session.done' | t
           }}</span>
@@ -50,16 +53,30 @@ import { KM_PER_MI, repsText, restText } from './training-format';
               [value]="weightValue(s)"
               (change)="setWeight(n, $any($event.target).value)"
             />
-            <input
-              role="cell"
-              class="oh-input"
-              type="number"
-              inputmode="numeric"
-              min="0"
-              [attr.aria-label]="'wellness.training.session.repsOf' | t: { n: n + 1 }"
-              [value]="s.reps ?? ''"
-              (change)="setReps(n, $any($event.target).value)"
-            />
+            @if (timed()) {
+              <input
+                role="cell"
+                class="oh-input"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                max="3600"
+                [attr.aria-label]="'wellness.training.session.secondsOf' | t: { n: n + 1 }"
+                [value]="s.seconds ?? ''"
+                (change)="setSeconds(n, $any($event.target).value)"
+              />
+            } @else {
+              <input
+                role="cell"
+                class="oh-input"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                [attr.aria-label]="'wellness.training.session.repsOf' | t: { n: n + 1 }"
+                [value]="s.reps ?? ''"
+                (change)="setReps(n, $any($event.target).value)"
+              />
+            }
             <button
               type="button"
               role="cell"
@@ -90,6 +107,20 @@ import { KM_PER_MI, repsText, restText } from './training-format';
           </div>
         }
       </div>
+      @if (timed() && live()) {
+        @if (running(); as r) {
+          <oh-hold-timer
+            [seconds]="r.seconds"
+            [label]="'wellness.training.session.setN' | t: { n: r.n + 1 }"
+            (finished)="held(r.n, $event)"
+            (cancel)="running.set(null)"
+          />
+        } @else if (nextSet(); as next) {
+          <button type="button" class="oh-btn oh-btn--filled start" (click)="start(next.n)">
+            {{ 'wellness.training.session.startSet' | t: { n: next.n + 1, seconds: next.seconds } }}
+          </button>
+        }
+      }
       <div class="set-actions">
         <button
           type="button"
@@ -172,22 +203,43 @@ export class SessionExerciseComponent {
   readonly showEffort = input(true);
   readonly note = input('');
   readonly noteEditable = input(true);
+  /** En vivo: las series por tiempo se hacen con la cuenta regresiva */
+  readonly live = input(false);
 
   readonly changed = output<SessionExercise>();
   /** Se marcó una serie como hecha (en vivo arranca el descanso) */
   readonly setDone = output<number>();
   readonly noteChange = output<string>();
+  /** Empezó una serie por tiempo (en vivo se corta el descanso) */
+  readonly holdStarted = output<number>();
 
   private readonly i18n = inject(I18n);
   protected readonly efforts = [1, 2, 3] as const;
   protected readonly unit = computed(() => weightUnit(this.units()));
+  /** Por tiempo: lo dice el plan o alguna serie ya tiene segundos */
+  protected readonly timed = computed(() => {
+    const e = this.exercise();
+    return e.kind === 'strength' && (!!e.targetSeconds || e.sets.some((s) => s.seconds !== null));
+  });
+  /** La serie por tiempo en curso */
+  protected readonly running = signal<{ n: number; seconds: number } | null>(null);
+  /** La siguiente serie por hacer, con sus segundos */
+  protected readonly nextSet = computed(() => {
+    const e = this.exercise();
+    const n = e.sets.findIndex((s) => !s.done);
+    return n < 0 ? null : { n, seconds: this.secondsOf(n) };
+  });
 
   protected readonly target = computed(() => {
     const e = this.exercise();
-    if (e.kind === 'cardio' || !e.targetRepsMin) return null;
+    if (e.kind === 'cardio' || !(e.targetRepsMin || e.targetSeconds)) return null;
     return this.i18n.t('wellness.training.session.target', {
       sets: e.targetSets ?? e.sets.length,
-      reps: repsText({ repsMin: e.targetRepsMin, repsMax: e.targetRepsMax }),
+      reps: repsText({
+        repsMin: e.targetRepsMin,
+        repsMax: e.targetRepsMax,
+        seconds: e.targetSeconds,
+      }),
       rest: restText(e.restS ?? 0),
     });
   });
@@ -196,10 +248,11 @@ export class SessionExerciseComponent {
     const l = this.last();
     const p = l?.[n];
     if (!p) return '—';
-    const reps = p.reps ?? 0;
+    const amount =
+      p.seconds !== null && p.seconds !== undefined ? `${p.seconds} s` : `${p.reps ?? 0}`;
     return p.weightKg
-      ? `${formatNumber(weightIn(p.weightKg, this.units()), this.i18n.locale())} × ${reps}`
-      : `${reps}`;
+      ? `${formatNumber(weightIn(p.weightKg, this.units()), this.i18n.locale())} × ${amount}`
+      : amount;
   }
 
   protected lastCardio(): string | null {
@@ -242,6 +295,29 @@ export class SessionExerciseComponent {
     this.patch(n, { reps: String(raw).trim() && v >= 0 ? v : null });
   }
 
+  protected setSeconds(n: number, raw: string): void {
+    const v = Math.round(Number(raw));
+    this.patch(n, { seconds: String(raw).trim() && v >= 0 ? Math.min(3600, v) : null });
+  }
+
+  private secondsOf(n: number): number {
+    const e = this.exercise();
+    return e.sets[n]?.seconds || e.targetSeconds || 30;
+  }
+
+  protected start(n: number): void {
+    this.running.set({ n, seconds: this.secondsOf(n) });
+    this.holdStarted.emit(n);
+  }
+
+  /** Terminó (o se paró) la cuenta: se anota lo aguantado y la serie queda hecha */
+  protected held(n: number, seconds: number): void {
+    this.running.set(null);
+    const set = this.exercise().sets[n];
+    this.patch(n, { seconds, done: true, effort: set?.effort ?? null });
+    this.setDone.emit(n);
+  }
+
   protected setMinutes(raw: string): void {
     const v = Number(String(raw).replace(',', '.'));
     this.patch(0, { minutes: String(raw).trim() && v >= 0 ? Math.round(v * 10) / 10 : null });
@@ -273,6 +349,7 @@ export class SessionExerciseComponent {
         blankSet(() => crypto.randomUUID(), {
           weightKg: prev?.weightKg ?? null,
           reps: prev?.reps ?? null,
+          seconds: prev?.seconds ?? null,
         }),
       ],
     });

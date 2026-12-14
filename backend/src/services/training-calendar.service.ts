@@ -25,7 +25,7 @@ export function nextWeekday(today: string, weekday: number): string {
 
 function itemLine(i: PlanItem, name: string, locale: 'es' | 'en'): string {
   if (i.kind === 'cardio') return `• ${name}: ${i.minutes} min`;
-  const reps = i.repsMax ? `${i.repsMin}-${i.repsMax}` : `${i.repsMin}`;
+  const reps = i.seconds ? `${i.seconds} s` : i.repsMax ? `${i.repsMin}-${i.repsMax}` : `${i.repsMin}`;
   const weight = i.weightKg ? ` · ${i.weightKg.toLocaleString(locale === 'en' ? 'en-US' : 'es-ES')} kg` : '';
   return `• ${name}: ${i.sets} × ${reps}${weight}`;
 }

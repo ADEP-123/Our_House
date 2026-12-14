@@ -194,20 +194,20 @@
                 @for (it of r.items; track it.id) {
                   @let e = entry(it);
                   <li>
-                    <span class="thumb" aria-hidden="true">
-                      @if (e?.photo; as p) {
-                        <img
-                          [src]="p"
-                          alt=""
-                          width="64"
-                          height="48"
-                          loading="lazy"
-                          crossorigin="anonymous"
-                        />
-                      } @else if (e?.drawing; as dr) {
-                        <oh-exercise-figure [drawing]="dr" mode="still" [label]="''" />
-                      }
-                    </span>
+                    @if (e) {
+                      <button
+                        type="button"
+                        class="thumb"
+                        [attr.aria-label]="
+                          'wellness.training.preview.open' | t: { name: e.name[locale()] }
+                        "
+                        (click)="preview.open(e)"
+                      >
+                        <oh-exercise-thumb [entry]="e" />
+                      </button>
+                    } @else {
+                      <span class="thumb" aria-hidden="true"></span>
+                    }
                     <span class="text">
                       @if (e) {
                         <a [routerLink]="e.link">{{ e.name[locale()] }}</a>
@@ -256,7 +256,11 @@
           }
 
           <section class="oh-panel" data-tour="volume">
-            <div class="mode" role="group" [attr.aria-label]="'wellness.training.weekReal.mode' | t">
+            <div
+              class="mode"
+              role="group"
+              [attr.aria-label]="'wellness.training.weekReal.mode' | t"
+            >
               <button
                 type="button"
                 [attr.aria-pressed]="volumeMode() === 'planned'"
@@ -383,3 +387,4 @@
 </div>
 
 <oh-minimums-dialog (saved)="minimums.set($event)" />
+<oh-exercise-preview #preview />

@@ -1834,6 +1834,7 @@ export const en: Dictionary = {
     TRAINING_DAY_ROUTINE_INVALID: 'Choose a routine from the plan or rest',
     TRAINING_SETS_INVALID: 'Sets go from 1 to 20',
     TRAINING_REPS_INVALID: 'Reps go from 1 to 100',
+    TRAINING_SECONDS_INVALID: 'Seconds go from 1 to 3600',
     TRAINING_REPS_RANGE: '"Up to" must be higher than the reps',
     TRAINING_REST_INVALID: 'Rest goes from 0 to 600 seconds',
     TRAINING_MINUTES_INVALID: 'Minutes go from 1 to 600',

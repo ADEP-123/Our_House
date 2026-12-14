@@ -115,14 +115,12 @@
   width: 56px;
   height: 42px;
   overflow: hidden;
+  flex: none;
+  padding: 0;
+  border: 0;
   border-radius: 6px;
   background: var(--oh-background);
-
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
+  cursor: zoom-in;
 }
 
 .i-name {
@@ -165,6 +163,7 @@
   display: grid;
   gap: 8px;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  align-items: start;
 
   label {
     display: grid;
@@ -175,8 +174,30 @@
   }
 
   .reps {
+    display: grid;
+    gap: 2px;
+    align-content: start;
+  }
+
+  .wide {
     grid-column: span 2;
   }
+}
+
+.measure {
+  grid-column: 1 / -1;
+}
+
+.range-toggle {
+  justify-self: start;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--oh-primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .range {

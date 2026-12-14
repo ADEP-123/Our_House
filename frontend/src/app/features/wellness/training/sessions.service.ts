@@ -11,6 +11,8 @@ export interface SessionSet {
   done: boolean;
   weightKg: number | null;
   reps: number | null;
+  /** Por tiempo: lo que se aguantó */
+  seconds: number | null;
   /** 1 fácil, 2 justo, 3 al límite */
   effort: 1 | 2 | 3 | null;
   minutes: number | null;
@@ -26,6 +28,8 @@ export interface SessionExercise {
   targetSets: number | null;
   targetRepsMin: number | null;
   targetRepsMax: number | null;
+  /** Por tiempo: segundos por serie planeados */
+  targetSeconds: number | null;
   restS: number | null;
   sets: SessionSet[];
 }

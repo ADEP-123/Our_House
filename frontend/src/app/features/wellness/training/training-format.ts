@@ -27,8 +27,11 @@ export function shortDate(date: string, locale: string): string {
   });
 }
 
-/** "8-12" o "10" */
-export function repsText(i: Pick<PlanItem, 'repsMin' | 'repsMax'>): string {
+/** Repeticiones ("10" o "8-12") o, por tiempo, los segundos de cada serie ("45 s") */
+export function repsText(
+  i: Pick<PlanItem, 'repsMin' | 'repsMax'> & { seconds?: number | null },
+): string {
+  if (i.seconds) return `${i.seconds} s`;
   return i.repsMax ? `${i.repsMin}-${i.repsMax}` : String(i.repsMin ?? '');
 }
 

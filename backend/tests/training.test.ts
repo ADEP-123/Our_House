@@ -5,6 +5,7 @@ import { todayIn } from '../src/lib/recurrence.js';
 import {
   bestOf,
   e1rm,
+  estimatedMinutes,
   progression,
   sessionKcal,
   setRecord,
@@ -29,6 +30,7 @@ const strength = (exerciseId: string, sets: number, extra: Partial<PlanItem> = {
   sets,
   repsMin: 10,
   repsMax: null,
+  seconds: null,
   weightKg: null,
   restS: 90,
   minutes: null,
@@ -105,11 +107,32 @@ describe('cálculos del plan (lib/training.ts)', () => {
       { done: false, weightKg: 90, reps: 8 },
       { done: true, weightKg: null, reps: 12 },
     ]);
-    expect(best).toEqual({ weightKg: 60, e1rm: 76, reps: 12 });
+    expect(best).toEqual({ weightKg: 60, e1rm: 76, reps: 12, seconds: null });
     expect(setRecord({ done: true, weightKg: 62.5, reps: 3 }, best)).toBe('weight');
     expect(setRecord({ done: true, weightKg: 60, reps: 10 }, best)).toBe('e1rm');
     expect(setRecord({ done: true, weightKg: null, reps: 13 }, best)).toBe('reps');
     expect(setRecord({ done: true, weightKg: 70, reps: 5 }, null)).toBeNull();
+  });
+
+  it('por tiempo: récord "más tiempo aguantado" (con o sin peso) y 5 s más al completar todas las series', () => {
+    const best = bestOf([
+      { done: true, weightKg: null, reps: null, seconds: 40 },
+      { done: true, weightKg: 10, reps: null, seconds: 45 },
+      { done: false, weightKg: null, reps: null, seconds: 90 },
+    ]);
+    expect(best).toEqual({ weightKg: null, e1rm: null, reps: null, seconds: 45 });
+    expect(setRecord({ done: true, weightKg: null, reps: null, seconds: 50 }, best)).toBe('seconds');
+    expect(setRecord({ done: true, weightKg: 20, reps: null, seconds: 45 }, best)).toBeNull();
+    // Antes solo por repeticiones: sin marca de tiempo no hay récord
+    expect(setRecord({ done: true, weightKg: null, reps: null, seconds: 60 }, { weightKg: null, e1rm: null, reps: 10 })).toBeNull();
+    const kg = { exerciseId: 'plank', imperial: false };
+    const target = { sets: 2, repsMin: null, repsMax: null, seconds: 45 };
+    const held = (secs: number[], effort: number | null = null) =>
+      secs.map((seconds, n) => ({ done: true, weightKg: null, reps: null, seconds, effort: n === secs.length - 1 ? effort : null }));
+    expect(progression(target, held([45, 47]), [], kg)).toEqual({ kind: 'seconds', seconds: 50 });
+    expect(progression(target, held([45, 40]), [], kg)).toBeNull();
+    expect(progression(target, held([45]), [], kg)).toBeNull();
+    expect(progression(target, held([45, 45], 3), [], kg)).toBeNull();
   });
 
   it('subir peso: todas las series al tope dos sesiones seguidas; no si la última fue al límite', () => {
@@ -145,6 +168,15 @@ describe('cálculos del plan (lib/training.ts)', () => {
     expect(sessionKcal([strength, run], 60, 80)).toBe(Math.round(9.8 * 40 + 6 * 40));
     // Sin duración: 10 × 3 s + 60 s = 1,5 min → 2 min de fuerza a 6 METs
     expect(sessionKcal([strength], null, 80)).toBe(Math.round((6 * 80 * 2) / 60));
+  });
+
+  it('por tiempo: la duración usa los segundos de cada serie en lugar de 3 s por repetición', () => {
+    const plank = { kind: 'strength' as const, exerciseId: 'plank', restS: 60, sets: [1, 2, 3].map(() => ({ done: true, weightKg: null, reps: null, seconds: 60 })) };
+    // 3 × (60 s + 60 s de descanso) = 6 min
+    expect(estimatedMinutes([plank])).toBe(6);
+    const r: PlanRoutine = { id: 'r', name: 'R', items: Array.from({ length: 4 }, (_, n) => strength(`p${n}`, 3, { repsMin: null, seconds: 90, restS: 60 })) };
+    // 4 × (3 × 90 s + 2 × 60 s) + 3 min de cambios = 29 min → 30
+    expect(routineMinutes(r, false)).toBe(30);
   });
 });
 
@@ -215,6 +247,24 @@ describe('planes de entrenamiento (API)', () => {
 
     await ana.agent.delete(`/api/training/plans/${id}`).expect(204);
     await ana.agent.get(`/api/training/plans/${id}`).expect(404);
+  });
+
+  it('ejercicios por tiempo: segundos en lugar de repeticiones; sin ninguno de los dos, error', async () => {
+    const { users } = await setupFamily(['ana']);
+    const ana = users.ana!;
+    const r = routine('Core', [
+      item('plank', { repsMin: 10, repsMax: 12, seconds: 45, weightKg: 10 }),
+      item('squat'),
+    ]);
+    const plan = (await post(ana, { name: 'Core', routines: [r], days: { 1: r.id } }).expect(201)).body.plan;
+    expect(plan.routines[0].items[0]).toMatchObject({ seconds: 45, repsMin: null, repsMax: null, weightKg: 10, sets: 3 });
+    expect(plan.routines[0].items[1]).toMatchObject({ seconds: null, repsMin: 10 });
+
+    const none = routine('X', [item('plank', { repsMin: null })]);
+    const res = await post(ana, { name: 'Malo', routines: [none] }).expect(400);
+    expect(res.body.fields['routines.0.items.0.repsMin']).toBe('TRAINING_REPS_INVALID');
+    const long = routine('Y', [item('plank', { repsMin: null, seconds: 4000 })]);
+    expect((await post(ana, { name: 'Malo', routines: [long] }).expect(400)).body.fields['routines.0.items.0.seconds']).toBe('TRAINING_SECONDS_INVALID');
   });
 
   it('valida ejercicios, rangos, días, nombres e ids; los planes son de cada persona', async () => {
@@ -325,6 +375,15 @@ describe('planes de entrenamiento (API)', () => {
     const reps = (await patch(ana, push.id, { repsMin: 12, repsMax: 17 }).expect(200)).body.plan;
     expect(reps.routines[0].items[1]).toMatchObject({ repsMin: 12, repsMax: 17, weightKg: null });
     expect((await patch(ana, push.id, { repsMin: 12, repsMax: 11 }).expect(400)).body.error).toBe('VALIDATION');
+    // Por tiempo: suben los segundos; las repeticiones no tocan uno por tiempo
+    const plank = item('plank', { repsMin: null, seconds: 45 });
+    const b = routine('B', [plank]);
+    const p2 = (await ana.agent.put(`/api/training/plans/${plan.id}`).send({ name: 'P', routines: [a, b], days: { 1: a.id } }).expect(200)).body.plan;
+    expect(p2.routines[1].items[0]).toMatchObject({ seconds: 45 });
+    const secs = (await patch(ana, plank.id, { seconds: 50 }).expect(200)).body.plan;
+    expect(secs.routines[1].items[0]).toMatchObject({ seconds: 50, repsMin: null });
+    const kept = (await patch(ana, plank.id, { repsMin: 12, repsMax: null }).expect(200)).body.plan;
+    expect(kept.routines[1].items[0]).toMatchObject({ seconds: 50, repsMin: null });
     await patch(ana, randomUUID(), { weightKg: 50 }).expect(404);
     await patch(beto, bench.id, { weightKg: 100 }).expect(404);
   });

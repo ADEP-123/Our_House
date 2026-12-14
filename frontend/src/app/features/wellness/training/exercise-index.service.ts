@@ -23,6 +23,10 @@ export interface ExerciseEntry {
   equipment: EquipmentId[];
   drawing: Drawing | null;
   photo: string | null;
+  /** Foto final (biblioteca): la miniatura alterna las dos */
+  photoEnd: string | null;
+  /** Pasos escritos por quien creó el ejercicio (propios) */
+  instructions: string | null;
   /** Se registra en minutos (cardio de la biblioteca) */
   cardio: boolean;
   /** Ficha del ejercicio */
@@ -84,7 +88,7 @@ export class ExerciseIndexService {
 
   private readonly custom = signal<ExerciseEntry[]>([]);
   private readonly libEntries = signal<ExerciseEntry[]>([]);
-  private loading: Promise<void> | null = null;
+  private libLoading: Promise<void> | null = null;
 
   private readonly drawn: ExerciseEntry[] = EXERCISES.map((e) => ({
     key: entryKey('drawn', e.id),
@@ -96,6 +100,8 @@ export class ExerciseIndexService {
     equipment: e.equipment,
     drawing: e.drawing,
     photo: null,
+    photoEnd: null,
+    instructions: null,
     cardio: false,
     link: ['/bienestar/ejercicios', e.id],
   }));
@@ -103,12 +109,15 @@ export class ExerciseIndexService {
   readonly all = computed(() => [...this.drawn, ...this.custom(), ...this.libEntries()]);
   private readonly byKey = computed(() => new Map(this.all().map((e) => [e.key, e])));
 
-  /** Carga propios y biblioteca una vez (se puede volver a llamar: si algo falló, lo reintenta) */
-  load(): Promise<void> {
-    this.loading ??= Promise.all([this.loadCustom(), this.loadLibrary()]).then(() => {
-      if (!this.custom().length || !this.libEntries().length) this.loading = null;
+  /**
+   * Los propios se piden en cada llamada (pudo crearse uno desde la última vez);
+   * la biblioteca una sola vez, salvo que haya fallado.
+   */
+  async load(): Promise<void> {
+    this.libLoading ??= this.loadLibrary().then(() => {
+      if (!this.libEntries().length) this.libLoading = null;
     });
-    return this.loading;
+    await Promise.all([this.loadCustom(), this.libLoading]);
   }
 
   find(source: ExerciseSource, id: string): ExerciseEntry | undefined {
@@ -133,6 +142,8 @@ export class ExerciseIndexService {
           equipment: c.equipment,
           drawing: c.figureId ? (exerciseById(c.figureId)?.drawing ?? null) : null,
           photo: null,
+          photoEnd: null,
+          instructions: c.instructions,
           cardio: false,
           link: ['/bienestar/ejercicios/propio', c.id],
         })),
@@ -156,6 +167,8 @@ export class ExerciseIndexService {
           equipment: e.equipment,
           drawing: null,
           photo: libraryPhoto(data.imageBase, e, 0),
+          photoEnd: libraryPhoto(data.imageBase, e, 1),
+          instructions: null,
           cardio: e.category === 'cardio',
           link: ['/bienestar/ejercicios/biblioteca', e.id],
         })),

@@ -1851,6 +1851,7 @@ export const es = {
     TRAINING_DAY_ROUTINE_INVALID: 'Elige una rutina del plan o descanso',
     TRAINING_SETS_INVALID: 'Las series van de 1 a 20',
     TRAINING_REPS_INVALID: 'Las repeticiones van de 1 a 100',
+    TRAINING_SECONDS_INVALID: 'Los segundos van de 1 a 3600',
     TRAINING_REPS_RANGE: 'El "hasta" debe ser mayor que las repeticiones',
     TRAINING_REST_INVALID: 'El descanso va de 0 a 600 segundos',
     TRAINING_MINUTES_INVALID: 'Los minutos van de 1 a 600',

@@ -57,6 +57,7 @@ interface ItemRow {
   sets: number | null;
   reps_min: number | null;
   reps_max: number | null;
+  seconds: number | null;
   weight_kg: number | null;
   rest_s: number | null;
   minutes: number | null;
@@ -104,6 +105,7 @@ export const trainingRepository = {
         sets: i.sets,
         repsMin: i.reps_min,
         repsMax: i.reps_max,
+        seconds: i.seconds,
         weightKg: i.weight_kg,
         restS: i.rest_s,
         minutes: i.minutes,
@@ -213,9 +215,9 @@ export const trainingRepository = {
       for (const [ipos, i] of r.items.entries()) {
         await client.query(
           `INSERT INTO training_routine_items (id, routine_id, position, kind, exercise_source, exercise_id, sets, reps_min, reps_max,
-                                               weight_kg, rest_s, minutes, distance_km)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-          [i.id, r.id, ipos, i.kind, i.source, i.exerciseId, i.sets, i.repsMin, i.repsMax, i.weightKg, i.restS, i.minutes, i.distanceKm],
+                                               seconds, weight_kg, rest_s, minutes, distance_km)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+          [i.id, r.id, ipos, i.kind, i.source, i.exerciseId, i.sets, i.repsMin, i.repsMax, i.seconds, i.weightKg, i.restS, i.minutes, i.distanceKm],
         );
       }
     }
@@ -265,20 +267,24 @@ export const trainingRepository = {
     if (id) await client.query('UPDATE training_plans SET active = true WHERE id = $1 AND owner_id = $2', [id, userId]);
   },
 
-  /** Sube el peso o las repeticiones de un ejercicio de fuerza del plan (sugerencia aceptada). false si no existe. */
+  /**
+   * Sube el peso, las repeticiones o los segundos de un ejercicio de fuerza del plan (sugerencia aceptada).
+   * Las repeticiones solo cambian en uno por repeticiones y los segundos en uno por tiempo. false si no existe.
+   */
   async progressItem(
     planId: string,
     itemId: string,
-    p: { weightKg?: number; repsMin?: number; repsMax?: number | null },
+    p: { weightKg?: number; repsMin?: number; repsMax?: number | null; seconds?: number },
   ): Promise<boolean> {
     const { rowCount } = await db().query(
       `UPDATE training_routine_items i
           SET weight_kg = coalesce($3, weight_kg),
-              reps_min = coalesce($4, reps_min),
-              reps_max = CASE WHEN $4::int IS NULL THEN reps_max ELSE $5 END
+              reps_min = CASE WHEN $4::int IS NULL OR i.seconds IS NOT NULL THEN reps_min ELSE $4 END,
+              reps_max = CASE WHEN $4::int IS NULL OR i.seconds IS NOT NULL THEN reps_max ELSE $5 END,
+              seconds = CASE WHEN i.seconds IS NULL THEN NULL ELSE coalesce($6, i.seconds) END
          FROM training_routines r
         WHERE i.id = $2 AND i.routine_id = r.id AND r.plan_id = $1 AND i.kind = 'strength'`,
-      [planId, itemId, p.weightKg ?? null, p.repsMin ?? null, p.repsMax ?? null],
+      [planId, itemId, p.weightKg ?? null, p.repsMin ?? null, p.repsMax ?? null, p.seconds ?? null],
     );
     return (rowCount ?? 0) > 0;
   },
