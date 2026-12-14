@@ -559,6 +559,30 @@ Para revisarlo, la página del proyecto `our-house` en el panel de Neon muestra 
 9. **Progreso:** se ven el entrenamiento y la comida de hoy, y la tarjeta del logro "Primer entrenamiento". Prueba **Exportar** a Excel.
 10. Si alguien es supervisado, entra con su cuenta y revisa que vea "Tus hábitos de hoy" sin calorías.
 
+## 18. Pulido de Bienestar (fase 13)
+
+- **Migración:** `046_ejercicios_por_tiempo`. Agrega los segundos por serie al plan (`training_routine_items.seconds`), a lo planeado de cada sesión (`training_session_exercises.target_seconds`) y a cada serie (`training_sets.seconds`), y cambia la regla de campos del plan: un ejercicio de fuerza lleva repeticiones o segundos, nunca los dos. La aplica el workflow **Migraciones** al llegar a `main` (o a mano con `npm run migrate`, como en 5.4). No cambia datos existentes: todo sigue por repeticiones.
+- **Sin variables nuevas.**
+
+### 18.1 Novedades
+
+- **Perfil compartido:** quien ve tus cifras reales ve también tu estatura, en sus unidades.
+- **Repeticiones:** una sola casilla (10 por defecto) y "+ Rango" para el "hasta".
+- **Ejercicios en movimiento:** las miniaturas del editor del plan, del buscador y del día de Entrenamiento se animan (dibujo, las dos fotos de la Biblioteca o el mapa muscular). Al tocarlas se abre una vista previa con los pasos y los músculos, sin salir del plan. Con "reducir movimiento" quedan quietas.
+- **Crear desde el buscador:** "+ Crear ejercicio" (o "Crear «lo buscado»" si no hay resultados) abre el formulario en una ventana; al guardar queda en la rutina. Necesita conexión.
+- **Ejercicios por tiempo:** "Repeticiones | Tiempo" en cada ejercicio de fuerza (30 s por defecto).
+  - En vivo: "Empezar serie", cuenta 3-2-1 y cuenta regresiva; al llegar a cero suena, vibra (no en iPhone) y arranca el descanso. "Parar" anota lo aguantado.
+  - Récord "Más tiempo aguantado"; al completar todas las series con lo planeado, sugerencia de 5 s más.
+  - Cuentan como series en el volumen y en Progreso (curva en segundos). El Excel y el CSV traen la columna **Segundos**.
+
+### 18.2 Para probar después de desplegar
+
+1. En Actions, el workflow **Migraciones** terminó en verde con `046_ejercicios_por_tiempo`.
+2. **Entrenamiento:** en un plan, cambia un ejercicio a **Tiempo**, guarda y empieza la rutina. Haz una serie con la cuenta regresiva: debe sonar al final y quedar hecha.
+3. Toca una miniatura del plan: se abre la vista previa con el ejercicio en movimiento.
+4. En el buscador de la rutina, busca algo que no exista y toca **Crear «…»**: al guardar debe quedar agregado.
+5. **Progreso > Exportar** a Excel: la hoja Series trae la columna Segundos.
+
 ## Desarrollo local
 
 ```bash
